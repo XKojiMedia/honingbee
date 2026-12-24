@@ -1,0 +1,11 @@
+node_modules
+apps/*/node_modules
+packages/**/node_modules
+.git
+.env
+.env.*
+!.env.example
+.pgdata
+dist
+coverage
+*.log

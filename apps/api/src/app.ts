@@ -1,0 +1,98 @@
+import Fastify, { type FastifyInstance } from "fastify";
+import type { Kysely } from "kysely";
+import type { Auth } from "@honingbee/auth";
+import {
+  BetterAuthOrganizationAuthorizer,
+  createPlatformAdminAuthorizer,
+} from "@honingbee/auth";
+import {
+  AppError,
+  DeploymentService,
+  HoneytokenService,
+  ProviderRegistry,
+} from "@honingbee/core";
+import type { Database } from "@honingbee/database";
+import { ZodError } from "zod";
+import { registerAuthRoutes } from "./routes/auth";
+import { registerDeploymentRoutes } from "./routes/deployments";
+import { registerHoneytokenRoutes } from "./routes/honeytokens";
+
+export interface AppDependencies {
+  db: Kysely<Database>;
+  auth: Auth;
+  platformAdminUserIds: string[];
+  providerRegistry?: ProviderRegistry;
+  logger?: boolean;
+}
+
+declare module "fastify" {
+  interface FastifyInstance {
+    db: Kysely<Database>;
+    auth: Auth;
+    honeytokenService: HoneytokenService;
+    deploymentService: DeploymentService;
+    providerRegistry: ProviderRegistry;
+  }
+}
+
+export function buildApp(deps: AppDependencies): FastifyInstance {
+  const app = Fastify({ logger: deps.logger ?? false });
+
+  const organizationAuthorizer = new BetterAuthOrganizationAuthorizer(deps.db);
+  const platformAdminAuthorizer = createPlatformAdminAuthorizer(deps.platformAdminUserIds);
+
+  app.decorate("db", deps.db);
+  app.decorate("auth", deps.auth);
+  app.decorate("providerRegistry", deps.providerRegistry ?? new ProviderRegistry());
+  app.decorate(
+    "honeytokenService",
+    new HoneytokenService(deps.db, organizationAuthorizer),
+  );
+  app.decorate("deploymentService", new DeploymentService(deps.db, platformAdminAuthorizer));
+
+  app.addContentTypeParser(
+    "application/x-www-form-urlencoded",
+    { parseAs: "string" },
+    (_request, body, done) => done(null, body),
+  );
+
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof AppError) {
+      return reply
+        .status(error.statusCode)
+        .send({ error: { code: error.code, message: error.message } });
+    }
+    if (error instanceof ZodError) {
+      const message = error.issues
+        .map((issue) => `${issue.path.join(".") || "body"}: ${issue.message}`)
+        .join("; ");
+      return reply
+        .status(400)
+        .send({ error: { code: "validation_error", message } });
+    }
+    const statusCode = (error as { statusCode?: unknown }).statusCode;
+    if (typeof statusCode === "number" && statusCode >= 400 && statusCode < 500) {
+      return reply.status(statusCode).send({
+        error: {
+          code: "bad_request",
+          message: error instanceof Error ? error.message : "Invalid request",
+        },
+      });
+    }
+    request.log.error({ err: error }, "Unhandled request error");
+    return reply
+      .status(500)
+      .send({ error: { code: "internal_error", message: "Internal server error" } });
+  });
+
+  app.get("/health", async () => {
+    await app.db.selectFrom("providers").select("id").limit(1).execute();
+    return { status: "ok" };
+  });
+
+  registerAuthRoutes(app);
+  registerHoneytokenRoutes(app);
+  registerDeploymentRoutes(app);
+
+  return app;
+}

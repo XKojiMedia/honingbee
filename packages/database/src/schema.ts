@@ -1,0 +1,231 @@
+import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "kysely";
+
+export type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
+export type JsonObject = Record<string, unknown>;
+
+export type DeploymentStatus = "active" | "disabled" | "maintenance" | "unavailable";
+export type HoneytokenStatus = "active" | "disabled" | "archived";
+export type CredentialStatus =
+  | "provisioning"
+  | "active"
+  | "revoking"
+  | "revoked"
+  | "failed"
+  | "deleted";
+export type InvestigationStatus = "open" | "investigating" | "resolved" | "dismissed";
+export type Severity = "low" | "medium" | "high" | "critical";
+export type Confidence = "low" | "medium" | "high";
+export type NotificationChannel = "email" | "slack" | "webhook";
+export type NotificationStatus = "pending" | "sent" | "failed";
+export type ActorType = "user" | "system" | "administrator";
+export type EventOutcome = "success" | "failure" | "unknown";
+
+export interface ProvidersTable {
+  id: Generated<string>;
+  code: string;
+  name: string;
+  created_at: Generated<Date>;
+}
+
+export interface ProviderDeploymentsTable {
+  id: Generated<string>;
+  provider_id: string;
+  external_id: string;
+  name: string | null;
+  status: Generated<DeploymentStatus>;
+  capacity_limit: number;
+  allocated_count: Generated<number>;
+  metadata: Generated<JsonObject>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface HoneytokensTable {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  description: string | null;
+  status: Generated<HoneytokenStatus>;
+  placement_type: string | null;
+  placement_description: string | null;
+  tags: Generated<string[]>;
+  created_by_user_id: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  archived_at: Date | null;
+}
+
+export interface CredentialsTable {
+  id: Generated<string>;
+  organization_id: string;
+  honeytoken_id: string;
+  provider_deployment_id: string;
+  credential_type: string;
+  provider_resource_id: string | null;
+  status: Generated<CredentialStatus>;
+  generation: Generated<number>;
+  provisioned_at: Date | null;
+  revoked_at: Date | null;
+  deleted_at: Date | null;
+  failure_reason: string | null;
+  metadata: Generated<JsonObject>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface CredentialComponentsTable {
+  id: Generated<string>;
+  credential_id: string;
+  component_type: string;
+  ciphertext: Buffer;
+  nonce: Buffer;
+  encryption_algorithm: Generated<string>;
+  key_version: number;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface DetectionIdentifiersTable {
+  id: Generated<string>;
+  credential_id: string;
+  provider_deployment_id: string;
+  identifier_type: string;
+  identifier_value: string;
+  created_at: Generated<Date>;
+}
+
+export interface EventsTable {
+  id: Generated<string>;
+  organization_id: string;
+  provider_deployment_id: string;
+  credential_id: string | null;
+  provider_event_id: string;
+  event_type: string;
+  service: string | null;
+  operation: string | null;
+  source_ip: string | null;
+  user_agent: string | null;
+  region: string | null;
+  occurred_at: Date;
+  received_at: Generated<Date>;
+  outcome: EventOutcome | null;
+  event_data: Generated<JsonObject>;
+  raw_event: JsonObject | null;
+  created_at: Generated<Date>;
+}
+
+export interface InvestigationsTable {
+  id: Generated<string>;
+  organization_id: string;
+  title: string;
+  description: string | null;
+  status: Generated<InvestigationStatus>;
+  severity: Generated<Severity>;
+  confidence: Generated<Confidence>;
+  classification: string | null;
+  opened_at: Generated<Date>;
+  resolved_at: Date | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface InvestigationEventsTable {
+  investigation_id: string;
+  event_id: string;
+  relationship: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface NotificationsTable {
+  id: Generated<string>;
+  organization_id: string;
+  event_id: string | null;
+  investigation_id: string | null;
+  channel: NotificationChannel;
+  destination: string;
+  status: Generated<NotificationStatus>;
+  attempts: Generated<number>;
+  last_error: string | null;
+  sent_at: Date | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface AuditLogsTable {
+  id: Generated<string>;
+  organization_id: string | null;
+  actor_user_id: string | null;
+  actor_type: Generated<ActorType>;
+  action: string;
+  resource_type: string | null;
+  resource_id: string | null;
+  source_ip: string | null;
+  user_agent: string | null;
+  metadata: Generated<JsonObject>;
+  created_at: Generated<Date>;
+}
+
+// Read-only surface of the Better Auth-managed tables the application queries.
+export interface BetterAuthUserTable {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: Generated<boolean>;
+  image: string | null;
+  createdAt: Generated<Date>;
+  updatedAt: Generated<Date>;
+}
+
+export interface BetterAuthOrganizationsTable {
+  id: string;
+  name: string;
+  slug: string;
+  logo: string | null;
+  createdAt: Generated<Date>;
+  metadata: string | null;
+}
+
+export interface BetterAuthMembersTable {
+  id: string;
+  organizationId: string;
+  userId: string;
+  role: string;
+  createdAt: Generated<Date>;
+}
+
+export interface BetterAuthInvitationsTable {
+  id: string;
+  organizationId: string;
+  email: string;
+  role: string | null;
+  status: string;
+  expiresAt: Date;
+  createdAt: Generated<Date>;
+  inviterId: string;
+}
+
+export interface Database {
+  providers: ProvidersTable;
+  provider_deployments: ProviderDeploymentsTable;
+  honeytokens: HoneytokensTable;
+  credentials: CredentialsTable;
+  credential_components: CredentialComponentsTable;
+  detection_identifiers: DetectionIdentifiersTable;
+  events: EventsTable;
+  investigations: InvestigationsTable;
+  investigation_events: InvestigationEventsTable;
+  notifications: NotificationsTable;
+  audit_logs: AuditLogsTable;
+  user: BetterAuthUserTable;
+  organization: BetterAuthOrganizationsTable;
+  member: BetterAuthMembersTable;
+  invitation: BetterAuthInvitationsTable;
+}
+
+export type Honeytoken = Selectable<HoneytokensTable>;
+export type NewHoneytoken = Insertable<HoneytokensTable>;
+export type HoneytokenUpdate = Updateable<HoneytokensTable>;
+export type ProviderDeployment = Selectable<ProviderDeploymentsTable>;
+export type NewProviderDeployment = Insertable<ProviderDeploymentsTable>;
+export type ProviderDeploymentUpdate = Updateable<ProviderDeploymentsTable>;
+export type Provider = Selectable<ProvidersTable>;

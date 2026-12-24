@@ -1,0 +1,332 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  TEST_BASE_URL,
+  acceptInvitationViaHttp,
+  cookieFrom,
+  createOrganizationViaHttp,
+  createTestContext,
+  inviteMemberViaHttp,
+  resetTestData,
+  signInViaHttp,
+  signUpViaHttp,
+  type TestContext,
+} from "./helpers";
+
+describe("authentication, organizations and tenant authorization", () => {
+  let ctx: TestContext;
+
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+
+  beforeEach(async () => {
+    await resetTestData(ctx.db);
+  });
+
+  afterAll(async () => {
+    await ctx.close();
+  });
+
+  it("supports sign up, sign in, organization creation, invitations and acceptance", async () => {
+    const owner = await signUpViaHttp(ctx.app, {
+      name: "Owner",
+      email: "owner@example.com",
+    });
+    const signedIn = await signInViaHttp(ctx.app, { email: "owner@example.com" });
+    expect(signedIn.user.id).toBe(owner.user.id);
+
+    const organization = await createOrganizationViaHttp(ctx.app, owner.cookie, "Acme");
+    expect(organization.name).toBe("Acme");
+
+    const memberships = await ctx.db
+      .selectFrom("member")
+      .selectAll()
+      .where("organizationId", "=", organization.id)
+      .execute();
+    expect(memberships).toHaveLength(1);
+    expect(memberships[0]?.role).toBe("owner");
+
+    const sessionResponse = await ctx.app.inject({
+      method: "GET",
+      url: "/api/auth/get-session",
+      headers: { cookie: owner.cookie },
+    });
+    expect(sessionResponse.statusCode).toBe(200);
+    expect(sessionResponse.json().session.activeOrganizationId).toBe(organization.id);
+
+    const member = await signUpViaHttp(ctx.app, {
+      name: "Member",
+      email: "member@example.com",
+    });
+    const invitation = await inviteMemberViaHttp(
+      ctx.app,
+      owner.cookie,
+      organization.id,
+      "member@example.com",
+      "member",
+    );
+
+    const storedInvitation = await ctx.db
+      .selectFrom("invitation")
+      .selectAll()
+      .where("id", "=", invitation.id)
+      .executeTakeFirstOrThrow();
+    expect(storedInvitation.status).toBe("pending");
+    expect(storedInvitation.organizationId).toBe(organization.id);
+
+    await acceptInvitationViaHttp(ctx.app, member.cookie, invitation.id);
+
+    const memberRow = await ctx.db
+      .selectFrom("member")
+      .selectAll()
+      .where("organizationId", "=", organization.id)
+      .where("userId", "=", member.user.id)
+      .executeTakeFirstOrThrow();
+    expect(memberRow.role).toBe("member");
+
+    const listResponse = await ctx.app.inject({
+      method: "GET",
+      url: "/api/honeytokens",
+      headers: { cookie: member.cookie, "x-organization-id": organization.id },
+    });
+    expect(listResponse.statusCode).toBe(200);
+    expect(listResponse.json()).toEqual([]);
+  });
+
+  it("isolates honeytokens by organization and enforces member read-only access", async () => {
+    const ownerA = await signUpViaHttp(ctx.app, { name: "Owner A", email: "a@example.com" });
+    const ownerB = await signUpViaHttp(ctx.app, { name: "Owner B", email: "b@example.com" });
+    const orgA = await createOrganizationViaHttp(ctx.app, ownerA.cookie, "Org A");
+    const orgB = await createOrganizationViaHttp(ctx.app, ownerB.cookie, "Org B");
+
+    const tokenBResponse = await ctx.app.inject({
+      method: "POST",
+      url: "/api/honeytokens",
+      headers: { cookie: ownerB.cookie, "x-organization-id": orgB.id },
+      payload: { name: "Org B token" },
+    });
+    expect(tokenBResponse.statusCode).toBe(201);
+    const tokenB = tokenBResponse.json();
+
+    const createA = await ctx.app.inject({
+      method: "POST",
+      url: "/api/honeytokens",
+      headers: { cookie: ownerA.cookie, "x-organization-id": orgA.id },
+      payload: {
+        name: "  Git leak token  ",
+        description: "Planted in docs",
+        placementType: "git_repository",
+        placementDescription: "Public docs repo",
+        tags: ["docs", "aws"],
+      },
+    });
+    expect(createA.statusCode).toBe(201);
+    expect(createA.json()).toMatchObject({
+      organization_id: orgA.id,
+      name: "Git leak token",
+      placement_type: "git_repository",
+      tags: ["docs", "aws"],
+      created_by_user_id: ownerA.user.id,
+      status: "active",
+    });
+
+    const listA = await ctx.app.inject({
+      method: "GET",
+      url: "/api/honeytokens",
+      headers: { cookie: ownerA.cookie, "x-organization-id": orgA.id },
+    });
+    expect(listA.statusCode).toBe(200);
+    expect(listA.json().map((token: { id: string }) => token.id)).toEqual([createA.json().id]);
+
+    const crossOrgRead = await ctx.app.inject({
+      method: "GET",
+      url: `/api/honeytokens/${tokenB.id}`,
+      headers: { cookie: ownerA.cookie, "x-organization-id": orgA.id },
+    });
+    expect(crossOrgRead.statusCode).toBe(404);
+
+    const spoofedOrgHeader = await ctx.app.inject({
+      method: "GET",
+      url: `/api/honeytokens/${tokenB.id}`,
+      headers: { cookie: ownerA.cookie, "x-organization-id": orgB.id },
+    });
+    expect(spoofedOrgHeader.statusCode).toBe(403);
+    expect(spoofedOrgHeader.json().error.code).toBe("not_organization_member");
+
+    const spoofedCreate = await ctx.app.inject({
+      method: "POST",
+      url: "/api/honeytokens",
+      headers: { cookie: ownerA.cookie, "x-organization-id": orgB.id },
+      payload: { name: "Injected" },
+    });
+    expect(spoofedCreate.statusCode).toBe(403);
+
+    const member = await signUpViaHttp(ctx.app, {
+      name: "Member A",
+      email: "member-a@example.com",
+    });
+    const invitation = await inviteMemberViaHttp(
+      ctx.app,
+      ownerA.cookie,
+      orgA.id,
+      "member-a@example.com",
+      "member",
+    );
+    await acceptInvitationViaHttp(ctx.app, member.cookie, invitation.id);
+
+    const memberHeaders = { cookie: member.cookie, "x-organization-id": orgA.id };
+    const memberRead = await ctx.app.inject({
+      method: "GET",
+      url: "/api/honeytokens",
+      headers: memberHeaders,
+    });
+    expect(memberRead.statusCode).toBe(200);
+    expect(memberRead.json()).toHaveLength(1);
+
+    const memberCreate = await ctx.app.inject({
+      method: "POST",
+      url: "/api/honeytokens",
+      headers: memberHeaders,
+      payload: { name: "Should fail" },
+    });
+    expect(memberCreate.statusCode).toBe(403);
+    expect(memberCreate.json().error.code).toBe("permission_denied");
+
+    const memberUpdate = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/honeytokens/${createA.json().id}`,
+      headers: memberHeaders,
+      payload: { name: "Renamed" },
+    });
+    expect(memberUpdate.statusCode).toBe(403);
+
+    const memberSpoofOrg = await ctx.app.inject({
+      method: "GET",
+      url: "/api/honeytokens",
+      headers: { cookie: member.cookie, "x-organization-id": orgB.id },
+    });
+    expect(memberSpoofOrg.statusCode).toBe(403);
+    expect(memberSpoofOrg.json().error.code).toBe("not_organization_member");
+
+    const unauthenticated = await ctx.app.inject({
+      method: "GET",
+      url: "/api/honeytokens",
+      headers: { "x-organization-id": orgA.id },
+    });
+    expect(unauthenticated.statusCode).toBe(401);
+
+    const noOrganization = await signUpViaHttp(ctx.app, {
+      name: "No Org",
+      email: "no-org@example.com",
+    });
+    const noOrgResponse = await ctx.app.inject({
+      method: "GET",
+      url: "/api/honeytokens",
+      headers: { cookie: noOrganization.cookie },
+    });
+    expect(noOrgResponse.statusCode).toBe(400);
+    expect(noOrgResponse.json().error.code).toBe("organization_required");
+  });
+
+  it("updates honeytoken metadata, archives and restores it, and writes audit logs", async () => {
+    const owner = await signUpViaHttp(ctx.app, { name: "Owner", email: "audit@example.com" });
+    const org = await createOrganizationViaHttp(ctx.app, owner.cookie, "Audit Org");
+    const headers = { cookie: owner.cookie, "x-organization-id": org.id };
+
+    const created = await ctx.app.inject({
+      method: "POST",
+      url: "/api/honeytokens",
+      headers,
+      payload: { name: "Original", tags: ["one"] },
+    });
+    expect(created.statusCode).toBe(201);
+    const id = created.json().id;
+
+    const patched = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/honeytokens/${id}`,
+      headers,
+      payload: { name: "Renamed", description: null, tags: ["two"], status: "archived" },
+    });
+    expect(patched.statusCode).toBe(200);
+    expect(patched.json()).toMatchObject({
+      name: "Renamed",
+      description: null,
+      tags: ["two"],
+      status: "archived",
+    });
+    expect(patched.json().archived_at).toBeTruthy();
+
+    const restored = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/honeytokens/${id}`,
+      headers,
+      payload: { status: "active" },
+    });
+    expect(restored.statusCode).toBe(200);
+    expect(restored.json().status).toBe("active");
+    expect(restored.json().archived_at).toBeNull();
+
+    const invalid = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/honeytokens/${id}`,
+      headers,
+      payload: {},
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    const invalidCreate = await ctx.app.inject({
+      method: "POST",
+      url: "/api/honeytokens",
+      headers,
+      payload: { name: "   " },
+    });
+    expect(invalidCreate.statusCode).toBe(400);
+
+    const audits = await ctx.db
+      .selectFrom("audit_logs")
+      .selectAll()
+      .where("organization_id", "=", org.id)
+      .orderBy("created_at", "asc")
+      .execute();
+    expect(audits.map((entry) => entry.action)).toEqual([
+      "honeytoken.created",
+      "honeytoken.updated",
+      "honeytoken.updated",
+    ]);
+    expect(audits[0]).toMatchObject({
+      actor_user_id: owner.user.id,
+      resource_type: "honeytoken",
+      resource_id: id,
+    });
+  });
+
+  it("returns session cookie data from the Auth HTTP bridge for org endpoints", async () => {
+    const owner = await signUpViaHttp(ctx.app, { name: "Owner", email: "bridge@example.com" });
+    const org = await createOrganizationViaHttp(ctx.app, owner.cookie, "Bridge Org");
+
+    const setActive = await ctx.app.inject({
+      method: "POST",
+      url: "/api/auth/organization/set-active",
+      headers: { cookie: owner.cookie, origin: TEST_BASE_URL },
+      payload: { organizationId: org.id },
+    });
+    expect(setActive.statusCode).toBe(200);
+
+    const orgList = await ctx.app.inject({
+      method: "GET",
+      url: "/api/auth/organization/list",
+      headers: { cookie: owner.cookie },
+    });
+    expect(orgList.statusCode).toBe(200);
+    expect(orgList.json().map((item: { id: string }) => item.id)).toContain(org.id);
+
+    const signUpResponse = await ctx.app.inject({
+      method: "POST",
+      url: "/api/auth/sign-up/email",
+      headers: { origin: TEST_BASE_URL },
+      payload: { name: "Cookies", email: "cookies@example.com", password: "password1234" },
+    });
+    expect(cookieFrom(signUpResponse)).toContain("better-auth.session_token=");
+  });
+});

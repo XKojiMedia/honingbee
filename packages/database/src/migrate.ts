@@ -1,0 +1,33 @@
+import { Migrator, type Kysely, type Migration, type MigrationProvider } from "kysely";
+import type { Database } from "./schema";
+import * as migration0001 from "../migrations/0001_initial";
+
+const migrations: Record<string, Migration> = {
+  "0001_initial": migration0001,
+};
+
+const provider: MigrationProvider = {
+  async getMigrations() {
+    return migrations;
+  },
+};
+
+export async function migrateToLatest(db: Kysely<Database>) {
+  const migrator = new Migrator({ db, provider });
+  const { error, results } = await migrator.migrateToLatest();
+  if (error) throw error;
+  if (!results?.length) {
+    console.log("No pending application migrations.");
+  }
+  for (const result of results ?? []) {
+    console.log(`${result.status === "Success" ? "Applied" : "Failed"}: ${result.migrationName}`);
+  }
+  return results ?? [];
+}
+
+export async function rollbackLast(db: Kysely<Database>) {
+  const migrator = new Migrator({ db, provider });
+  const { error, results } = await migrator.migrateDown();
+  if (error) throw error;
+  return results ?? [];
+}

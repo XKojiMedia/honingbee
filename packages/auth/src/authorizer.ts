@@ -1,0 +1,64 @@
+import type { Kysely } from "kysely";
+import type { Database } from "@honingbee/database";
+import {
+  ForbiddenError,
+  type HoneytokenAction,
+  type OrganizationAuthorizer,
+  type PlatformAdminAuthorizer,
+} from "@honingbee/core";
+import { appRoles } from "./auth";
+
+type AppRole = (typeof appRoles)[keyof typeof appRoles];
+
+export class BetterAuthOrganizationAuthorizer implements OrganizationAuthorizer {
+  constructor(private readonly db: Kysely<Database>) {}
+
+  async assertHoneytokenPermission(input: {
+    userId: string;
+    organizationId: string;
+    action: HoneytokenAction;
+  }): Promise<void> {
+    const member = await this.db
+      .selectFrom("member")
+      .select(["role"])
+      .where("organizationId", "=", input.organizationId)
+      .where("userId", "=", input.userId)
+      .executeTakeFirst();
+
+    if (!member) {
+      throw new ForbiddenError("You are not a member of this organization", "not_organization_member");
+    }
+
+    const roleNames = member.role
+      .split(",")
+      .map((role) => role.trim())
+      .filter(Boolean);
+
+    const allowed = roleNames.some((roleName) => {
+      const role = appRoles[roleName as keyof typeof appRoles] as AppRole | undefined;
+      return role?.authorize({ honeytoken: [input.action] }).success === true;
+    });
+
+    if (!allowed) {
+      throw new ForbiddenError(
+        `Permission denied: honeytoken.${input.action}`,
+        "permission_denied",
+      );
+    }
+  }
+}
+
+export function createPlatformAdminAuthorizer(adminUserIds: Iterable<string>): PlatformAdminAuthorizer {
+  const admins = new Set(
+    [...adminUserIds]
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+  return {
+    async assertPlatformAdmin(userId: string): Promise<void> {
+      if (!admins.has(userId)) {
+        throw new ForbiddenError("Platform administrator access required", "platform_admin_required");
+      }
+    },
+  };
+}

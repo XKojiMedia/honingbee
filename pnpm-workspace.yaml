@@ -1,0 +1,8 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "packages/providers/*"
+allowBuilds:
+  "@prisma/client": false
+  better-sqlite3: false
+  esbuild: true

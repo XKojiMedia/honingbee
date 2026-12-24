@@ -1,0 +1,13 @@
+{
+  "name": "@honingbee/providers-aws",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-iam": "^3.0.0",
+    "@honingbee/core": "workspace:*"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@honingbee/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "dependencies": {
+    "@honingbee/auth": "workspace:*",
+    "@honingbee/core": "workspace:*",
+    "@honingbee/database": "workspace:*",
+    "@honingbee/providers-aws": "workspace:*",
+    "better-auth": "^1.4.0",
+    "fastify": "^5.6.0",
+    "kysely": "^0.28.0",
+    "pg": "^8.16.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.0"
+  }
+}
