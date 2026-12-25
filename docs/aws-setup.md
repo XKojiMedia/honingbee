@@ -61,7 +61,18 @@ Notes:
 
 ## 3. Give the platform its base AWS identity
 
-On the Dokploy host / API service, provide base credentials that can call `sts:AssumeRole` on the honeytoken accounts. Prefer an instance/task role; for local testing you can set:
+Dokploy runs on a VPS, not EC2, so use a dedicated IAM user in a platform AWS account as the base identity. Create the user and its least-privilege `sts:AssumeRole` policy with Terraform:
+
+```bash
+cd infra/terraform/stacks/platform-identity
+terraform init
+cp terraform.tfvars.example terraform.tfvars
+# Set honeytoken_account_ids to the accounts created in step 1
+terraform apply -var-file=terraform.tfvars
+terraform output -raw platform_principal_arn
+```
+
+Create programmatic access keys for that IAM user via the AWS Console or `aws iam create-access-key --user-name honingbee-platform`, then configure the API service in Dokploy:
 
 ```env
 AWS_REGION=us-east-1
@@ -69,7 +80,7 @@ AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 ```
 
-The platform does **not** store these base credentials in PostgreSQL. They are used only to assume each provider account's role (or directly, if a provider account has no `roleArn`).
+Use the `platform_principal_arn` output as `platform_principal_arn` when applying each honeytoken account stack in step 2. Keep the access keys only in Dokploy secrets, rotate them periodically, and restrict Dokploy admin access. The platform does **not** store these base credentials in PostgreSQL; they are used only to assume each provider account's role (or directly, if a provider account has no `roleArn`).
 
 Set these encryption variables as well:
 

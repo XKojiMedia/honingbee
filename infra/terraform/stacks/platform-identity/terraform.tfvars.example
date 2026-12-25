@@ -1,0 +1,18 @@
+region    = "us-east-1"
+user_name = "honingbee-platform"
+
+# AWS account IDs of the honeytoken accounts (for example, outputs from the
+# organization-accounts stack or manually created accounts).
+honeytoken_account_ids = [
+  "111111111111",
+  "222222222222",
+  "333333333333",
+  "444444444444",
+]
+
+provisioning_role_name = "HoningbeeProvisioningRole"
+
+tags = {
+  Project   = "Honingbee"
+  ManagedBy = "terraform"
+}

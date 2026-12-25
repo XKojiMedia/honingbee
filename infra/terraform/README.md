@@ -6,6 +6,8 @@ This directory contains the Terraform configuration for the AWS-side honeytoken 
 
 `stacks/organization-accounts` (AWS Organizations management account) can create dedicated honeytoken member accounts with `aws_organizations_account`. It uses the management account credentials and outputs each account ID plus its bootstrap `OrganizationAccountAccessRole` ARN.
 
+`stacks/platform-identity` (platform AWS account) creates the IAM user the Honingbee API/worker running on the VPS uses, plus an inline policy allowing `sts:AssumeRole` on each honeytoken account's provisioning role. It does **not** create access keys (so secrets never enter Terraform state); create them manually for that user and put them in Dokploy env.
+
 `modules/aws-honeytoken-account` creates, in one honeytoken AWS account:
 
 - an IAM role (`HoningbeeProvisioningRole` by default),
@@ -16,9 +18,36 @@ This directory contains the Terraform configuration for the AWS-side honeytoken 
 
 Not managed here (intentionally explicit):
 
-- **The platform's base AWS identity** — provide the ARN of the platform role/user as `platform_principal_arn`, and configure that identity's `sts:AssumeRole` permissions plus base credentials/instance role in Dokploy.
+- **Programmatic access keys for the platform IAM user** — create them via AWS Console or CLI (`aws iam create-access-key --user-name honingbee-platform`) and store them only in Dokploy env/secrets. Rotate them periodically.
 - **Application provider-account registration** — after applying Terraform, register each account via `POST /api/admin/provider-accounts` using the output `role_arn`.
 - **Phase 3 detection infrastructure** — CloudTrail trails, EventBridge rules and S3/SQS forwarding will be added to Terraform when the detection pipeline is built.
+
+## Recommended VPS / multiple-account setup
+
+For Dokploy on a VPS with multiple honeytoken accounts:
+
+1. **Create the platform AWS account and honeytoken AWS accounts.** The platform account can be an existing AWS account; the honeytoken accounts can be created with `stacks/organization-accounts` (if you use AWS Organizations) or manually.
+2. **Create the platform identity** in the platform account:
+   ```bash
+   cd infra/terraform/stacks/platform-identity
+   terraform init
+   cp terraform.tfvars.example terraform.tfvars
+   # Set honeytoken_account_ids to the 4 account IDs
+   terraform apply -var-file=terraform.tfvars
+   terraform output -raw platform_principal_arn
+   ```
+   Then create an access key for the IAM user (console or `aws iam create-access-key --user-name honingbee-platform`) and set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION` in Dokploy env/secrets. Do not commit or put the keys in Terraform state.
+3. **Create the provisioning role in each honeytoken account** with `stacks/honeytoken-account`, passing the **platform user ARN** output from step 2 as `platform_principal_arn`. Use AWS admin credentials/profile for each account, or `assume_role_arn` with the OrganizationAccountAccessRole ARN from `organization-accounts` if you created accounts via Organizations. Record each `role_arn` output.
+4. **Register each account** as a provider account in Honingbee via `POST /api/admin/provider-accounts`:
+   ```json
+   {
+     "providerCode": "aws",
+     "externalId": "<account-id>",
+     "capacityLimit": 3750,
+     "metadata": { "roleArn": "<role_arn>", "region": "us-east-1" }
+   }
+   ```
+   Repeat for all four accounts. The allocator distributes credentials across them with `ACCOUNT_ALLOCATION_MAX_UTILIZATION` (default 0.9) headroom.
 
 ## Usage option A: create accounts via AWS Organizations
 
@@ -38,7 +67,7 @@ terraform apply -var-file=terraform.tfvars
 terraform output -json accounts
 ```
 
-The output has each account's `account_id` and `bootstrap_role_arn`. AWS Organizations creates the bootstrap role in each new account; the management account can assume it. Then run the per-account stack from the management account with `assume_role_arn` set to that output, keeping separate state per account:
+The output has each account's `account_id` and `bootstrap_role_arn`. Feed those account IDs into `stacks/platform-identity` to create the VPS platform IAM user and its `sts:AssumeRole` policy (see the recommended multiple-account setup above). AWS Organizations creates the bootstrap role in each new account; the management account can assume it. Then run the per-account stack from the management account with `assume_role_arn` set to that output and `platform_principal_arn` set to the platform user ARN, keeping separate state per account:
 
 ```bash
 cd ../honeytoken-account
