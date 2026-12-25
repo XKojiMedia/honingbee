@@ -18,6 +18,12 @@ export function createAwsIamClientResolver(
     if (!roleArn) {
       return new IAMClient({ region });
     }
+    const externalId = metadataString(account, "externalId");
+    if (!externalId) {
+      throw new Error(
+        "AWS provider account metadata.externalId is required when metadata.roleArn is set",
+      );
+    }
 
     const sts = new STSClient({ region });
     try {
@@ -25,6 +31,7 @@ export function createAwsIamClientResolver(
         new AssumeRoleCommand({
           RoleArn: roleArn,
           RoleSessionName: roleSessionName(account.externalId),
+          ExternalId: externalId,
         }),
       );
       const credentials = response.Credentials;

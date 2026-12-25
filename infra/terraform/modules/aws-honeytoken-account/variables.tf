@@ -1,10 +1,20 @@
 variable "platform_principal_arn" {
-  description = "ARN of the Honingbee platform IAM role, user, or account root allowed to assume the provisioning role."
+  description = "ARN of the Honingbee platform IAM role or user allowed to assume the provisioning role."
   type        = string
 
   validation {
-    condition     = can(regex("^arn:[^:]+:iam::[0-9]{12}:(root|role/.+|user/.+)$", var.platform_principal_arn))
-    error_message = "platform_principal_arn must be an IAM role, user, or account root ARN."
+    condition     = can(regex("^arn:[^:]+:iam::[0-9]{12}:(role/.+|user/.+)$", var.platform_principal_arn))
+    error_message = "platform_principal_arn must be a dedicated IAM role or user ARN (account root ARNs are not allowed)."
+  }
+}
+
+variable "external_id" {
+  description = "Secret external ID that the platform must supply when assuming the provisioning role."
+  type        = string
+
+  validation {
+    condition     = length(trimspace(var.external_id)) >= 8 && !can(regex("\\s", var.external_id))
+    error_message = "external_id must be at least 8 characters and contain no spaces."
   }
 }
 

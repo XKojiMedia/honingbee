@@ -6,6 +6,7 @@ import {
   AWS_PROVIDER_CODE,
   AWS_SECRET_ACCESS_KEY_COMPONENT,
   AwsIamCredentialProvider,
+  createAwsIamClientResolver,
   iamUserName,
 } from "../src/index";
 import { createFakeAwsClient } from "./fake-iam-client";
@@ -93,6 +94,17 @@ describe("AwsIamCredentialProvider", () => {
     });
 
     expect(seen).toEqual([account]);
+  });
+
+  it("requires account metadata.externalId when assuming a deployment role", async () => {
+    const resolver = createAwsIamClientResolver({});
+    await expect(
+      resolver({
+        providerCode: AWS_PROVIDER_CODE,
+        externalId: "111122223333",
+        metadata: { roleArn: "arn:aws:iam::111122223333:role/HoneytokenProvisioningRole" },
+      }),
+    ).rejects.toThrow("metadata.externalId is required");
   });
 
   it("revokes idempotently, rotates keys, deletes the user, and reports status", async () => {

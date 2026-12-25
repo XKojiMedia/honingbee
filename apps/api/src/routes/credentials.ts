@@ -27,6 +27,7 @@ export function registerCredentialRoutes(app: FastifyInstance): void {
     const { id } = paramsSchema.parse(request.params);
     const input = provisionCredentialSchema.parse(request.body ?? {});
     const result = await app.credentialService.create(actor, id, input);
+    reply.header("cache-control", "no-store");
     return reply.status(201).send(result);
   });
 
@@ -47,9 +48,11 @@ export function registerCredentialRoutes(app: FastifyInstance): void {
   });
 
   // Rotate a credential: create a new key/generation, revoke the old one, retain old identifiers for history (owner/admin).
-  app.post("/api/credentials/:id/rotate", async (request) => {
+  app.post("/api/credentials/:id/rotate", async (request, reply) => {
     const actor = await requireTenantActor(app, request);
     const { id } = paramsSchema.parse(request.params);
-    return app.credentialService.rotate(actor, id);
+    const result = await app.credentialService.rotate(actor, id);
+    reply.header("cache-control", "no-store");
+    return result;
   });
 }

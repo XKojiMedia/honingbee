@@ -16,7 +16,12 @@ variable "assume_role_arn" {
 }
 
 variable "platform_principal_arn" {
-  description = "ARN of the Honingbee platform IAM role, user, or account root allowed to assume the provisioning role."
+  description = "ARN of the Honingbee platform IAM role or user allowed to assume the provisioning role."
+  type        = string
+}
+
+variable "external_id" {
+  description = "Secret external ID required in sts:AssumeRole for this honeytoken account."
   type        = string
 }
 

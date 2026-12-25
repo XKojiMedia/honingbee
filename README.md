@@ -97,15 +97,15 @@ Credentials (authenticated organization member; owner/admin for lifecycle action
 - `POST /api/credentials/:id/revoke` — delete the provider access key (idempotent; IAM user remains allocated).
 - `POST /api/credentials/:id/rotate` — issue a new key/credential generation and revoke the previous generation.
 
-Platform administration (authenticated user whose Better Auth user ID or email address is listed in `PLATFORM_ADMIN_USER_IDS`; emails match case-insensitively):
+Platform administration (authenticated user whose Better Auth user ID or **verified** email address is listed in `PLATFORM_ADMIN_USER_IDS`; emails match case-insensitively and require `emailVerified`, so prefer user IDs until email verification is configured):
 
 - `GET /api/admin/provider-accounts` — list provider accounts.
-- `POST /api/admin/provider-accounts` — register a provider account (`providerCode`, `externalId`, optional `name`, `status`, `metadata`, `capacityLimit`). For AWS, `metadata` accepts `{ "roleArn", "region" }`.
+- `POST /api/admin/provider-accounts` — register a provider account (`providerCode`, `externalId`, optional `name`, `status`, `metadata`, `capacityLimit`). For AWS, `metadata` accepts `{ "roleArn", "externalId", "region" }` (`metadata.externalId` is required when `roleArn` is set).
 - `PATCH /api/admin/provider-accounts/:id` — update `name`, `capacityLimit`, `status` or `metadata`.
 
 Errors use `{ "error": { "code": "...", "message": "..." } }`.
 
-To bootstrap the first platform admin: sign up a user, then add either their `user.id` from `GET /api/auth/get-session` or their email address to `PLATFORM_ADMIN_USER_IDS` (comma-separated), and restart the API.
+To bootstrap the first platform admin: sign up a user, read their `user.id` from `GET /api/auth/get-session`, add it to `PLATFORM_ADMIN_USER_IDS` (comma-separated), and restart the API. Email entries only match after that account's email is verified (`emailVerified`); email delivery/verification is not configured yet, so use user IDs for now.
 
 ## Testing
 
@@ -141,7 +141,7 @@ See [`docs/aws-setup.md`](docs/aws-setup.md) for the AWS-side checklist: dedicat
 `@honingbee/providers-aws` implements the `CredentialProvider` interface with IAM:
 
 - One IAM user per credential (`ht-<credentialId>`), one access key, no policies attached.
-- IAM clients are resolved per provider account: if provider account metadata has `roleArn`, the platform's base AWS credentials assume that role; otherwise default AWS credentials are used directly. `metadata.region` overrides `AWS_REGION`.
+- IAM clients are resolved per provider account: if provider account metadata has `roleArn`, the platform's base AWS credentials assume that role with the required `metadata.externalId`; otherwise default AWS credentials are used directly. `metadata.region` overrides `AWS_REGION`.
 - `create` cleans up the IAM user if access-key creation fails.
 - `revoke` deletes the access key; `rotate` creates a new key and deletes the old one (rolling back on failure); `delete` removes access keys and then the user; `getStatus` reports active/revoked/deleted.
 - Capabilities are declared explicitly on the adapter. `DatabaseAccountAllocator` reserves capacity transactionally with row locks and distributes by least-utilized active provider account. `DetectionProvider` and its AWS implementation remain Phase 3 work.

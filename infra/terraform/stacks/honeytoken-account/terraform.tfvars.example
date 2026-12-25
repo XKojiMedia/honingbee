@@ -1,6 +1,9 @@
 region                 = "us-east-1"
 platform_principal_arn = "arn:aws:iam::123456789012:role/HoningbeePlatform"
 
+# Required per-account secret external ID; must match provider account metadata.externalId.
+external_id = "replace-with-a-long-random-external-id"
+
 # Set when applying from the Organizations management account to a newly created account.
 # Use the bootstrap_role_arn from the organization-accounts stack output.
 # assume_role_arn = "arn:aws:iam::<honeytoken-account-id>:role/OrganizationAccountAccessRole"

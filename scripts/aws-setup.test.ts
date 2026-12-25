@@ -8,8 +8,8 @@ describe("aws-setup config", () => {
   it("loads the example config and fills default account capacity", () => {
     const path = resolve(process.cwd(), "infra/terraform/setup.example.json");
     const config = loadConfig(path);
-    expect(config.managementAccountId).toBe("672405541018");
-    expect(config.platformAccountId).toBe("049727777769");
+    expect(config.managementAccountId).toBe("111111111111");
+    expect(config.platformAccountId).toBe("222222222222");
     expect(Object.keys(config.honeytokenAccounts)).toHaveLength(4);
     expect(config.honeytokenAccounts.honeytoken_1?.capacityLimit).toBe(3750);
   });

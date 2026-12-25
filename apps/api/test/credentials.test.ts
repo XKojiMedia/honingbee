@@ -96,6 +96,7 @@ describe("credential provisioning lifecycle", () => {
       payload: {},
     });
     expect(createResponse.statusCode).toBe(201);
+    expect(createResponse.headers["cache-control"]).toBe("no-store");
     const created = createResponse.json();
     expect(created.credential).toMatchObject({
       organization_id: workspace.organization.id,
@@ -334,6 +335,7 @@ describe("credential provisioning lifecycle", () => {
       headers: workspace.headers,
     });
     expect(rotateResponse.statusCode).toBe(200);
+    expect(rotateResponse.headers["cache-control"]).toBe("no-store");
     const rotated = rotateResponse.json();
     expect(rotated.credential).toMatchObject({
       honeytoken_id: honeytoken.id,
@@ -433,7 +435,8 @@ describe("credential provisioning lifecycle", () => {
         .execute();
       expect(credentials).toHaveLength(1);
       expect(credentials[0]?.status).toBe("failed");
-      expect(credentials[0]?.failure_reason).toContain("access key denied");
+      expect(credentials[0]?.failure_reason).toBe("Error");
+      expect(credentials[0]?.failure_reason).not.toContain("access key denied");
       expect(credentials[0]?.provider_resource_id).toBeNull();
 
       const components = await failingCtx.db

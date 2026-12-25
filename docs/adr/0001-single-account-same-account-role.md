@@ -15,7 +15,7 @@ At this stage:
 
 ## Decision
 
-Use a single dedicated AWS account for both the platform identity and honeytoken IAM users for now (originally `672405541018`, later designated the Organizations management account):
+Use a single dedicated AWS account for both the platform identity and honeytoken IAM users for now (originally `111111111111`, later designated the Organizations management account):
 
 - `stacks/platform-identity` creates the `honingbee-platform` IAM user in this account with `sts:AssumeRole` permission for the provisioning role in the same account.
 - `stacks/honeytoken-account` creates `HoningbeeProvisioningRole` in the same account, trusting the `honingbee-platform` user ARN.

@@ -78,13 +78,19 @@ export class CredentialService {
       credential = await this.db.transaction().execute(async (trx) => {
         const locked = await trx
           .selectFrom("honeytokens")
-          .select("id")
+          .select(["id", "status"])
           .where("id", "=", honeytokenId)
           .where("organization_id", "=", actor.organizationId)
           .forUpdate()
           .executeTakeFirst();
         if (!locked) {
           throw new NotFoundError("Honeytoken not found");
+        }
+        if (locked.status !== "active") {
+          throw new ConflictError(
+            "Only active honeytokens can provision credentials",
+            "honeytoken_not_active",
+          );
         }
 
         const generationRow = await trx
@@ -126,7 +132,7 @@ export class CredentialService {
         account,
       });
     } catch (error) {
-      const reason = errorMessage(error).slice(0, 1000);
+      const reason = sanitizedError(error);
       try {
         await this.db
           .updateTable("credentials")
@@ -195,7 +201,7 @@ export class CredentialService {
     return activated;
   }
 
-  async list(actor: TenantActor, honeytokenId: string): Promise<Credential[]> {
+  async list(actor: TenantActor, honeytokenId: string): Promise<Omit<Credential, "failure_reason">[]> {
     await this.assertPermission(actor, "read");
     const honeytoken = await this.db
       .selectFrom("honeytokens")
@@ -207,13 +213,14 @@ export class CredentialService {
       throw new NotFoundError("Honeytoken not found");
     }
 
-    return this.db
+    const credentials = await this.db
       .selectFrom("credentials")
       .selectAll()
       .where("honeytoken_id", "=", honeytokenId)
       .where("organization_id", "=", actor.organizationId)
       .orderBy("generation", "desc")
       .execute();
+    return credentials.map(({ failure_reason: _failureReason, ...credential }) => credential);
   }
 
   async reveal(actor: TenantActor, credentialId: string): Promise<CredentialAccessResult> {
@@ -501,7 +508,7 @@ export class CredentialService {
     providerCode: string,
     error: unknown,
   ): Promise<void> {
-    const reason = errorMessage(error).slice(0, 1000);
+    const reason = sanitizedError(error);
     try {
       try {
         await provider.delete({
@@ -517,7 +524,7 @@ export class CredentialService {
           .updateTable("credentials")
           .set({
             status: "failed",
-            failure_reason: `Persistence failed after provisioning: ${reason}`.slice(0, 1000),
+            failure_reason: `Persistence failed after provisioning: ${reason}`,
             updated_at: new Date(),
           })
           .where("id", "=", credential.id)
@@ -534,7 +541,7 @@ export class CredentialService {
           metadata: {
             providerCode,
             credentialType: credential.credential_type,
-            reason: reason.slice(0, 500),
+            reason,
           },
         });
       } catch {
@@ -670,6 +677,17 @@ function buildCredentialRef(
   };
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function sanitizedError(error: unknown): string {
+  if (error && typeof error === "object") {
+    const name =
+      "name" in error && typeof error.name === "string" && error.name ? error.name : "Error";
+    const code =
+      "code" in error &&
+      typeof error.code === "string" &&
+      /^[A-Za-z0-9_.:-]+$/.test(error.code)
+        ? error.code
+        : null;
+    return code ? `${name} (${code})` : name;
+  }
+  return "UnknownError";
 }
