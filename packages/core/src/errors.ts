@@ -39,6 +39,14 @@ export class ConflictError extends AppError {
   }
 }
 
+export class ProviderOperationError extends AppError {
+  constructor(message = "Credential provider operation failed", cause?: unknown) {
+    super(502, "provider_error", message);
+    this.name = "ProviderOperationError";
+    if (cause !== undefined) this.cause = cause;
+  }
+}
+
 export function isPostgresError(error: unknown, code: string): boolean {
   return (
     typeof error === "object" &&

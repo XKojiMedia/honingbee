@@ -7,11 +7,20 @@ describe("application roles", () => {
       expect(appRoles[role].authorize({ honeytoken: ["create"] }).success).toBe(true);
       expect(appRoles[role].authorize({ honeytoken: ["read"] }).success).toBe(true);
       expect(appRoles[role].authorize({ honeytoken: ["update"] }).success).toBe(true);
+      expect(appRoles[role].authorize({ credential: ["create"] }).success).toBe(true);
+      expect(appRoles[role].authorize({ credential: ["reveal"] }).success).toBe(true);
+      expect(appRoles[role].authorize({ credential: ["revoke"] }).success).toBe(true);
+      expect(appRoles[role].authorize({ credential: ["rotate"] }).success).toBe(true);
     }
 
     expect(appRoles.member.authorize({ honeytoken: ["read"] }).success).toBe(true);
     expect(appRoles.member.authorize({ honeytoken: ["create"] }).success).toBe(false);
     expect(appRoles.member.authorize({ honeytoken: ["update"] }).success).toBe(false);
+    expect(appRoles.member.authorize({ credential: ["read"] }).success).toBe(true);
+    expect(appRoles.member.authorize({ credential: ["create"] }).success).toBe(false);
+    expect(appRoles.member.authorize({ credential: ["reveal"] }).success).toBe(false);
+    expect(appRoles.member.authorize({ credential: ["revoke"] }).success).toBe(false);
+    expect(appRoles.member.authorize({ credential: ["rotate"] }).success).toBe(false);
   });
 
   it("preserves Better Auth organization permissions for custom roles", () => {

@@ -1,5 +1,15 @@
 import { createAuth } from "@honingbee/auth";
+import {
+  DatabaseAccountAllocator,
+  ProviderRegistry,
+  loadCredentialKeyringFromEnv,
+} from "@honingbee/core";
 import { createDatabase } from "@honingbee/database";
+import {
+  AWS_PROVIDER_CODE,
+  AwsIamCredentialProvider,
+  createAwsIamClientResolver,
+} from "@honingbee/providers-aws";
 import { buildApp } from "./app";
 import { loadConfig } from "./config";
 
@@ -11,10 +21,33 @@ const auth = createAuth({
   baseURL: config.BETTER_AUTH_URL,
 });
 
+const providerRegistry = new ProviderRegistry();
+providerRegistry.registerCredentialProvider(
+  new AwsIamCredentialProvider(createAwsIamClientResolver()),
+);
+providerRegistry.registerAccountAllocator(
+  new DatabaseAccountAllocator(db, AWS_PROVIDER_CODE, {
+    maxUtilization: config.DEPLOYMENT_ALLOCATION_MAX_UTILIZATION,
+  }),
+);
+
+let credentialKeyring;
+try {
+  credentialKeyring = loadCredentialKeyringFromEnv();
+} catch (error) {
+  console.error(
+    `Invalid credential encryption configuration: ${error instanceof Error ? error.message : String(error)}`,
+  );
+  await db.destroy();
+  process.exit(1);
+}
+
 const app = buildApp({
   db,
   auth,
   platformAdminUserIds: config.PLATFORM_ADMIN_USER_IDS,
+  providerRegistry,
+  credentialKeyring,
   logger: true,
 });
 

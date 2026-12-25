@@ -3,7 +3,15 @@ import { sql, type Kysely } from "kysely";
 import { Client, Pool } from "pg";
 import type { FastifyInstance } from "fastify";
 import { createAuth, migrateAuthTables, type Auth } from "@honingbee/auth";
+import {
+  DatabaseAccountAllocator,
+  ProviderRegistry,
+  createCredentialKeyring,
+  type CredentialKeyring,
+  type CredentialProvider,
+} from "@honingbee/core";
 import { createDatabase, migrateToLatest, type Database } from "@honingbee/database";
+import { AWS_PROVIDER_CODE } from "@honingbee/providers-aws";
 import { buildApp } from "../src/app";
 
 export const TEST_DATABASE_URL =
@@ -92,9 +100,21 @@ export interface TestContext {
   close: () => Promise<void>;
 }
 
-export async function createTestContext(options: {
+export interface CreateTestContextOptions {
   platformAdminUserIds?: string[];
-} = {}): Promise<TestContext> {
+  credentialProvider?: CredentialProvider;
+  credentialKeyring?: CredentialKeyring;
+  deploymentAllocationMaxUtilization?: number;
+}
+
+export function testCredentialKeyring(): CredentialKeyring {
+  return createCredentialKeyring({
+    currentVersion: 1,
+    keys: { 1: Buffer.alloc(32, 7).toString("base64") },
+  });
+}
+
+export async function createTestContext(options: CreateTestContextOptions = {}): Promise<TestContext> {
   await ensureTestDatabase();
   const { db, pool } = createDatabase(TEST_DATABASE_URL);
   const auth = createAuth({
@@ -102,11 +122,24 @@ export async function createTestContext(options: {
     secret: TEST_SECRET,
     baseURL: TEST_BASE_URL,
   });
+
+  const providerRegistry = new ProviderRegistry();
+  if (options.credentialProvider) {
+    providerRegistry.registerCredentialProvider(options.credentialProvider);
+  }
+  providerRegistry.registerAccountAllocator(
+    new DatabaseAccountAllocator(db, AWS_PROVIDER_CODE, {
+      maxUtilization: options.deploymentAllocationMaxUtilization ?? 0.9,
+    }),
+  );
+
   const app = buildApp({
     db,
     auth,
     platformAdminUserIds: options.platformAdminUserIds ?? [],
-    logger: false,
+    providerRegistry,
+    credentialKeyring: options.credentialKeyring ?? testCredentialKeyring(),
+    logger: process.env.TEST_LOG === "1",
   });
   return {
     app,

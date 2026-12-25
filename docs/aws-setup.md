@@ -1,0 +1,128 @@
+# AWS setup checklist
+
+The application code handles provisioning, encryption, rotation, revocation, capacity tracking and audit logging. This document covers the **AWS-side work you need to do** before live provisioning can run.
+
+## 1. Create dedicated honeytoken AWS accounts
+
+Use AWS accounts dedicated to honeytokens, separate from Honingbee's production/SaaS infrastructure.
+
+- AWS's default quota is 5,000 IAM users per account and cannot be raised.
+- The design target of 15,000 active honeytokens needs at least four accounts with headroom; a starting pool of four accounts is recommended.
+- Suggested `capacityLimit` per account: `3750`. The allocator also applies `DEPLOYMENT_ALLOCATION_MAX_UTILIZATION` (default `0.9`) as an extra safety margin.
+
+## 2. Create a provisioning role in each honeytoken account
+
+Create an IAM role (for example `HoningbeeProvisioningRole`) that Honingbee can assume. Replace `<honeytoken-account-id>` and `<platform-principal-arn>`.
+
+**Trust policy** (allow Honingbee's platform identity to assume the role):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "AWS": "<platform-principal-arn>" },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}
+```
+
+**Permissions policy** (only the IAM operations the adapter uses, scoped to `ht-*` users):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateUser",
+        "iam:DeleteUser",
+        "iam:GetUser",
+        "iam:ListAccessKeys",
+        "iam:CreateAccessKey",
+        "iam:DeleteAccessKey"
+      ],
+      "Resource": "arn:aws:iam::<honeytoken-account-id>:user/ht-*"
+    }
+  ]
+}
+```
+
+Notes:
+- `iam:CreateUser` creates users named `ht-<credentialId>` with no policies attached; they have no useful permissions.
+- `iam:CreateAccessKey` and `iam:ListAccessKeys` operate on the `ht-*` user resource; if IAM reports an access-key resource requirement in your account, also include `arn:aws:iam::<honeytoken-account-id>:user/ht-*` as the base resource used by the adapter's calls.
+- If you prefer to keep the platform principal as an IAM user/role in a central AWS account, set that ARN as `<platform-principal-arn>`.
+
+## 3. Give the platform its base AWS identity
+
+On the Dokploy host / API service, provide base credentials that can call `sts:AssumeRole` on the honeytoken accounts. Prefer an instance/task role; for local testing you can set:
+
+```env
+AWS_REGION=us-east-1
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+```
+
+The platform does **not** store these base credentials in PostgreSQL. They are used only to assume each deployment's role (or directly, if a deployment has no `roleArn`).
+
+Set these encryption variables as well:
+
+```env
+CREDENTIAL_ENCRYPTION_KEY_V1=<output of: openssl rand -base64 32>
+CREDENTIAL_ENCRYPTION_KEY_CURRENT=1
+```
+
+Generate the encryption key independently from `BETTER_AUTH_SECRET`, keep a secure backup outside the database backup, and never log it. If the key is lost, stored secrets cannot be decrypted.
+
+## 4. Run migrations and deploy
+
+```bash
+pnpm db:auth:migrate
+pnpm db:migrate
+```
+
+Restart the API with the new environment variables. No application migration is needed for Phase 2 beyond the existing schema.
+
+## 5. Register each account as a provider deployment
+
+As a platform admin (Better Auth user ID in `PLATFORM_ADMIN_USER_IDS`):
+
+```http
+POST /api/admin/deployments
+Content-Type: application/json
+
+{
+  "providerCode": "aws",
+  "externalId": "<honeytoken-account-id>",
+  "name": "Honeytoken account 1",
+  "capacityLimit": 3750,
+  "metadata": {
+    "roleArn": "arn:aws:iam::<honeytoken-account-id>:role/HoningbeeProvisioningRole",
+    "region": "us-east-1"
+  }
+}
+```
+
+- `externalId` is the AWS account ID.
+- `metadata.roleArn` tells the adapter which role to assume; if omitted, the adapter uses the platform's default AWS credentials directly (useful for a single test account).
+- `metadata.region` overrides `AWS_REGION` for that deployment.
+
+## 6. Smoke test live provisioning
+
+1. Create a honeytoken: `POST /api/honeytokens`.
+2. Provision a credential: `POST /api/honeytokens/:id/credentials` with `{}` (defaults to AWS IAM access key).
+3. Verify the response includes the access key ID (detection identifier) and secret access key (secret component) once; the secret is stored encrypted.
+4. Call `POST /api/credentials/:id/reveal` to confirm retrieval works and is audited (`credential.revealed`).
+5. Confirm the IAM user `ht-<credentialId>` exists with one access key and no policies.
+6. Rotate with `POST /api/credentials/:id/rotate` and verify a new key is active while the old key is gone.
+7. Revoke with `POST /api/credentials/:id/revoke` and verify the access key is deleted while the IAM user remains (capacity is not freed until the user is deleted).
+
+## 7. Operational responsibilities
+
+- Monitor AWS abuse/service notices for each honeytoken account.
+- Disable a compromised deployment (`PATCH /api/admin/deployments/:id` with `{ "status": "disabled" }`) so new provisioning shifts to healthy accounts; existing credentials can still be revoked.
+- Keep encryption-key backups separate from PostgreSQL backups.
+- Add a scheduled cleanup job later for credentials whose IAM users are revoked and can be deleted (schema already tracks `allocated_count` and credential statuses).

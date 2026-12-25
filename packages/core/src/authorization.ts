@@ -1,4 +1,5 @@
 export type HoneytokenAction = "create" | "read" | "update";
+export type CredentialAction = "create" | "read" | "reveal" | "revoke" | "rotate";
 
 export interface TenantActor {
   userId: string;
@@ -18,6 +19,11 @@ export interface OrganizationAuthorizer {
     userId: string;
     organizationId: string;
     action: HoneytokenAction;
+  }): Promise<void>;
+  assertCredentialPermission(input: {
+    userId: string;
+    organizationId: string;
+    action: CredentialAction;
   }): Promise<void>;
 }
 
