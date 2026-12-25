@@ -135,7 +135,7 @@ The repository includes a `Dockerfile` that installs the workspace and runs the 
 
 ## AWS provisioning setup
 
-See [`docs/aws-setup.md`](docs/aws-setup.md) for the AWS-side checklist: dedicated honeytoken accounts, provisioning IAM role/trust and permissions policies, platform base credentials, provider account registration metadata (`roleArn`, `region`), and a live smoke test. The per-account provisioning role and scoped policy are managed by Terraform in [`infra/terraform`](infra/terraform/README.md) (apply the `honeytoken-account` stack once per AWS account).
+See [`docs/aws-setup.md`](docs/aws-setup.md) for the AWS-side checklist: dedicated honeytoken accounts, provisioning IAM role/trust and permissions policies, platform base credentials, provider account registration metadata (`roleArn`, `region`), and a live smoke test. The per-account provisioning role and scoped policy are managed by Terraform in [`infra/terraform`](infra/terraform/README.md) (apply the `honeytoken-account` stack once per AWS account; optionally create accounts via the AWS Organizations `organization-accounts` stack).
 
 ## AWS adapter notes
 

@@ -9,7 +9,7 @@ Use AWS accounts dedicated to honeytokens, separate from Honingbee's production/
 - AWS's default quota is 5,000 IAM users per account and cannot be raised.
 - The design target of 15,000 active honeytokens needs at least four accounts with headroom; a starting pool of four accounts is recommended.
 - Suggested `capacityLimit` per account: `3750`. The allocator also applies `ACCOUNT_ALLOCATION_MAX_UTILIZATION` (default `0.9`) as an extra safety margin.
-- Account creation follows your AWS account factory/Organizations or console process; the Terraform stack below configures each existing honeytoken account.
+- If you use AWS Organizations, [`infra/terraform/stacks/organization-accounts`](../infra/terraform/stacks/organization-accounts) can create the member accounts via `aws_organizations_account`. Otherwise create them with your account factory (Control Tower/AFT) or console process; the per-account stack below configures each honeytoken account.
 
 ## 2. Create a provisioning role in each honeytoken account
 
