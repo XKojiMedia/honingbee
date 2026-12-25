@@ -16,6 +16,7 @@ const configSchema = z.object({
   HOST: z.string().default("0.0.0.0"),
   PORT: z.coerce.number().int().positive().default(3000),
   LOG_LEVEL: z.string().default("info"),
+  DEPLOYMENT_ALLOCATION_MAX_UTILIZATION: z.coerce.number().positive().max(1).default(0.9),
 });
 
 export type Config = z.infer<typeof configSchema>;

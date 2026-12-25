@@ -2,6 +2,7 @@ import type { Kysely } from "kysely";
 import type { Database } from "@honingbee/database";
 import {
   ForbiddenError,
+  type CredentialAction,
   type HoneytokenAction,
   type OrganizationAuthorizer,
   type PlatformAdminAuthorizer,
@@ -18,11 +19,38 @@ export class BetterAuthOrganizationAuthorizer implements OrganizationAuthorizer 
     organizationId: string;
     action: HoneytokenAction;
   }): Promise<void> {
+    await this.assertPermission(
+      input.userId,
+      input.organizationId,
+      "honeytoken",
+      input.action,
+    );
+  }
+
+  async assertCredentialPermission(input: {
+    userId: string;
+    organizationId: string;
+    action: CredentialAction;
+  }): Promise<void> {
+    await this.assertPermission(
+      input.userId,
+      input.organizationId,
+      "credential",
+      input.action,
+    );
+  }
+
+  private async assertPermission(
+    userId: string,
+    organizationId: string,
+    resource: "honeytoken" | "credential",
+    action: string,
+  ): Promise<void> {
     const member = await this.db
       .selectFrom("member")
       .select(["role"])
-      .where("organizationId", "=", input.organizationId)
-      .where("userId", "=", input.userId)
+      .where("organizationId", "=", organizationId)
+      .where("userId", "=", userId)
       .executeTakeFirst();
 
     if (!member) {
@@ -36,12 +64,15 @@ export class BetterAuthOrganizationAuthorizer implements OrganizationAuthorizer 
 
     const allowed = roleNames.some((roleName) => {
       const role = appRoles[roleName as keyof typeof appRoles] as AppRole | undefined;
-      return role?.authorize({ honeytoken: [input.action] }).success === true;
+      if (!role) return false;
+      return resource === "honeytoken"
+        ? role.authorize({ honeytoken: [action as HoneytokenAction] }).success === true
+        : role.authorize({ credential: [action as CredentialAction] }).success === true;
     });
 
     if (!allowed) {
       throw new ForbiddenError(
-        `Permission denied: honeytoken.${input.action}`,
+        `Permission denied: ${resource}.${action}`,
         "permission_denied",
       );
     }

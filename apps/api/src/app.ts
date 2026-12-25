@@ -7,14 +7,17 @@ import {
 } from "@honingbee/auth";
 import {
   AppError,
+  CredentialService,
   DeploymentService,
   HoneytokenService,
   ProviderRegistry,
+  type CredentialKeyring,
   type PlatformAdminAuthorizer,
 } from "@honingbee/core";
 import type { Database } from "@honingbee/database";
 import { ZodError } from "zod";
 import { registerAuthRoutes } from "./routes/auth";
+import { registerCredentialRoutes } from "./routes/credentials";
 import { registerDeploymentRoutes } from "./routes/deployments";
 import { registerHoneytokenRoutes } from "./routes/honeytokens";
 
@@ -22,6 +25,7 @@ export interface AppDependencies {
   db: Kysely<Database>;
   auth: Auth;
   platformAdminUserIds: string[];
+  credentialKeyring: CredentialKeyring;
   providerRegistry?: ProviderRegistry;
   logger?: boolean;
 }
@@ -32,6 +36,7 @@ declare module "fastify" {
     auth: Auth;
     honeytokenService: HoneytokenService;
     deploymentService: DeploymentService;
+    credentialService: CredentialService;
     platformAdminAuthorizer: PlatformAdminAuthorizer;
     providerRegistry: ProviderRegistry;
   }
@@ -42,16 +47,21 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
 
   const organizationAuthorizer = new BetterAuthOrganizationAuthorizer(deps.db);
   const platformAdminAuthorizer = createPlatformAdminAuthorizer(deps.platformAdminUserIds);
+  const providerRegistry = deps.providerRegistry ?? new ProviderRegistry();
 
   app.decorate("db", deps.db);
   app.decorate("auth", deps.auth);
   app.decorate("platformAdminAuthorizer", platformAdminAuthorizer);
-  app.decorate("providerRegistry", deps.providerRegistry ?? new ProviderRegistry());
+  app.decorate("providerRegistry", providerRegistry);
   app.decorate(
     "honeytokenService",
     new HoneytokenService(deps.db, organizationAuthorizer),
   );
   app.decorate("deploymentService", new DeploymentService(deps.db, platformAdminAuthorizer));
+  app.decorate(
+    "credentialService",
+    new CredentialService(deps.db, organizationAuthorizer, providerRegistry, deps.credentialKeyring),
+  );
 
   app.addContentTypeParser(
     "application/x-www-form-urlencoded",
@@ -95,6 +105,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
 
   registerAuthRoutes(app);
   registerHoneytokenRoutes(app);
+  registerCredentialRoutes(app);
   registerDeploymentRoutes(app);
 
   return app;

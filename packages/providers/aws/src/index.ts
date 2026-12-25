@@ -5,4 +5,6 @@ export {
   AWS_SECRET_ACCESS_KEY_COMPONENT,
   AwsIamCredentialProvider,
   iamUserName,
+  type AwsIamClientResolver,
 } from "./iam-credential-provider";
+export { createAwsIamClientResolver } from "./aws-client";

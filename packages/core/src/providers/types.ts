@@ -17,16 +17,31 @@ export const providerCapabilitiesSchema = z.object({
 export type ProviderCapabilities = z.infer<typeof providerCapabilitiesSchema>;
 
 /**
+ * Provider deployment context passed to credential adapters.
+ * For AWS this identifies the platform-owned account; metadata may carry
+ * deployment-specific configuration such as region and roleArn.
+ */
+export const providerDeploymentContextSchema = z.object({
+  providerCode: z.string().min(1),
+  externalId: z.string().min(1),
+  metadata: z.record(z.string(), z.unknown()),
+});
+
+export type ProviderDeploymentContext = z.infer<typeof providerDeploymentContextSchema>;
+
+/**
  * Input for provisioning a new credential for a honeytoken.
  * The credential ID is supplied by the platform and can be used to derive a
  * deterministic provider resource name; organization and honeytoken IDs give
- * the provider workflow its ownership and grouping context.
+ * the provider workflow its ownership and grouping context, and deployment
+ * tells the adapter which provider environment to provision into.
  */
 export const createCredentialInputSchema = z.object({
   organizationId: z.string().min(1),
   honeytokenId: z.string().min(1),
   credentialId: z.string().min(1),
   credentialType: z.string().min(1),
+  deployment: providerDeploymentContextSchema,
 });
 
 export type CreateCredentialInput = z.infer<typeof createCredentialInputSchema>;
@@ -64,6 +79,7 @@ export type DetectionIdentifierValue = z.infer<typeof detectionIdentifierValueSc
 export const providerCredentialRefSchema = z.object({
   providerResourceId: z.string().min(1),
   metadata: z.record(z.string(), z.unknown()),
+  deployment: providerDeploymentContextSchema,
 });
 
 export type ProviderCredentialRef = z.infer<typeof providerCredentialRefSchema>;
@@ -177,4 +193,5 @@ export type ProviderDeploymentRef = z.infer<typeof providerDeploymentRefSchema>;
 export interface ProviderAccountAllocator {
   readonly providerCode: string;
   allocate(input: AllocationRequest): Promise<ProviderDeploymentRef>;
+  releaseReservation(deploymentId: string): Promise<void>;
 }

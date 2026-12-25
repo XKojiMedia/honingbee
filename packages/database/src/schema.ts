@@ -225,6 +225,9 @@ export interface Database {
 export type Honeytoken = Selectable<HoneytokensTable>;
 export type NewHoneytoken = Insertable<HoneytokensTable>;
 export type HoneytokenUpdate = Updateable<HoneytokensTable>;
+export type Credential = Selectable<CredentialsTable>;
+export type CredentialComponent = Selectable<CredentialComponentsTable>;
+export type DetectionIdentifier = Selectable<DetectionIdentifiersTable>;
 export type ProviderDeployment = Selectable<ProviderDeploymentsTable>;
 export type NewProviderDeployment = Insertable<ProviderDeploymentsTable>;
 export type ProviderDeploymentUpdate = Updateable<ProviderDeploymentsTable>;

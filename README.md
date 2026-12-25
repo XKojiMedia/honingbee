@@ -1,18 +1,19 @@
 # Honingbee
 
-Honeytoken management platform — Phase 1 foundation (provider-agnostic core, AWS-first).
+Honeytoken management platform — provider-agnostic core, AWS-first.
 
-Implemented in this phase:
+Implemented:
 
 - pnpm/TypeScript monorepo with a modular monolith and Fastify API entry point.
 - PostgreSQL schema managed by Kysely migrations (SQL schema as source of truth).
 - Better Auth with the organization plugin, custom application roles and permissions, and invitation flow.
 - Tenant authorization enforced in the service layer, scoped by Better Auth organization ID.
-- Honeytoken CRUD metadata (no provider credentials yet).
+- Honeytoken CRUD metadata and placement information.
 - Provider interfaces, provider registry, and an AWS IAM access-key credential adapter with mock-based tests.
 - Platform-admin registry for AWS provider deployments and capacity.
+- Phase 2 credential provisioning: AES-256-GCM encryption with versioned keys and record-bound AAD, transactional account capacity allocation/distribution, credential create/list/reveal/revoke/rotate, failure cleanup/capacity release, and audit logging. AWS IAM clients are resolved per deployment (optional role assumption via deployment metadata).
 
-Not in this phase: credential encryption/storage, credential provisioning workflow, detection pipeline/worker, dashboard UI, notifications and investigations.
+Not yet implemented: detection pipeline/worker, dashboard UI, notifications and investigations.
 
 ## Domain model and provider flow
 
@@ -26,7 +27,7 @@ Not in this phase: credential encryption/storage, credential provisioning workfl
 | **Provider deployment** | Provider-specific environment owned by the platform, such as an AWS account. It hosts credentials and carries a capacity limit and allocation count. Customers do not supply their own deployments. | `provider_deployments` |
 | **Security event** | Normalized activity associated with a honeytoken credential, with source IP, operation, outcome, region, useful context and optional short-lived raw payload. | `events` |
 
-**Provisioning flow (Phase 2):** customer creates a honeytoken → platform allocates capacity in a provider deployment and creates a credential record → `CredentialProvider.create()` issues provider resources → returned **secrets** are encrypted into `credential_components` and returned **detection identifiers** go into `detection_identifiers` → credential becomes `active`.
+**Provisioning flow:** customer creates a honeytoken → platform allocates capacity in a provider deployment and creates a credential record → `CredentialProvider.create()` issues provider resources → returned **secrets** are encrypted into `credential_components` and returned **detection identifiers** go into `detection_identifiers` → credential becomes `active`. On failure, the provider adapter cleans up IAM resources, the credential is marked `failed`, and capacity is released. Revoking an access key does not free the IAM user slot; rotation creates a new credential generation and revokes the previous generation while keeping its detection identifiers for historical event resolution.
 
 **Detection flow (Phase 3):** provider event reaches the ingestion queue → `DetectionProvider.normalizeEvent()` produces normalized events → deployment is identified (for AWS, the account ID) and the access key ID detection identifier resolves the credential and honeytoken → event is stored against the organization → deterministic rules may open an investigation and trigger notifications.
 
@@ -38,7 +39,8 @@ Requirements: Node.js >= 22.9, pnpm 11, PostgreSQL (Docker Compose is provided).
 
 ```bash
 cp .env.example .env
-# Fill BETTER_AUTH_SECRET with: openssl rand -base64 32
+# Fill BETTER_AUTH_SECRET and CREDENTIAL_ENCRYPTION_KEY_V1 with independent:
+#   openssl rand -base64 32
 docker compose up -d postgres
 pnpm install
 
@@ -68,11 +70,11 @@ Better Auth requires an `Origin` header matching `BETTER_AUTH_URL` for browser-s
 
 Roles are defined with Better Auth's organization access control:
 
-| Role | Honeytokens | Organization |
-|---|---|---|
-| Owner | create, read, update | full organization control |
-| Admin | create, read, update | manage members and settings |
-| Member | read | view |
+| Role | Honeytokens | Credentials | Organization |
+|---|---|---|---|
+| Owner | create, read, update | create, read, reveal, revoke, rotate | full organization control |
+| Admin | create, read, update | create, read, reveal, revoke, rotate | manage members and settings |
+| Member | read | read | view |
 
 Every customer resource request is scoped to an organization ID from the `x-organization-id` header or the session's active organization. The service layer verifies membership and role permissions; a client-supplied organization ID is never trusted on its own.
 
@@ -85,10 +87,18 @@ Honeytokens (authenticated user + organization member):
 - `GET /api/honeytokens/:id` — get one honeytoken in the organization.
 - `PATCH /api/honeytokens/:id` — update metadata or set `status` (`active`, `disabled`, `archived`).
 
+Credentials (authenticated organization member; owner/admin for lifecycle actions):
+
+- `POST /api/honeytokens/:id/credentials` — provision a credential for an active honeytoken. Body is optional; defaults to `{ "providerCode": "aws", "credentialType": "aws_iam_access_key" }`. Returns credential metadata plus the secret and detection identifiers once.
+- `GET /api/honeytokens/:id/credentials` — list credential metadata for a honeytoken (no secrets).
+- `POST /api/credentials/:id/reveal` — retrieve stored secret material (owner/admin only; audited as `credential.revealed`, `Cache-Control: no-store`).
+- `POST /api/credentials/:id/revoke` — delete the provider access key (idempotent; IAM user remains allocated).
+- `POST /api/credentials/:id/rotate` — issue a new key/credential generation and revoke the previous generation.
+
 Platform administration (authenticated user whose Better Auth user ID is listed in `PLATFORM_ADMIN_USER_IDS`):
 
 - `GET /api/admin/deployments` — list provider deployments.
-- `POST /api/admin/deployments` — register a deployment (`providerCode`, `externalId`, optional `name`, `status`, `metadata`, `capacityLimit`).
+- `POST /api/admin/deployments` — register a deployment (`providerCode`, `externalId`, optional `name`, `status`, `metadata`, `capacityLimit`). For AWS, `metadata` accepts `{ "roleArn", "region" }`.
 - `PATCH /api/admin/deployments/:id` — update `name`, `capacityLimit`, `status` or `metadata`.
 
 Errors use `{ "error": { "code": "...", "message": "..." } }`.
@@ -102,7 +112,7 @@ To bootstrap the first platform admin: sign up a user, read their `user.id` from
 pnpm test
 ```
 
-Tests use `TEST_DATABASE_URL` (default: `postgres://honingbee:honingbee@localhost:5432/honingbee_test`). The integration helper creates the test database if missing and applies both Better Auth and application migrations. AWS adapter tests use an in-memory fake IAM client and make no AWS calls.
+Tests use `TEST_DATABASE_URL` (default: `postgres://honingbee:honingbee@localhost:5432/honingbee_test`). The integration helper creates the test database if missing and applies both Better Auth and application migrations. AWS adapter and credential lifecycle tests use an in-memory fake IAM client and make no AWS calls; they cover encryption, capacity allocation/failure release, rotation/revocation, tenant/role isolation and audit logging.
 
 ## Database migrations
 
@@ -116,16 +126,21 @@ The repository includes a `Dockerfile` that installs the workspace and runs the 
 
 1. Create a PostgreSQL service in Dokploy (or use an external managed PostgreSQL) and set `DATABASE_URL`.
 2. Create an application service from this repository using the `Dockerfile`, exposing port `3000`.
-3. Set the environment variables from `.env.example` (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PLATFORM_ADMIN_USER_IDS`, optional `HOST`/`PORT`/`LOG_LEVEL`).
+3. Set the environment variables from `.env.example` (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PLATFORM_ADMIN_USER_IDS`, `CREDENTIAL_ENCRYPTION_KEY_V1`, `CREDENTIAL_ENCRYPTION_KEY_CURRENT`, `AWS_REGION`, base AWS credentials/instance role, optional `HOST`/`PORT`/`LOG_LEVEL`, `DEPLOYMENT_ALLOCATION_MAX_UTILIZATION`).
 4. Run migrations once before starting traffic (as a Dokploy pre-deploy/one-off command or a one-off container):
    `pnpm db:auth:migrate && pnpm db:migrate`.
-5. Configure PostgreSQL backups independently from the encryption key backup. (`CREDENTIAL_ENCRYPTION_KEY_*` variables are reserved for Phase 2 and not yet used by the API.)
+5. Configure PostgreSQL backups independently from the encryption key backup. If the encryption key is lost, stored credentials cannot be decrypted.
+
+## AWS provisioning setup
+
+See [`docs/aws-setup.md`](docs/aws-setup.md) for the AWS-side checklist: dedicated honeytoken accounts, provisioning IAM role/trust and permissions policies, platform base credentials, deployment registration metadata (`roleArn`, `region`), and a live smoke test.
 
 ## AWS adapter notes
 
 `@honingbee/providers-aws` implements the `CredentialProvider` interface with IAM:
 
 - One IAM user per credential (`ht-<credentialId>`), one access key, no policies attached.
+- IAM clients are resolved per provider deployment: if deployment metadata has `roleArn`, the platform's base AWS credentials assume that role; otherwise default AWS credentials are used directly. `metadata.region` overrides `AWS_REGION`.
 - `create` cleans up the IAM user if access-key creation fails.
 - `revoke` deletes the access key; `rotate` creates a new key and deletes the old one (rolling back on failure); `delete` removes access keys and then the user; `getStatus` reports active/revoked/deleted.
-- Capabilities are declared explicitly on the adapter. The AWS SDK client is injected, so live AWS provisioning is deferred to the Phase 2 workflow. `DetectionProvider` and `ProviderAccountAllocator` interfaces and registry slots exist; AWS implementations of those are Phase 3/2 work.
+- Capabilities are declared explicitly on the adapter. `DatabaseAccountAllocator` reserves capacity transactionally with row locks and distributes by least-utilized active deployment. `DetectionProvider` and its AWS implementation remain Phase 3 work.

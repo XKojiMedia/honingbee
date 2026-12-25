@@ -5,3 +5,6 @@ export * from "./providers/types";
 export * from "./providers/registry";
 export * from "./honeytokens/service";
 export * from "./deployments/service";
+export * from "./deployments/allocator";
+export * from "./credentials/encryption";
+export * from "./credentials/service";

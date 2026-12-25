@@ -1,0 +1,675 @@
+import type { Kysely } from "kysely";
+import type { Credential, Database } from "@honingbee/database";
+import { recordAudit } from "../audit";
+import type { CredentialAction, OrganizationAuthorizer, TenantActor } from "../authorization";
+import { ConflictError, NotFoundError, ProviderOperationError } from "../errors";
+import type { ProviderRegistry } from "../providers/registry";
+import type {
+  CredentialComponentValue,
+  CredentialProvider,
+  DetectionIdentifierValue,
+  ProviderCredentialRef,
+  ProviderDeploymentContext,
+  ProvisionedCredential,
+} from "../providers/types";
+import {
+  credentialComponentAad,
+  decryptCredentialComponent,
+  encryptCredentialComponent,
+  type CredentialKeyring,
+} from "./encryption";
+
+export interface ProvisionCredentialInput {
+  providerCode: string;
+  credentialType: string;
+}
+
+export interface CredentialAccessResult {
+  credential: Credential;
+  secrets: CredentialComponentValue[];
+  detectionIdentifiers: DetectionIdentifierValue[];
+}
+
+/**
+ * Coordinates credential lifecycle across the database, capacity allocator and
+ * provider adapters. Secret values are encrypted before persistence and only
+ * returned in plain text for explicit create/rotate/reveal operations.
+ */
+export class CredentialService {
+  constructor(
+    private readonly db: Kysely<Database>,
+    private readonly authorizer: OrganizationAuthorizer,
+    private readonly providerRegistry: ProviderRegistry,
+    private readonly keyring: CredentialKeyring,
+  ) {}
+
+  async create(
+    actor: TenantActor,
+    honeytokenId: string,
+    input: ProvisionCredentialInput,
+  ): Promise<CredentialAccessResult> {
+    await this.assertPermission(actor, "create");
+
+    const honeytoken = await this.db
+      .selectFrom("honeytokens")
+      .select(["id", "status"])
+      .where("id", "=", honeytokenId)
+      .where("organization_id", "=", actor.organizationId)
+      .executeTakeFirst();
+    if (!honeytoken) {
+      throw new NotFoundError("Honeytoken not found");
+    }
+    if (honeytoken.status !== "active") {
+      throw new ConflictError(
+        "Only active honeytokens can provision credentials",
+        "honeytoken_not_active",
+      );
+    }
+
+    const provider = this.providerRegistry.getCredentialProvider(
+      input.providerCode,
+      input.credentialType,
+    );
+    const allocator = this.providerRegistry.getAccountAllocator(input.providerCode);
+    const reservation = await allocator.allocate({ providerCode: input.providerCode });
+
+    let credential: Credential;
+    try {
+      credential = await this.db.transaction().execute(async (trx) => {
+        const locked = await trx
+          .selectFrom("honeytokens")
+          .select("id")
+          .where("id", "=", honeytokenId)
+          .where("organization_id", "=", actor.organizationId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!locked) {
+          throw new NotFoundError("Honeytoken not found");
+        }
+
+        const generationRow = await trx
+          .selectFrom("credentials")
+          .select(trx.fn.max("generation").as("max_generation"))
+          .where("honeytoken_id", "=", honeytokenId)
+          .executeTakeFirst();
+        const generation = Number(generationRow?.max_generation ?? 0) + 1;
+
+        return trx
+          .insertInto("credentials")
+          .values({
+            organization_id: actor.organizationId,
+            honeytoken_id: honeytokenId,
+            provider_deployment_id: reservation.deploymentId,
+            credential_type: input.credentialType,
+            provider_resource_id: null,
+            status: "provisioning",
+            generation,
+            metadata: {},
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow();
+      });
+    } catch (error) {
+      await allocator.releaseReservation(reservation.deploymentId);
+      throw error;
+    }
+
+    const deployment = await this.getDeploymentContext(reservation.deploymentId);
+
+    let provisioned: ProvisionedCredential;
+    try {
+      provisioned = await provider.create({
+        organizationId: actor.organizationId,
+        honeytokenId,
+        credentialId: credential.id,
+        credentialType: input.credentialType,
+        deployment,
+      });
+    } catch (error) {
+      const reason = errorMessage(error).slice(0, 1000);
+      try {
+        await this.db
+          .updateTable("credentials")
+          .set({ status: "failed", failure_reason: reason, updated_at: new Date() })
+          .where("id", "=", credential.id)
+          .where("organization_id", "=", actor.organizationId)
+          .execute();
+      } catch {
+        // Best effort; preserve the provider error.
+      } finally {
+        await allocator.releaseReservation(reservation.deploymentId);
+      }
+      try {
+        await recordAudit(this.db, {
+          organizationId: actor.organizationId,
+          actorUserId: actor.userId,
+          action: "credential.provisioning_failed",
+          resourceType: "credential",
+          resourceId: credential.id,
+          sourceIp: actor.sourceIp,
+          userAgent: actor.userAgent,
+          metadata: {
+            providerCode: input.providerCode,
+            credentialType: input.credentialType,
+            reason: reason.slice(0, 500),
+          },
+        });
+      } catch {
+        // Auditing failure must not mask the provider error.
+      }
+      throw new ProviderOperationError("Credential provider failed during provisioning", error);
+    }
+
+    let activated: CredentialAccessResult;
+    try {
+      activated = await this.activateProvisionedCredential(actor, credential, provisioned);
+    } catch (error) {
+      await this.cleanupAfterPersistenceFailure(
+        actor,
+        credential,
+        provider,
+        provisioned,
+        deployment,
+        input.providerCode,
+        error,
+      );
+      throw error;
+    }
+
+    await recordAudit(this.db, {
+      organizationId: actor.organizationId,
+      actorUserId: actor.userId,
+      action: "credential.provisioned",
+      resourceType: "credential",
+      resourceId: credential.id,
+      sourceIp: actor.sourceIp,
+      userAgent: actor.userAgent,
+      metadata: {
+        providerCode: input.providerCode,
+        credentialType: credential.credential_type,
+        deploymentId: credential.provider_deployment_id,
+        generation: activated.credential.generation,
+      },
+    });
+
+    return activated;
+  }
+
+  async list(actor: TenantActor, honeytokenId: string): Promise<Credential[]> {
+    await this.assertPermission(actor, "read");
+    const honeytoken = await this.db
+      .selectFrom("honeytokens")
+      .select("id")
+      .where("id", "=", honeytokenId)
+      .where("organization_id", "=", actor.organizationId)
+      .executeTakeFirst();
+    if (!honeytoken) {
+      throw new NotFoundError("Honeytoken not found");
+    }
+
+    return this.db
+      .selectFrom("credentials")
+      .selectAll()
+      .where("honeytoken_id", "=", honeytokenId)
+      .where("organization_id", "=", actor.organizationId)
+      .orderBy("generation", "desc")
+      .execute();
+  }
+
+  async reveal(actor: TenantActor, credentialId: string): Promise<CredentialAccessResult> {
+    await this.assertPermission(actor, "reveal");
+    const credential = await this.loadCredential(credentialId, actor.organizationId);
+
+    const components = await this.db
+      .selectFrom("credential_components")
+      .selectAll()
+      .where("credential_id", "=", credentialId)
+      .orderBy("component_type", "asc")
+      .execute();
+    if (components.length === 0) {
+      throw new ConflictError(
+        "Credential has no stored secret material",
+        "credential_not_provisioned",
+      );
+    }
+
+    const secrets: CredentialComponentValue[] = components.map((component) => ({
+      type: component.component_type,
+      value: decryptCredentialComponent({
+        ciphertext: component.ciphertext,
+        nonce: component.nonce,
+        keyVersion: component.key_version,
+        encryptionAlgorithm: component.encryption_algorithm,
+        aad: credentialComponentAad({
+          organizationId: actor.organizationId,
+          credentialId,
+          componentType: component.component_type,
+        }),
+        keyring: this.keyring,
+      }),
+    }));
+    const detectionIdentifiers = await this.selectDetectionIdentifiers(this.db, credentialId);
+
+    await recordAudit(this.db, {
+      organizationId: actor.organizationId,
+      actorUserId: actor.userId,
+      action: "credential.revealed",
+      resourceType: "credential",
+      resourceId: credentialId,
+      sourceIp: actor.sourceIp,
+      userAgent: actor.userAgent,
+      metadata: {
+        credentialType: credential.credential_type,
+        componentTypes: secrets.map((secret) => secret.type),
+      },
+    });
+
+    return { credential, secrets, detectionIdentifiers };
+  }
+
+  async revoke(actor: TenantActor, credentialId: string): Promise<Credential> {
+    await this.assertPermission(actor, "revoke");
+    const credential = await this.loadCredential(credentialId, actor.organizationId);
+    if (credential.status === "revoked") {
+      return credential;
+    }
+    if (credential.status !== "active") {
+      throw new ConflictError("Only active credentials can be revoked", "credential_not_active");
+    }
+
+    const deployment = await this.getDeploymentContext(credential.provider_deployment_id);
+    const provider = this.providerRegistry.getCredentialProvider(
+      deployment.providerCode,
+      credential.credential_type,
+    );
+    const ref = buildCredentialRef(credential, deployment);
+    try {
+      await provider.revoke(ref);
+    } catch (error) {
+      throw new ProviderOperationError("Credential provider failed during revocation", error);
+    }
+
+    const now = new Date();
+    const updated = await this.db
+      .updateTable("credentials")
+      .set({ status: "revoked", revoked_at: now, updated_at: now })
+      .where("id", "=", credentialId)
+      .where("organization_id", "=", actor.organizationId)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    await recordAudit(this.db, {
+      organizationId: actor.organizationId,
+      actorUserId: actor.userId,
+      action: "credential.revoked",
+      resourceType: "credential",
+      resourceId: credentialId,
+      sourceIp: actor.sourceIp,
+      userAgent: actor.userAgent,
+      metadata: {
+        providerCode: deployment.providerCode,
+        credentialType: credential.credential_type,
+      },
+    });
+
+    return updated;
+  }
+
+  async rotate(actor: TenantActor, credentialId: string): Promise<CredentialAccessResult> {
+    await this.assertPermission(actor, "rotate");
+    const credential = await this.loadCredential(credentialId, actor.organizationId);
+    if (credential.status !== "active") {
+      throw new ConflictError(
+        "Only active credentials can be rotated",
+        "credential_not_active",
+      );
+    }
+
+    const deployment = await this.getDeploymentContext(credential.provider_deployment_id);
+    const provider = this.providerRegistry.getCredentialProvider(
+      deployment.providerCode,
+      credential.credential_type,
+    );
+    const ref = buildCredentialRef(credential, deployment);
+
+    let provisioned: ProvisionedCredential;
+    try {
+      provisioned = await provider.rotate(ref);
+    } catch (error) {
+      throw new ProviderOperationError("Credential provider failed during rotation", error);
+    }
+
+    let renewed: Credential;
+    try {
+      const now = new Date();
+      renewed = await this.db.transaction().execute(async (trx) => {
+        await trx
+          .selectFrom("honeytokens")
+          .select("id")
+          .where("id", "=", credential.honeytoken_id)
+          .where("organization_id", "=", actor.organizationId)
+          .forUpdate()
+          .executeTakeFirstOrThrow();
+
+        const lockedCredential = await trx
+          .selectFrom("credentials")
+          .selectAll()
+          .where("id", "=", credentialId)
+          .where("organization_id", "=", actor.organizationId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!lockedCredential) {
+          throw new NotFoundError("Credential not found");
+        }
+        if (lockedCredential.status !== "active") {
+          throw new ConflictError("Credential is no longer active", "credential_not_active");
+        }
+
+        const generationRow = await trx
+          .selectFrom("credentials")
+          .select(trx.fn.max("generation").as("max_generation"))
+          .where("honeytoken_id", "=", credential.honeytoken_id)
+          .executeTakeFirst();
+        const generation = Number(generationRow?.max_generation ?? 0) + 1;
+
+        await trx
+          .updateTable("credentials")
+          .set({ status: "revoked", revoked_at: now, updated_at: now })
+          .where("id", "=", credentialId)
+          .execute();
+
+        const active = await trx
+          .insertInto("credentials")
+          .values({
+            organization_id: credential.organization_id,
+            honeytoken_id: credential.honeytoken_id,
+            provider_deployment_id: credential.provider_deployment_id,
+            credential_type: credential.credential_type,
+            provider_resource_id: provisioned.providerResourceId,
+            status: "active",
+            generation,
+            provisioned_at: now,
+            metadata: provisioned.metadata,
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow();
+
+        await this.writeDetectionIdentifiers(
+          trx,
+          active.id,
+          active.provider_deployment_id,
+          provisioned.detectionIdentifiers,
+        );
+        await this.writeEncryptedComponents(
+          trx,
+          actor.organizationId,
+          active.id,
+          provisioned.secrets,
+        );
+
+        return active;
+      });
+    } catch (error) {
+      // Best effort: remove the new provider key if the database update failed.
+      try {
+        await provider.revoke({
+          providerResourceId: provisioned.providerResourceId,
+          metadata: provisioned.metadata,
+          deployment,
+        });
+      } catch {
+        // Preserve the database error.
+      }
+      throw error;
+    }
+
+    await recordAudit(this.db, {
+      organizationId: actor.organizationId,
+      actorUserId: actor.userId,
+      action: "credential.rotated",
+      resourceType: "credential",
+      resourceId: renewed.id,
+      sourceIp: actor.sourceIp,
+      userAgent: actor.userAgent,
+      metadata: {
+        providerCode: deployment.providerCode,
+        credentialType: credential.credential_type,
+        deploymentId: credential.provider_deployment_id,
+        previousCredentialId: credentialId,
+        generation: renewed.generation,
+      },
+    });
+
+    return {
+      credential: renewed,
+      secrets: provisioned.secrets,
+      detectionIdentifiers: provisioned.detectionIdentifiers,
+    };
+  }
+
+  private async activateProvisionedCredential(
+    actor: TenantActor,
+    credential: Credential,
+    provisioned: ProvisionedCredential,
+  ): Promise<CredentialAccessResult> {
+    const now = new Date();
+    const active = await this.db.transaction().execute(async (trx) => {
+      const updated = await trx
+        .updateTable("credentials")
+        .set({
+          status: "active",
+          provider_resource_id: provisioned.providerResourceId,
+          provisioned_at: now,
+          metadata: provisioned.metadata,
+          failure_reason: null,
+          updated_at: now,
+        })
+        .where("id", "=", credential.id)
+        .where("organization_id", "=", actor.organizationId)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      await this.writeDetectionIdentifiers(
+        trx,
+        credential.id,
+        credential.provider_deployment_id,
+        provisioned.detectionIdentifiers,
+      );
+      await this.writeEncryptedComponents(
+        trx,
+        actor.organizationId,
+        credential.id,
+        provisioned.secrets,
+      );
+
+      return updated;
+    });
+
+    return {
+      credential: active,
+      secrets: provisioned.secrets,
+      detectionIdentifiers: provisioned.detectionIdentifiers,
+    };
+  }
+
+  private async cleanupAfterPersistenceFailure(
+    actor: TenantActor,
+    credential: Credential,
+    provider: CredentialProvider,
+    provisioned: ProvisionedCredential,
+    deployment: ProviderDeploymentContext,
+    providerCode: string,
+    error: unknown,
+  ): Promise<void> {
+    const reason = errorMessage(error).slice(0, 1000);
+    try {
+      try {
+        await provider.delete({
+          providerResourceId: provisioned.providerResourceId,
+          metadata: provisioned.metadata,
+          deployment,
+        });
+      } catch {
+        // Best effort; preserve the persistence error for the caller.
+      }
+      try {
+        await this.db
+          .updateTable("credentials")
+          .set({
+            status: "failed",
+            failure_reason: `Persistence failed after provisioning: ${reason}`.slice(0, 1000),
+            updated_at: new Date(),
+          })
+          .where("id", "=", credential.id)
+          .where("organization_id", "=", actor.organizationId)
+          .execute();
+        await recordAudit(this.db, {
+          organizationId: actor.organizationId,
+          actorUserId: actor.userId,
+          action: "credential.provisioning_failed",
+          resourceType: "credential",
+          resourceId: credential.id,
+          sourceIp: actor.sourceIp,
+          userAgent: actor.userAgent,
+          metadata: {
+            providerCode,
+            credentialType: credential.credential_type,
+            reason: reason.slice(0, 500),
+          },
+        });
+      } catch {
+        // Best effort; the original error is more useful.
+      }
+    } finally {
+      await this.providerRegistry
+        .getAccountAllocator(providerCode)
+        .releaseReservation(credential.provider_deployment_id);
+    }
+  }
+
+  private async writeDetectionIdentifiers(
+    executor: Kysely<Database>,
+    credentialId: string,
+    deploymentId: string,
+    identifiers: DetectionIdentifierValue[],
+  ): Promise<void> {
+    if (identifiers.length === 0) return;
+    await executor
+      .insertInto("detection_identifiers")
+      .values(
+        identifiers.map((identifier) => ({
+          credential_id: credentialId,
+          provider_deployment_id: deploymentId,
+          identifier_type: identifier.type,
+          identifier_value: identifier.value,
+        })),
+      )
+      .execute();
+  }
+
+  private async writeEncryptedComponents(
+    executor: Kysely<Database>,
+    organizationId: string,
+    credentialId: string,
+    secrets: CredentialComponentValue[],
+  ): Promise<void> {
+    for (const secret of secrets) {
+      const encrypted = encryptCredentialComponent({
+        plaintext: secret.value,
+        aad: credentialComponentAad({
+          organizationId,
+          credentialId,
+          componentType: secret.type,
+        }),
+        keyring: this.keyring,
+      });
+      await executor
+        .insertInto("credential_components")
+        .values({
+          credential_id: credentialId,
+          component_type: secret.type,
+          ciphertext: encrypted.ciphertext,
+          nonce: encrypted.nonce,
+          encryption_algorithm: encrypted.encryptionAlgorithm,
+          key_version: encrypted.keyVersion,
+        })
+        .execute();
+    }
+  }
+
+  private async selectDetectionIdentifiers(
+    executor: Kysely<Database>,
+    credentialId: string,
+  ): Promise<DetectionIdentifierValue[]> {
+    const rows = await executor
+      .selectFrom("detection_identifiers")
+      .select(["identifier_type", "identifier_value"])
+      .where("credential_id", "=", credentialId)
+      .orderBy("identifier_type", "asc")
+      .execute();
+    return rows.map((row) => ({
+      type: row.identifier_type,
+      value: row.identifier_value,
+    }));
+  }
+
+  private async getDeploymentContext(deploymentId: string): Promise<ProviderDeploymentContext> {
+    const row = await this.db
+      .selectFrom("provider_deployments")
+      .innerJoin("providers", "providers.id", "provider_deployments.provider_id")
+      .select([
+        "providers.code as provider_code",
+        "provider_deployments.external_id",
+        "provider_deployments.metadata",
+      ])
+      .where("provider_deployments.id", "=", deploymentId)
+      .executeTakeFirst();
+    if (!row) {
+      throw new NotFoundError("Provider deployment not found");
+    }
+    return {
+      providerCode: row.provider_code,
+      externalId: row.external_id,
+      metadata: row.metadata,
+    };
+  }
+
+  private async loadCredential(credentialId: string, organizationId: string): Promise<Credential> {
+    const credential = await this.db
+      .selectFrom("credentials")
+      .selectAll()
+      .where("id", "=", credentialId)
+      .where("organization_id", "=", organizationId)
+      .executeTakeFirst();
+    if (!credential) {
+      throw new NotFoundError("Credential not found");
+    }
+    return credential;
+  }
+
+  private assertPermission(actor: TenantActor, action: CredentialAction): Promise<void> {
+    return this.authorizer.assertCredentialPermission({
+      userId: actor.userId,
+      organizationId: actor.organizationId,
+      action,
+    });
+  }
+}
+
+function buildCredentialRef(
+  credential: Credential,
+  deployment: ProviderDeploymentContext,
+): ProviderCredentialRef {
+  if (!credential.provider_resource_id) {
+    throw new ConflictError("Credential is not provisioned", "credential_not_provisioned");
+  }
+  return {
+    providerResourceId: credential.provider_resource_id,
+    metadata: credential.metadata,
+    deployment,
+  };
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

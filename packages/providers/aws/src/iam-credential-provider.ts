@@ -15,6 +15,7 @@ import {
   type ProviderCapabilities,
   type ProviderCredentialRef,
   type ProviderCredentialStatus,
+  type ProviderDeploymentContext,
   type ProvisionedCredential,
 } from "@honingbee/core";
 
@@ -27,6 +28,10 @@ const IAM_USER_PREFIX = "ht-";
 const IAM_USER_NAME_MAX_LENGTH = 64;
 const IAM_USER_NAME_PATTERN = /[^\w+=,.@-]/g;
 
+export type AwsIamClientResolver = (
+  deployment: ProviderDeploymentContext,
+) => Promise<IAMClient> | IAMClient;
+
 export class AwsIamCredentialProvider implements CredentialProvider {
   readonly providerCode = AWS_PROVIDER_CODE;
   readonly credentialType = AWS_CREDENTIAL_TYPE;
@@ -38,28 +43,30 @@ export class AwsIamCredentialProvider implements CredentialProvider {
     getStatus: true,
   };
 
-  constructor(private readonly client: IAMClient) {}
+  constructor(private readonly clientSource: IAMClient | AwsIamClientResolver) {}
 
   async create(input: CreateCredentialInput): Promise<ProvisionedCredential> {
+    const client = await resolveClient(this.clientSource, input.deployment);
     const userName = iamUserName(input.credentialId);
     let userCreated = false;
 
     try {
-      await this.client.send(new CreateUserCommand({ UserName: userName }));
+      await client.send(new CreateUserCommand({ UserName: userName }));
       userCreated = true;
-      return await this.createKey(userName);
+      return await this.createKey(client, userName);
     } catch (error) {
       if (userCreated) {
-        await this.deleteUserBestEffort(userName);
+        await this.deleteUserBestEffort(client, userName);
       }
       throw error;
     }
   }
 
   async revoke(ref: ProviderCredentialRef): Promise<void> {
+    const client = await resolveClient(this.clientSource, ref.deployment);
     const accessKeyId = accessKeyIdFromRef(ref);
     try {
-      await this.client.send(
+      await client.send(
         new DeleteAccessKeyCommand({
           UserName: ref.providerResourceId,
           AccessKeyId: accessKeyId,
@@ -71,11 +78,12 @@ export class AwsIamCredentialProvider implements CredentialProvider {
   }
 
   async rotate(ref: ProviderCredentialRef): Promise<ProvisionedCredential> {
+    const client = await resolveClient(this.clientSource, ref.deployment);
     const oldAccessKeyId = accessKeyIdFromRef(ref);
-    const provisioned = await this.createKey(ref.providerResourceId);
+    const provisioned = await this.createKey(client, ref.providerResourceId);
 
     try {
-      await this.client.send(
+      await client.send(
         new DeleteAccessKeyCommand({
           UserName: ref.providerResourceId,
           AccessKeyId: oldAccessKeyId,
@@ -85,7 +93,7 @@ export class AwsIamCredentialProvider implements CredentialProvider {
       if (!isNoSuchEntity(error)) {
         const newAccessKeyId = provisioned.detectionIdentifiers[0]?.value;
         if (newAccessKeyId) {
-          await this.deleteKeyBestEffort(ref.providerResourceId, newAccessKeyId);
+          await this.deleteKeyBestEffort(client, ref.providerResourceId, newAccessKeyId);
         }
         throw error;
       }
@@ -95,13 +103,14 @@ export class AwsIamCredentialProvider implements CredentialProvider {
   }
 
   async delete(ref: ProviderCredentialRef): Promise<void> {
+    const client = await resolveClient(this.clientSource, ref.deployment);
     const userName = ref.providerResourceId;
 
     try {
-      const listed = await this.client.send(new ListAccessKeysCommand({ UserName: userName }));
+      const listed = await client.send(new ListAccessKeysCommand({ UserName: userName }));
       for (const metadata of listed.AccessKeyMetadata ?? []) {
         if (metadata.AccessKeyId) {
-          await this.deleteKeyBestEffort(userName, metadata.AccessKeyId);
+          await this.deleteKeyBestEffort(client, userName, metadata.AccessKeyId);
         }
       }
     } catch (error) {
@@ -110,15 +119,16 @@ export class AwsIamCredentialProvider implements CredentialProvider {
     }
 
     try {
-      await this.client.send(new DeleteUserCommand({ UserName: userName }));
+      await client.send(new DeleteUserCommand({ UserName: userName }));
     } catch (error) {
       if (!isNoSuchEntity(error)) throw error;
     }
   }
 
   async getStatus(ref: ProviderCredentialRef): Promise<ProviderCredentialStatus> {
+    const client = await resolveClient(this.clientSource, ref.deployment);
     try {
-      await this.client.send(new GetUserCommand({ UserName: ref.providerResourceId }));
+      await client.send(new GetUserCommand({ UserName: ref.providerResourceId }));
     } catch (error) {
       if (isNoSuchEntity(error)) return "deleted";
       throw error;
@@ -127,7 +137,7 @@ export class AwsIamCredentialProvider implements CredentialProvider {
     const accessKeyId = optionalAccessKeyIdFromRef(ref);
     if (!accessKeyId) return "unknown";
 
-    const listed = await this.client.send(
+    const listed = await client.send(
       new ListAccessKeysCommand({ UserName: ref.providerResourceId }),
     );
     const key = (listed.AccessKeyMetadata ?? []).find(
@@ -137,8 +147,11 @@ export class AwsIamCredentialProvider implements CredentialProvider {
     return key.Status === "Active" ? "active" : "revoked";
   }
 
-  private async createKey(userName: string): Promise<ProvisionedCredential> {
-    const response = await this.client.send(new CreateAccessKeyCommand({ UserName: userName }));
+  private async createKey(
+    client: IAMClient,
+    userName: string,
+  ): Promise<ProvisionedCredential> {
+    const response = await client.send(new CreateAccessKeyCommand({ UserName: userName }));
     const accessKey = response.AccessKey;
     if (!accessKey?.AccessKeyId || !accessKey.SecretAccessKey) {
       throw new Error("AWS did not return an access key ID and secret access key");
@@ -157,9 +170,13 @@ export class AwsIamCredentialProvider implements CredentialProvider {
     });
   }
 
-  private async deleteKeyBestEffort(userName: string, accessKeyId: string): Promise<void> {
+  private async deleteKeyBestEffort(
+    client: IAMClient,
+    userName: string,
+    accessKeyId: string,
+  ): Promise<void> {
     try {
-      await this.client.send(
+      await client.send(
         new DeleteAccessKeyCommand({ UserName: userName, AccessKeyId: accessKeyId }),
       );
     } catch (error) {
@@ -167,9 +184,9 @@ export class AwsIamCredentialProvider implements CredentialProvider {
     }
   }
 
-  private async deleteUserBestEffort(userName: string): Promise<void> {
+  private async deleteUserBestEffort(client: IAMClient, userName: string): Promise<void> {
     try {
-      await this.client.send(new DeleteUserCommand({ UserName: userName }));
+      await client.send(new DeleteUserCommand({ UserName: userName }));
     } catch {
       // The original provisioning error is more useful than a cleanup failure.
     }
@@ -179,6 +196,13 @@ export class AwsIamCredentialProvider implements CredentialProvider {
 export function iamUserName(credentialId: string): string {
   const sanitized = credentialId.replace(IAM_USER_NAME_PATTERN, "-");
   return `${IAM_USER_PREFIX}${sanitized}`.slice(0, IAM_USER_NAME_MAX_LENGTH);
+}
+
+async function resolveClient(
+  clientSource: IAMClient | AwsIamClientResolver,
+  deployment: ProviderDeploymentContext,
+): Promise<IAMClient> {
+  return typeof clientSource === "function" ? await clientSource(deployment) : clientSource;
 }
 
 function optionalAccessKeyIdFromRef(ref: ProviderCredentialRef): string | null {
