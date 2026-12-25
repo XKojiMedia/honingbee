@@ -1,0 +1,25 @@
+region = "us-east-1"
+
+# Replace with unique root email addresses you control (one per AWS account).
+# These emails cannot already be associated with an AWS account.
+honeytoken_accounts = {
+  honeytoken_1 = {
+    name  = "Honingbee Honeytoken 1"
+    email = "honingbee-ht-1@example.com"
+  }
+  honeytoken_2 = {
+    name  = "Honingbee Honeytoken 2"
+    email = "honingbee-ht-2@example.com"
+  }
+  honeytoken_3 = {
+    name  = "Honingbee Honeytoken 3"
+    email = "honingbee-ht-3@example.com"
+  }
+  honeytoken_4 = {
+    name  = "Honingbee Honeytoken 4"
+    email = "honingbee-ht-4@example.com"
+  }
+}
+
+bootstrap_role_name         = "OrganizationAccountAccessRole"
+iam_user_access_to_billing = "DENY"

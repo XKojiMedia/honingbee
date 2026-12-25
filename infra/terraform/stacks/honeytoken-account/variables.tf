@@ -4,6 +4,17 @@ variable "region" {
   default     = "us-east-1"
 }
 
+variable "assume_role_arn" {
+  description = "Optional role ARN to assume before configuring the honeytoken account (for example OrganizationAccountAccessRole in a newly created member account)."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.assume_role_arn == null || can(regex("^arn:[^:]+:iam::[0-9]{12}:role/.+$", var.assume_role_arn))
+    error_message = "assume_role_arn must be null or an IAM role ARN."
+  }
+}
+
 variable "platform_principal_arn" {
   description = "ARN of the Honingbee platform IAM role, user, or account root allowed to assume the provisioning role."
   type        = string

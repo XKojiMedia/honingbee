@@ -4,6 +4,8 @@ This directory contains the Terraform configuration for the AWS-side honeytoken 
 
 ## What is managed here
 
+`stacks/organization-accounts` (AWS Organizations management account) can create dedicated honeytoken member accounts with `aws_organizations_account`. It uses the management account credentials and outputs each account ID plus its bootstrap `OrganizationAccountAccessRole` ARN.
+
 `modules/aws-honeytoken-account` creates, in one honeytoken AWS account:
 
 - an IAM role (`HoningbeeProvisioningRole` by default),
@@ -14,12 +16,48 @@ This directory contains the Terraform configuration for the AWS-side honeytoken 
 
 Not managed here (intentionally explicit):
 
-- **AWS account creation** — create accounts with your chosen account factory/AWS Organizations or console process. The stack configures an existing account.
 - **The platform's base AWS identity** — provide the ARN of the platform role/user as `platform_principal_arn`, and configure that identity's `sts:AssumeRole` permissions plus base credentials/instance role in Dokploy.
 - **Application provider-account registration** — after applying Terraform, register each account via `POST /api/admin/provider-accounts` using the output `role_arn`.
 - **Phase 3 detection infrastructure** — CloudTrail trails, EventBridge rules and S3/SQS forwarding will be added to Terraform when the detection pipeline is built.
 
-## Usage (per honeytoken account)
+## Usage option A: create accounts via AWS Organizations
+
+Requirements: AWS Organizations enabled in the management account and management-account credentials with permission to create accounts (`organizations:CreateAccount`, `organizations:DescribeAccount`, etc.). Each account needs a unique root email address that is not already attached to an AWS account.
+
+```bash
+cd infra/terraform/stacks/organization-accounts
+
+# Optional: configure remote state (copy backend.tf.example -> backend.tf and edit values)
+terraform init
+
+cp terraform.tfvars.example terraform.tfvars
+# Edit the account names and root emails
+
+terraform plan -var-file=terraform.tfvars
+terraform apply -var-file=terraform.tfvars
+terraform output -json accounts
+```
+
+The output has each account's `account_id` and `bootstrap_role_arn`. AWS Organizations creates the bootstrap role in each new account; the management account can assume it. Then run the per-account stack from the management account with `assume_role_arn` set to that output, keeping separate state per account:
+
+```bash
+cd ../honeytoken-account
+terraform init
+cp terraform.tfvars.example terraform.tfvars
+# Set region, platform_principal_arn, and:
+# assume_role_arn = "arn:aws:iam::<account-id>:role/OrganizationAccountAccessRole"
+
+terraform plan -var-file=terraform.tfvars
+terraform apply -var-file=terraform.tfvars
+terraform output -raw role_arn
+```
+
+Notes:
+- `terraform destroy` removes an account from the AWS Organization but does **not** close the AWS account; use AWS `CloseAccount`/console for final closure.
+- New accounts have a root user on the configured email; secure root credentials, enable MFA and apply Organizational SCPs/guardrails per your policy.
+- If you use AWS Control Tower or Account Factory for Terraform (AFT), use its account vending workflow instead of `stacks/organization-accounts`; the per-account `stacks/honeytoken-account` still applies.
+
+## Usage option B: existing honeytoken accounts
 
 Requirements: Terraform >= 1.6 and AWS credentials with permission to create/update IAM roles and inline policies in the target honeytoken account.
 
