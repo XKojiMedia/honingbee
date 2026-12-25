@@ -1,55 +1,55 @@
 import type { Kysely } from "kysely";
 import type {
   Database,
-  DeploymentStatus,
+  ProviderAccountStatus,
   JsonObject,
-  ProviderDeployment,
-  ProviderDeploymentUpdate,
+  ProviderAccount,
+  ProviderAccountUpdate,
 } from "@honingbee/database";
 import { recordAudit } from "../audit";
 import type { PlatformActor, PlatformAdminAuthorizer } from "../authorization";
 import { ConflictError, isPostgresError, NotFoundError, ValidationError } from "../errors";
 
-const DEPLOYMENT_STATUSES: readonly DeploymentStatus[] = [
+const PROVIDER_ACCOUNT_STATUSES: readonly ProviderAccountStatus[] = [
   "active",
   "disabled",
   "maintenance",
   "unavailable",
 ];
 
-export interface RegisterDeploymentInput {
+export interface RegisterProviderAccountInput {
   providerCode: string;
   externalId: string;
   name?: string | null;
   capacityLimit: number;
-  status?: DeploymentStatus;
+  status?: ProviderAccountStatus;
   metadata?: JsonObject;
 }
 
-export interface UpdateDeploymentInput {
+export interface UpdateProviderAccountInput {
   name?: string | null;
   capacityLimit?: number;
-  status?: DeploymentStatus;
+  status?: ProviderAccountStatus;
   metadata?: JsonObject;
 }
 
-export interface DeploymentView extends ProviderDeployment {
+export interface ProviderAccountView extends ProviderAccount {
   provider_code: string;
   provider_name: string;
 }
 
-export class DeploymentService {
+export class ProviderAccountService {
   constructor(
     private readonly db: Kysely<Database>,
     private readonly authorizer: PlatformAdminAuthorizer,
   ) {}
 
-  async list(actor: PlatformActor): Promise<DeploymentView[]> {
+  async list(actor: PlatformActor): Promise<ProviderAccountView[]> {
     await this.authorizer.assertPlatformAdmin(actor.userId);
-    return this.selectViews().orderBy("provider_deployments.created_at", "asc").execute();
+    return this.selectViews().orderBy("provider_accounts.created_at", "asc").execute();
   }
 
-  async register(actor: PlatformActor, input: RegisterDeploymentInput): Promise<DeploymentView> {
+  async register(actor: PlatformActor, input: RegisterProviderAccountInput): Promise<ProviderAccountView> {
     await this.authorizer.assertPlatformAdmin(actor.userId);
 
     const provider = await this.db
@@ -64,14 +64,14 @@ export class DeploymentService {
     if (!Number.isInteger(input.capacityLimit) || input.capacityLimit <= 0) {
       throw new ValidationError("capacityLimit must be a positive integer");
     }
-    if (input.status !== undefined && !DEPLOYMENT_STATUSES.includes(input.status)) {
-      throw new ValidationError(`Invalid deployment status: ${String(input.status)}`);
+    if (input.status !== undefined && !PROVIDER_ACCOUNT_STATUSES.includes(input.status)) {
+      throw new ValidationError(`Invalid provider account status: ${String(input.status)}`);
     }
 
-    let deploymentId: string;
+    let accountId: string;
     try {
       const inserted = await this.db
-        .insertInto("provider_deployments")
+        .insertInto("provider_accounts")
         .values({
           provider_id: provider.id,
           external_id: input.externalId,
@@ -82,12 +82,12 @@ export class DeploymentService {
         })
         .returning(["id"])
         .executeTakeFirstOrThrow();
-      deploymentId = inserted.id;
+      accountId = inserted.id;
     } catch (error) {
       if (isPostgresError(error, "23505")) {
         throw new ConflictError(
-          "A deployment already exists for this provider and external ID",
-          "deployment_exists",
+          "A provider account already exists for this provider and external ID",
+          "provider_account_exists",
         );
       }
       throw error;
@@ -96,9 +96,9 @@ export class DeploymentService {
     await recordAudit(this.db, {
       actorUserId: actor.userId,
       actorType: "administrator",
-      action: "deployment.registered",
-      resourceType: "provider_deployment",
-      resourceId: deploymentId,
+      action: "provider_account.registered",
+      resourceType: "provider_account",
+      resourceId: accountId,
       sourceIp: actor.sourceIp,
       userAgent: actor.userAgent,
       metadata: {
@@ -108,23 +108,23 @@ export class DeploymentService {
       },
     });
 
-    return this.getView(deploymentId);
+    return this.getView(accountId);
   }
 
   async update(
     actor: PlatformActor,
-    deploymentId: string,
-    patch: UpdateDeploymentInput,
-  ): Promise<DeploymentView> {
+    accountId: string,
+    patch: UpdateProviderAccountInput,
+  ): Promise<ProviderAccountView> {
     await this.authorizer.assertPlatformAdmin(actor.userId);
 
     const existing = await this.db
-      .selectFrom("provider_deployments")
+      .selectFrom("provider_accounts")
       .selectAll()
-      .where("id", "=", deploymentId)
+      .where("id", "=", accountId)
       .executeTakeFirst();
     if (!existing) {
-      throw new NotFoundError("Deployment not found");
+      throw new NotFoundError("Provider account not found");
     }
 
     if (patch.capacityLimit !== undefined) {
@@ -138,28 +138,28 @@ export class DeploymentService {
         );
       }
     }
-    if (patch.status !== undefined && !DEPLOYMENT_STATUSES.includes(patch.status)) {
-      throw new ValidationError(`Invalid deployment status: ${String(patch.status)}`);
+    if (patch.status !== undefined && !PROVIDER_ACCOUNT_STATUSES.includes(patch.status)) {
+      throw new ValidationError(`Invalid provider account status: ${String(patch.status)}`);
     }
 
-    const update: ProviderDeploymentUpdate = { updated_at: new Date() };
+    const update: ProviderAccountUpdate = { updated_at: new Date() };
     if (patch.name !== undefined) update.name = patch.name;
     if (patch.capacityLimit !== undefined) update.capacity_limit = patch.capacityLimit;
     if (patch.status !== undefined) update.status = patch.status;
     if (patch.metadata !== undefined) update.metadata = patch.metadata;
 
     await this.db
-      .updateTable("provider_deployments")
+      .updateTable("provider_accounts")
       .set(update)
-      .where("id", "=", deploymentId)
+      .where("id", "=", accountId)
       .execute();
 
     await recordAudit(this.db, {
       actorUserId: actor.userId,
       actorType: "administrator",
-      action: "deployment.updated",
-      resourceType: "provider_deployment",
-      resourceId: deploymentId,
+      action: "provider_account.updated",
+      resourceType: "provider_account",
+      resourceId: accountId,
       sourceIp: actor.sourceIp,
       userAgent: actor.userAgent,
       metadata: {
@@ -169,24 +169,24 @@ export class DeploymentService {
       },
     });
 
-    return this.getView(deploymentId);
+    return this.getView(accountId);
   }
 
-  private async getView(deploymentId: string): Promise<DeploymentView> {
+  private async getView(accountId: string): Promise<ProviderAccountView> {
     const view = await this.selectViews()
-      .where("provider_deployments.id", "=", deploymentId)
+      .where("provider_accounts.id", "=", accountId)
       .executeTakeFirst();
     if (!view) {
-      throw new NotFoundError("Deployment not found");
+      throw new NotFoundError("Provider account not found");
     }
     return view;
   }
 
   private selectViews() {
     return this.db
-      .selectFrom("provider_deployments")
-      .innerJoin("providers", "providers.id", "provider_deployments.provider_id")
-      .selectAll("provider_deployments")
+      .selectFrom("provider_accounts")
+      .innerJoin("providers", "providers.id", "provider_accounts.provider_id")
+      .selectAll("provider_accounts")
       .select(["providers.code as provider_code", "providers.name as provider_name"]);
   }
 }

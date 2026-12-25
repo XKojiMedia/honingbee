@@ -1,20 +1,20 @@
 import { IAMClient } from "@aws-sdk/client-iam";
 import { AssumeRoleCommand, STSClient } from "@aws-sdk/client-sts";
-import type { ProviderDeploymentContext } from "@honingbee/core";
+import type { ProviderAccountContext } from "@honingbee/core";
 import type { AwsIamClientResolver } from "./iam-credential-provider";
 
 /**
- * Creates IAM clients per provider deployment.
- * If deployment metadata contains `roleArn`, the platform's default AWS
+ * Creates IAM clients per account.
+ * If account metadata contains `roleArn`, the platform's default AWS
  * credentials assume that role; otherwise the default credentials are used
  * directly (useful for a single account or local development).
  */
 export function createAwsIamClientResolver(
   env: Record<string, string | undefined> = process.env,
 ): AwsIamClientResolver {
-  return async (deployment: ProviderDeploymentContext) => {
-    const region = metadataString(deployment, "region") ?? env.AWS_REGION ?? "us-east-1";
-    const roleArn = metadataString(deployment, "roleArn");
+  return async (account: ProviderAccountContext) => {
+    const region = metadataString(account, "region") ?? env.AWS_REGION ?? "us-east-1";
+    const roleArn = metadataString(account, "roleArn");
     if (!roleArn) {
       return new IAMClient({ region });
     }
@@ -24,7 +24,7 @@ export function createAwsIamClientResolver(
       const response = await sts.send(
         new AssumeRoleCommand({
           RoleArn: roleArn,
-          RoleSessionName: roleSessionName(deployment.externalId),
+          RoleSessionName: roleSessionName(account.externalId),
         }),
       );
       const credentials = response.Credentials;
@@ -49,8 +49,8 @@ export function createAwsIamClientResolver(
   };
 }
 
-function metadataString(deployment: ProviderDeploymentContext, key: string): string | null {
-  const value = deployment.metadata[key];
+function metadataString(account: ProviderAccountContext, key: string): string | null {
+  const value = account.metadata[key];
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 

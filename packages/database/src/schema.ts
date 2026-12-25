@@ -3,7 +3,7 @@ import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "
 export type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
 export type JsonObject = Record<string, unknown>;
 
-export type DeploymentStatus = "active" | "disabled" | "maintenance" | "unavailable";
+export type ProviderAccountStatus = "active" | "disabled" | "maintenance" | "unavailable";
 export type HoneytokenStatus = "active" | "disabled" | "archived";
 export type CredentialStatus =
   | "provisioning"
@@ -27,12 +27,12 @@ export interface ProvidersTable {
   created_at: Generated<Date>;
 }
 
-export interface ProviderDeploymentsTable {
+export interface ProviderAccountsTable {
   id: Generated<string>;
   provider_id: string;
   external_id: string;
   name: string | null;
-  status: Generated<DeploymentStatus>;
+  status: Generated<ProviderAccountStatus>;
   capacity_limit: number;
   allocated_count: Generated<number>;
   metadata: Generated<JsonObject>;
@@ -59,7 +59,7 @@ export interface CredentialsTable {
   id: Generated<string>;
   organization_id: string;
   honeytoken_id: string;
-  provider_deployment_id: string;
+  provider_account_id: string;
   credential_type: string;
   provider_resource_id: string | null;
   status: Generated<CredentialStatus>;
@@ -88,7 +88,7 @@ export interface CredentialComponentsTable {
 export interface DetectionIdentifiersTable {
   id: Generated<string>;
   credential_id: string;
-  provider_deployment_id: string;
+  provider_account_id: string;
   identifier_type: string;
   identifier_value: string;
   created_at: Generated<Date>;
@@ -97,7 +97,7 @@ export interface DetectionIdentifiersTable {
 export interface EventsTable {
   id: Generated<string>;
   organization_id: string;
-  provider_deployment_id: string;
+  provider_account_id: string;
   credential_id: string | null;
   provider_event_id: string;
   event_type: string;
@@ -206,7 +206,7 @@ export interface BetterAuthInvitationsTable {
 
 export interface Database {
   providers: ProvidersTable;
-  provider_deployments: ProviderDeploymentsTable;
+  provider_accounts: ProviderAccountsTable;
   honeytokens: HoneytokensTable;
   credentials: CredentialsTable;
   credential_components: CredentialComponentsTable;
@@ -228,7 +228,7 @@ export type HoneytokenUpdate = Updateable<HoneytokensTable>;
 export type Credential = Selectable<CredentialsTable>;
 export type CredentialComponent = Selectable<CredentialComponentsTable>;
 export type DetectionIdentifier = Selectable<DetectionIdentifiersTable>;
-export type ProviderDeployment = Selectable<ProviderDeploymentsTable>;
-export type NewProviderDeployment = Insertable<ProviderDeploymentsTable>;
-export type ProviderDeploymentUpdate = Updateable<ProviderDeploymentsTable>;
+export type ProviderAccount = Selectable<ProviderAccountsTable>;
+export type NewProviderAccount = Insertable<ProviderAccountsTable>;
+export type ProviderAccountUpdate = Updateable<ProviderAccountsTable>;
 export type Provider = Selectable<ProvidersTable>;

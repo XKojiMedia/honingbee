@@ -10,8 +10,8 @@ Implemented:
 - Tenant authorization enforced in the service layer, scoped by Better Auth organization ID.
 - Honeytoken CRUD metadata and placement information.
 - Provider interfaces, provider registry, and an AWS IAM access-key credential adapter with mock-based tests.
-- Platform-admin registry for AWS provider deployments and capacity.
-- Phase 2 credential provisioning: AES-256-GCM encryption with versioned keys and record-bound AAD, transactional account capacity allocation/distribution, credential create/list/reveal/revoke/rotate, failure cleanup/capacity release, and audit logging. AWS IAM clients are resolved per deployment (optional role assumption via deployment metadata).
+- Platform-admin registry for AWS provider accounts and capacity.
+- Phase 2 credential provisioning: AES-256-GCM encryption with versioned keys and record-bound AAD, transactional account capacity allocation/distribution, credential create/list/reveal/revoke/rotate, failure cleanup/capacity release, and audit logging. AWS IAM clients are resolved per provider account (optional role assumption via provider account metadata).
 
 Not yet implemented: detection pipeline/worker, dashboard UI, notifications and investigations.
 
@@ -22,14 +22,16 @@ Not yet implemented: detection pipeline/worker, dashboard UI, notifications and 
 | **Honeytoken** | Customer-facing deceptive asset. It has a name, placement metadata and tags, and belongs to one organization. It is independent of any provider. | `honeytokens` |
 | **Credential** | One provider-backed credential generation for a honeytoken. Rotation creates a new generation while older generations remain linked to historical events. | `credentials` |
 | **Credential component** | Secret material issued by a provider, such as an AWS secret access key. Only encrypted values are stored; access keys IDs and other public lookup values do not belong here. | `credential_components` (`ciphertext`, `nonce`, `key_version`, AAD context) |
-| **Detection identifier** | Non-secret value used to recognize credential usage, such as an AWS access key ID. Scoped to the provider deployment and credential so incoming provider events can be resolved unambiguously. | `detection_identifiers` (`provider_deployment_id`, `identifier_type`, `identifier_value`) |
-| **Provider** | Adapter/implementation for a provider code, such as `aws`. A `CredentialProvider` manages credential lifecycles; a `DetectionProvider` normalizes events and resolves identifiers; a `ProviderAccountAllocator` selects a deployment with capacity. Capabilities are declared explicitly per adapter. | `providers` |
-| **Provider deployment** | Provider-specific environment owned by the platform, such as an AWS account. It hosts credentials and carries a capacity limit and allocation count. Customers do not supply their own deployments. | `provider_deployments` |
+| **Detection identifier** | Non-secret value used to recognize credential usage, such as an AWS access key ID. Scoped to the provider account and credential so incoming provider events can be resolved unambiguously. | `detection_identifiers` (`provider_account_id`, `identifier_type`, `identifier_value`) |
+| **Provider** | Adapter/implementation for a provider code, such as `aws`. A `CredentialProvider` manages credential lifecycles; a `DetectionProvider` normalizes events and resolves identifiers; a `ProviderAccountAllocator` selects a provider account with capacity. Capabilities are declared explicitly per adapter. | `providers` |
+| **Provider account** | Provider-specific environment owned by the platform, such as an AWS account. It hosts credentials and carries a capacity limit and allocation count. Customers do not supply their own provider accounts. | `provider_accounts` |
 | **Security event** | Normalized activity associated with a honeytoken credential, with source IP, operation, outcome, region, useful context and optional short-lived raw payload. | `events` |
 
-**Provisioning flow:** customer creates a honeytoken → platform allocates capacity in a provider deployment and creates a credential record → `CredentialProvider.create()` issues provider resources → returned **secrets** are encrypted into `credential_components` and returned **detection identifiers** go into `detection_identifiers` → credential becomes `active`. On failure, the provider adapter cleans up IAM resources, the credential is marked `failed`, and capacity is released. Revoking an access key does not free the IAM user slot; rotation creates a new credential generation and revokes the previous generation while keeping its detection identifiers for historical event resolution.
+**Terminology note:** "provider account" (`provider_accounts`) means the platform-owned provider environment that hosts the credential — for AWS, a honeytoken AWS account. Where the customer manually plants a honeytoken (Git repo, CI/CD environment, config file, etc.) is separate **placement metadata** stored on the honeytoken (`honeytokens.placement_type`, `placement_description`); the platform never injects or tracks the planted copy.
 
-**Detection flow (Phase 3):** provider event reaches the ingestion queue → `DetectionProvider.normalizeEvent()` produces normalized events → deployment is identified (for AWS, the account ID) and the access key ID detection identifier resolves the credential and honeytoken → event is stored against the organization → deterministic rules may open an investigation and trigger notifications.
+**Provisioning flow:** customer creates a honeytoken → platform allocates capacity in a provider account and creates a credential record → `CredentialProvider.create()` issues provider resources → returned **secrets** are encrypted into `credential_components` and returned **detection identifiers** go into `detection_identifiers` → credential becomes `active`. On failure, the provider adapter cleans up IAM resources, the credential is marked `failed`, and capacity is released. Revoking an access key does not free the IAM user slot; rotation creates a new credential generation and revokes the previous generation while keeping its detection identifiers for historical event resolution.
+
+**Detection flow (Phase 3):** provider event reaches the ingestion queue → `DetectionProvider.normalizeEvent()` produces normalized events → the provider account is identified (for AWS, the account ID) and the access key ID detection identifier resolves the credential and honeytoken → event is stored against the organization → deterministic rules may open an investigation and trigger notifications.
 
 Provider-facing data shapes live in `packages/core/src/providers/types.ts` as Zod schemas with inferred TypeScript types, so the same definitions can validate adapter outputs and future worker/event boundaries. Behavioral contracts such as `CredentialProvider` remain TypeScript interfaces.
 
@@ -97,9 +99,9 @@ Credentials (authenticated organization member; owner/admin for lifecycle action
 
 Platform administration (authenticated user whose Better Auth user ID is listed in `PLATFORM_ADMIN_USER_IDS`):
 
-- `GET /api/admin/deployments` — list provider deployments.
-- `POST /api/admin/deployments` — register a deployment (`providerCode`, `externalId`, optional `name`, `status`, `metadata`, `capacityLimit`). For AWS, `metadata` accepts `{ "roleArn", "region" }`.
-- `PATCH /api/admin/deployments/:id` — update `name`, `capacityLimit`, `status` or `metadata`.
+- `GET /api/admin/provider-accounts` — list provider accounts.
+- `POST /api/admin/provider-accounts` — register a provider account (`providerCode`, `externalId`, optional `name`, `status`, `metadata`, `capacityLimit`). For AWS, `metadata` accepts `{ "roleArn", "region" }`.
+- `PATCH /api/admin/provider-accounts/:id` — update `name`, `capacityLimit`, `status` or `metadata`.
 
 Errors use `{ "error": { "code": "...", "message": "..." } }`.
 
@@ -126,21 +128,21 @@ The repository includes a `Dockerfile` that installs the workspace and runs the 
 
 1. Create a PostgreSQL service in Dokploy (or use an external managed PostgreSQL) and set `DATABASE_URL`.
 2. Create an application service from this repository using the `Dockerfile`, exposing port `3000`.
-3. Set the environment variables from `.env.example` (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PLATFORM_ADMIN_USER_IDS`, `CREDENTIAL_ENCRYPTION_KEY_V1`, `CREDENTIAL_ENCRYPTION_KEY_CURRENT`, `AWS_REGION`, base AWS credentials/instance role, optional `HOST`/`PORT`/`LOG_LEVEL`, `DEPLOYMENT_ALLOCATION_MAX_UTILIZATION`).
+3. Set the environment variables from `.env.example` (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PLATFORM_ADMIN_USER_IDS`, `CREDENTIAL_ENCRYPTION_KEY_V1`, `CREDENTIAL_ENCRYPTION_KEY_CURRENT`, `AWS_REGION`, base AWS credentials/instance role, optional `HOST`/`PORT`/`LOG_LEVEL`, `ACCOUNT_ALLOCATION_MAX_UTILIZATION`).
 4. Run migrations once before starting traffic (as a Dokploy pre-deploy/one-off command or a one-off container):
    `pnpm db:auth:migrate && pnpm db:migrate`.
 5. Configure PostgreSQL backups independently from the encryption key backup. If the encryption key is lost, stored credentials cannot be decrypted.
 
 ## AWS provisioning setup
 
-See [`docs/aws-setup.md`](docs/aws-setup.md) for the AWS-side checklist: dedicated honeytoken accounts, provisioning IAM role/trust and permissions policies, platform base credentials, deployment registration metadata (`roleArn`, `region`), and a live smoke test.
+See [`docs/aws-setup.md`](docs/aws-setup.md) for the AWS-side checklist: dedicated honeytoken accounts, provisioning IAM role/trust and permissions policies, platform base credentials, provider account registration metadata (`roleArn`, `region`), and a live smoke test.
 
 ## AWS adapter notes
 
 `@honingbee/providers-aws` implements the `CredentialProvider` interface with IAM:
 
 - One IAM user per credential (`ht-<credentialId>`), one access key, no policies attached.
-- IAM clients are resolved per provider deployment: if deployment metadata has `roleArn`, the platform's base AWS credentials assume that role; otherwise default AWS credentials are used directly. `metadata.region` overrides `AWS_REGION`.
+- IAM clients are resolved per provider account: if provider account metadata has `roleArn`, the platform's base AWS credentials assume that role; otherwise default AWS credentials are used directly. `metadata.region` overrides `AWS_REGION`.
 - `create` cleans up the IAM user if access-key creation fails.
 - `revoke` deletes the access key; `rotate` creates a new key and deletes the old one (rolling back on failure); `delete` removes access keys and then the user; `getStatus` reports active/revoked/deleted.
-- Capabilities are declared explicitly on the adapter. `DatabaseAccountAllocator` reserves capacity transactionally with row locks and distributes by least-utilized active deployment. `DetectionProvider` and its AWS implementation remain Phase 3 work.
+- Capabilities are declared explicitly on the adapter. `DatabaseAccountAllocator` reserves capacity transactionally with row locks and distributes by least-utilized active provider account. `DetectionProvider` and its AWS implementation remain Phase 3 work.

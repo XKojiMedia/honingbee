@@ -7,7 +7,7 @@ import {
   type TestContext,
 } from "./helpers";
 
-describe("platform admin AWS deployment registry", () => {
+describe("platform admin AWS provider account registry", () => {
   let ctx: TestContext;
   let adminId: string;
   let adminCookie: string;
@@ -31,10 +31,10 @@ describe("platform admin AWS deployment registry", () => {
     await ctx.close();
   });
 
-  it("registers, lists and updates deployments with capacity checks and audit logs", async () => {
+  it("registers, lists and updates provider accounts with capacity checks and audit logs", async () => {
     const created = await ctx.app.inject({
       method: "POST",
-      url: "/api/admin/deployments",
+      url: "/api/admin/provider-accounts",
       headers: { cookie: adminCookie },
       payload: {
         providerCode: "aws",
@@ -52,19 +52,19 @@ describe("platform admin AWS deployment registry", () => {
       capacity_limit: 3750,
       allocated_count: 0,
     });
-    const deploymentId = created.json().id;
+    const accountId = created.json().id;
 
     const listed = await ctx.app.inject({
       method: "GET",
-      url: "/api/admin/deployments",
+      url: "/api/admin/provider-accounts",
       headers: { cookie: adminCookie },
     });
     expect(listed.statusCode).toBe(200);
-    expect(listed.json().map((item: { id: string }) => item.id)).toEqual([deploymentId]);
+    expect(listed.json().map((item: { id: string }) => item.id)).toEqual([accountId]);
 
     const updated = await ctx.app.inject({
       method: "PATCH",
-      url: `/api/admin/deployments/${deploymentId}`,
+      url: `/api/admin/provider-accounts/${accountId}`,
       headers: { cookie: adminCookie },
       payload: { capacityLimit: 4000, status: "maintenance", name: null },
     });
@@ -77,16 +77,16 @@ describe("platform admin AWS deployment registry", () => {
 
     const duplicate = await ctx.app.inject({
       method: "POST",
-      url: "/api/admin/deployments",
+      url: "/api/admin/provider-accounts",
       headers: { cookie: adminCookie },
       payload: { providerCode: "aws", externalId: "111122223333", capacityLimit: 10 },
     });
     expect(duplicate.statusCode).toBe(409);
-    expect(duplicate.json().error.code).toBe("deployment_exists");
+    expect(duplicate.json().error.code).toBe("provider_account_exists");
 
     const unknownProvider = await ctx.app.inject({
       method: "POST",
-      url: "/api/admin/deployments",
+      url: "/api/admin/provider-accounts",
       headers: { cookie: adminCookie },
       payload: { providerCode: "gcp", externalId: "proj-1", capacityLimit: 10 },
     });
@@ -95,20 +95,20 @@ describe("platform admin AWS deployment registry", () => {
 
     const invalidCapacity = await ctx.app.inject({
       method: "POST",
-      url: "/api/admin/deployments",
+      url: "/api/admin/provider-accounts",
       headers: { cookie: adminCookie },
       payload: { providerCode: "aws", externalId: "999988887777", capacityLimit: 0 },
     });
     expect(invalidCapacity.statusCode).toBe(400);
 
     await ctx.db
-      .updateTable("provider_deployments")
+      .updateTable("provider_accounts")
       .set({ allocated_count: 10 })
-      .where("id", "=", deploymentId)
+      .where("id", "=", accountId)
       .execute();
     const belowAllocated = await ctx.app.inject({
       method: "PATCH",
-      url: `/api/admin/deployments/${deploymentId}`,
+      url: `/api/admin/provider-accounts/${accountId}`,
       headers: { cookie: adminCookie },
       payload: { capacityLimit: 5 },
     });
@@ -118,17 +118,17 @@ describe("platform admin AWS deployment registry", () => {
     const audits = await ctx.db
       .selectFrom("audit_logs")
       .selectAll()
-      .where("resource_type", "=", "provider_deployment")
+      .where("resource_type", "=", "provider_account")
       .orderBy("created_at", "asc")
       .execute();
     expect(audits.map((entry) => entry.action)).toEqual([
-      "deployment.registered",
-      "deployment.updated",
+      "provider_account.registered",
+      "provider_account.updated",
     ]);
     expect(audits[0]).toMatchObject({
       actor_type: "administrator",
       actor_user_id: adminId,
-      resource_id: deploymentId,
+      resource_id: accountId,
     });
   });
 
@@ -140,7 +140,7 @@ describe("platform admin AWS deployment registry", () => {
 
     const nonAdminList = await ctx.app.inject({
       method: "GET",
-      url: "/api/admin/deployments",
+      url: "/api/admin/provider-accounts",
       headers: { cookie: customer.cookie },
     });
     expect(nonAdminList.statusCode).toBe(403);
@@ -148,7 +148,7 @@ describe("platform admin AWS deployment registry", () => {
 
     const nonAdminCreate = await ctx.app.inject({
       method: "POST",
-      url: "/api/admin/deployments",
+      url: "/api/admin/provider-accounts",
       headers: { cookie: customer.cookie },
       payload: { providerCode: "aws", externalId: "444455556666", capacityLimit: 100 },
     });
@@ -156,7 +156,7 @@ describe("platform admin AWS deployment registry", () => {
 
     const anonymous = await ctx.app.inject({
       method: "GET",
-      url: "/api/admin/deployments",
+      url: "/api/admin/provider-accounts",
     });
     expect(anonymous.statusCode).toBe(401);
   });

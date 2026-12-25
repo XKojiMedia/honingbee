@@ -30,7 +30,7 @@ async function createWorkspace(ctx: TestContext, label: string) {
   };
 }
 
-async function createDeployment(
+async function createProviderAccount(
   ctx: TestContext,
   options: { externalId?: string; capacityLimit?: number; metadata?: Record<string, unknown> } = {},
 ) {
@@ -40,7 +40,7 @@ async function createDeployment(
     .where("code", "=", AWS_PROVIDER_CODE)
     .executeTakeFirstOrThrow();
   return ctx.db
-    .insertInto("provider_deployments")
+    .insertInto("provider_accounts")
     .values({
       provider_id: provider.id,
       external_id: options.externalId ?? `acct-${Date.now()}-${++sequence}`,
@@ -69,7 +69,7 @@ describe("credential provisioning lifecycle", () => {
   beforeAll(async () => {
     ctx = await createTestContext({
       credentialProvider: new AwsIamCredentialProvider(fakeAws.client),
-      deploymentAllocationMaxUtilization: 0.9,
+      accountAllocationMaxUtilization: 0.9,
     });
   });
 
@@ -83,7 +83,7 @@ describe("credential provisioning lifecycle", () => {
 
   it("provisions, encrypts, stores, reveals, and audits an AWS credential", async () => {
     const workspace = await createWorkspace(ctx, "lifecycle");
-    const deployment = await createDeployment(ctx, {
+    const account = await createProviderAccount(ctx, {
       capacityLimit: 10,
       metadata: { region: "eu-west-1" },
     });
@@ -100,7 +100,7 @@ describe("credential provisioning lifecycle", () => {
     expect(created.credential).toMatchObject({
       organization_id: workspace.organization.id,
       honeytoken_id: honeytoken.id,
-      provider_deployment_id: deployment.id,
+      provider_account_id: account.id,
       credential_type: "aws_iam_access_key",
       status: "active",
       generation: 1,
@@ -144,17 +144,17 @@ describe("credential provisioning lifecycle", () => {
       .execute();
     expect(identifiers).toHaveLength(1);
     expect(identifiers[0]).toMatchObject({
-      provider_deployment_id: deployment.id,
+      provider_account_id: account.id,
       identifier_type: "aws_access_key_id",
       identifier_value: created.detectionIdentifiers[0].value,
     });
 
-    const updatedDeployment = await ctx.db
-      .selectFrom("provider_deployments")
+    const updatedProviderAccount = await ctx.db
+      .selectFrom("provider_accounts")
       .selectAll()
-      .where("id", "=", deployment.id)
+      .where("id", "=", account.id)
       .executeTakeFirstOrThrow();
-    expect(updatedDeployment.allocated_count).toBe(1);
+    expect(updatedProviderAccount.allocated_count).toBe(1);
     expect(fakeAws.users.has(created.credential.provider_resource_id)).toBe(true);
     expect(fakeAws.keys.get(created.credential.provider_resource_id)?.size).toBe(1);
 
@@ -268,7 +268,7 @@ describe("credential provisioning lifecycle", () => {
 
   it("revokes idempotently without freeing IAM user capacity", async () => {
     const workspace = await createWorkspace(ctx, "revoke");
-    const deployment = await createDeployment(ctx, { capacityLimit: 10 });
+    const account = await createProviderAccount(ctx, { capacityLimit: 10 });
     const honeytoken = await createHoneytoken(ctx, workspace.headers, "Revoke token");
     const createdResponse = await ctx.app.inject({
       method: "POST",
@@ -291,12 +291,12 @@ describe("credential provisioning lifecycle", () => {
     expect(fakeAws.keys.get(resourceId)?.size).toBe(0);
     expect(fakeAws.users.has(resourceId)).toBe(true);
 
-    const deploymentAfter = await ctx.db
-      .selectFrom("provider_deployments")
+    const accountAfter = await ctx.db
+      .selectFrom("provider_accounts")
       .selectAll()
-      .where("id", "=", deployment.id)
+      .where("id", "=", account.id)
       .executeTakeFirstOrThrow();
-    expect(deploymentAfter.allocated_count).toBe(1);
+    expect(accountAfter.allocated_count).toBe(1);
 
     const secondRevoke = await ctx.app.inject({
       method: "POST",
@@ -317,7 +317,7 @@ describe("credential provisioning lifecycle", () => {
 
   it("rotates to a new credential generation and marks the old one revoked", async () => {
     const workspace = await createWorkspace(ctx, "rotate");
-    const deployment = await createDeployment(ctx, { capacityLimit: 10 });
+    const account = await createProviderAccount(ctx, { capacityLimit: 10 });
     const honeytoken = await createHoneytoken(ctx, workspace.headers, "Rotate token");
     const created = (
       await ctx.app.inject({
@@ -337,7 +337,7 @@ describe("credential provisioning lifecycle", () => {
     const rotated = rotateResponse.json();
     expect(rotated.credential).toMatchObject({
       honeytoken_id: honeytoken.id,
-      provider_deployment_id: deployment.id,
+      provider_account_id: account.id,
       status: "active",
       generation: 2,
     });
@@ -369,16 +369,16 @@ describe("credential provisioning lifecycle", () => {
     const identifiers = await ctx.db
       .selectFrom("detection_identifiers")
       .selectAll()
-      .where("provider_deployment_id", "=", deployment.id)
+      .where("provider_account_id", "=", account.id)
       .execute();
     expect(identifiers).toHaveLength(2);
 
-    const deploymentAfter = await ctx.db
-      .selectFrom("provider_deployments")
+    const accountAfter = await ctx.db
+      .selectFrom("provider_accounts")
       .selectAll()
-      .where("id", "=", deployment.id)
+      .where("id", "=", account.id)
       .executeTakeFirstOrThrow();
-    expect(deploymentAfter.allocated_count).toBe(1);
+    expect(accountAfter.allocated_count).toBe(1);
     expect(fakeAws.keys.get(created.credential.provider_resource_id)?.size).toBe(1);
 
     const revealNew = await ctx.app.inject({
@@ -414,7 +414,7 @@ describe("credential provisioning lifecycle", () => {
     });
     try {
       const workspace = await createWorkspace(failingCtx, "failure");
-      const deployment = await createDeployment(failingCtx, { capacityLimit: 10 });
+      const account = await createProviderAccount(failingCtx, { capacityLimit: 10 });
       const honeytoken = await createHoneytoken(failingCtx, workspace.headers, "Failure token");
 
       const response = await failingCtx.app.inject({
@@ -449,12 +449,12 @@ describe("credential provisioning lifecycle", () => {
         .execute();
       expect(identifiers).toHaveLength(0);
 
-      const deploymentAfter = await failingCtx.db
-        .selectFrom("provider_deployments")
+      const accountAfter = await failingCtx.db
+        .selectFrom("provider_accounts")
         .selectAll()
-        .where("id", "=", deployment.id)
+        .where("id", "=", account.id)
         .executeTakeFirstOrThrow();
-      expect(deploymentAfter.allocated_count).toBe(0);
+      expect(accountAfter.allocated_count).toBe(0);
       expect(failingFake.users.size).toBe(0);
 
       const audits = await failingCtx.db
@@ -469,10 +469,10 @@ describe("credential provisioning lifecycle", () => {
     }
   });
 
-  it("distributes credentials across deployments and rejects exhausted capacity", async () => {
+  it("distributes credentials across provider accounts and rejects exhausted capacity", async () => {
     const workspace = await createWorkspace(ctx, "capacity");
-    const firstDeployment = await createDeployment(ctx, { capacityLimit: 2 });
-    const secondDeployment = await createDeployment(ctx, { capacityLimit: 2 });
+    const firstAccount = await createProviderAccount(ctx, { capacityLimit: 2 });
+    const secondAccount = await createProviderAccount(ctx, { capacityLimit: 2 });
     const tokens = [];
     for (const label of ["A", "B", "C", "D", "E"]) {
       tokens.push(await createHoneytoken(ctx, workspace.headers, `Capacity ${label}`));
@@ -488,19 +488,19 @@ describe("credential provisioning lifecycle", () => {
 
     const first = await provision(tokens[0].id);
     expect(first.statusCode).toBe(201);
-    expect(first.json().credential.provider_deployment_id).toBe(firstDeployment.id);
+    expect(first.json().credential.provider_account_id).toBe(firstAccount.id);
 
     const second = await provision(tokens[1].id);
     expect(second.statusCode).toBe(201);
-    expect(second.json().credential.provider_deployment_id).toBe(secondDeployment.id);
+    expect(second.json().credential.provider_account_id).toBe(secondAccount.id);
 
     const third = await provision(tokens[2].id);
     expect(third.statusCode).toBe(201);
-    expect(third.json().credential.provider_deployment_id).toBe(firstDeployment.id);
+    expect(third.json().credential.provider_account_id).toBe(firstAccount.id);
 
     const fourth = await provision(tokens[3].id);
     expect(fourth.statusCode).toBe(201);
-    expect(fourth.json().credential.provider_deployment_id).toBe(secondDeployment.id);
+    expect(fourth.json().credential.provider_account_id).toBe(secondAccount.id);
 
     const noCapacity = await provision(tokens[4].id);
     expect(noCapacity.statusCode).toBe(409);
@@ -509,7 +509,7 @@ describe("credential provisioning lifecycle", () => {
 
   it("rejects provisioning for archived honeytokens", async () => {
     const workspace = await createWorkspace(ctx, "archived");
-    await createDeployment(ctx, { capacityLimit: 10 });
+    await createProviderAccount(ctx, { capacityLimit: 10 });
     const honeytoken = await createHoneytoken(ctx, workspace.headers, "Archived token");
 
     const archive = await ctx.app.inject({

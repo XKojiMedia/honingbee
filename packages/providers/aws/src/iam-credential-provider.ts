@@ -15,7 +15,7 @@ import {
   type ProviderCapabilities,
   type ProviderCredentialRef,
   type ProviderCredentialStatus,
-  type ProviderDeploymentContext,
+  type ProviderAccountContext,
   type ProvisionedCredential,
 } from "@honingbee/core";
 
@@ -29,7 +29,7 @@ const IAM_USER_NAME_MAX_LENGTH = 64;
 const IAM_USER_NAME_PATTERN = /[^\w+=,.@-]/g;
 
 export type AwsIamClientResolver = (
-  deployment: ProviderDeploymentContext,
+  account: ProviderAccountContext,
 ) => Promise<IAMClient> | IAMClient;
 
 export class AwsIamCredentialProvider implements CredentialProvider {
@@ -46,7 +46,7 @@ export class AwsIamCredentialProvider implements CredentialProvider {
   constructor(private readonly clientSource: IAMClient | AwsIamClientResolver) {}
 
   async create(input: CreateCredentialInput): Promise<ProvisionedCredential> {
-    const client = await resolveClient(this.clientSource, input.deployment);
+    const client = await resolveClient(this.clientSource, input.account);
     const userName = iamUserName(input.credentialId);
     let userCreated = false;
 
@@ -63,7 +63,7 @@ export class AwsIamCredentialProvider implements CredentialProvider {
   }
 
   async revoke(ref: ProviderCredentialRef): Promise<void> {
-    const client = await resolveClient(this.clientSource, ref.deployment);
+    const client = await resolveClient(this.clientSource, ref.account);
     const accessKeyId = accessKeyIdFromRef(ref);
     try {
       await client.send(
@@ -78,7 +78,7 @@ export class AwsIamCredentialProvider implements CredentialProvider {
   }
 
   async rotate(ref: ProviderCredentialRef): Promise<ProvisionedCredential> {
-    const client = await resolveClient(this.clientSource, ref.deployment);
+    const client = await resolveClient(this.clientSource, ref.account);
     const oldAccessKeyId = accessKeyIdFromRef(ref);
     const provisioned = await this.createKey(client, ref.providerResourceId);
 
@@ -103,7 +103,7 @@ export class AwsIamCredentialProvider implements CredentialProvider {
   }
 
   async delete(ref: ProviderCredentialRef): Promise<void> {
-    const client = await resolveClient(this.clientSource, ref.deployment);
+    const client = await resolveClient(this.clientSource, ref.account);
     const userName = ref.providerResourceId;
 
     try {
@@ -126,7 +126,7 @@ export class AwsIamCredentialProvider implements CredentialProvider {
   }
 
   async getStatus(ref: ProviderCredentialRef): Promise<ProviderCredentialStatus> {
-    const client = await resolveClient(this.clientSource, ref.deployment);
+    const client = await resolveClient(this.clientSource, ref.account);
     try {
       await client.send(new GetUserCommand({ UserName: ref.providerResourceId }));
     } catch (error) {
@@ -200,9 +200,9 @@ export function iamUserName(credentialId: string): string {
 
 async function resolveClient(
   clientSource: IAMClient | AwsIamClientResolver,
-  deployment: ProviderDeploymentContext,
+  account: ProviderAccountContext,
 ): Promise<IAMClient> {
-  return typeof clientSource === "function" ? await clientSource(deployment) : clientSource;
+  return typeof clientSource === "function" ? await clientSource(account) : clientSource;
 }
 
 function optionalAccessKeyIdFromRef(ref: ProviderCredentialRef): string | null {

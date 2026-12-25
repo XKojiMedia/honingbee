@@ -8,7 +8,7 @@ Use AWS accounts dedicated to honeytokens, separate from Honingbee's production/
 
 - AWS's default quota is 5,000 IAM users per account and cannot be raised.
 - The design target of 15,000 active honeytokens needs at least four accounts with headroom; a starting pool of four accounts is recommended.
-- Suggested `capacityLimit` per account: `3750`. The allocator also applies `DEPLOYMENT_ALLOCATION_MAX_UTILIZATION` (default `0.9`) as an extra safety margin.
+- Suggested `capacityLimit` per account: `3750`. The allocator also applies `ACCOUNT_ALLOCATION_MAX_UTILIZATION` (default `0.9`) as an extra safety margin.
 
 ## 2. Create a provisioning role in each honeytoken account
 
@@ -66,7 +66,7 @@ AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
 ```
 
-The platform does **not** store these base credentials in PostgreSQL. They are used only to assume each deployment's role (or directly, if a deployment has no `roleArn`).
+The platform does **not** store these base credentials in PostgreSQL. They are used only to assume each provider account's role (or directly, if a provider account has no `roleArn`).
 
 Set these encryption variables as well:
 
@@ -86,12 +86,12 @@ pnpm db:migrate
 
 Restart the API with the new environment variables. No application migration is needed for Phase 2 beyond the existing schema.
 
-## 5. Register each account as a provider deployment
+## 5. Register each AWS account as a provider account
 
 As a platform admin (Better Auth user ID in `PLATFORM_ADMIN_USER_IDS`):
 
 ```http
-POST /api/admin/deployments
+POST /api/admin/provider-accounts
 Content-Type: application/json
 
 {
@@ -108,7 +108,7 @@ Content-Type: application/json
 
 - `externalId` is the AWS account ID.
 - `metadata.roleArn` tells the adapter which role to assume; if omitted, the adapter uses the platform's default AWS credentials directly (useful for a single test account).
-- `metadata.region` overrides `AWS_REGION` for that deployment.
+- `metadata.region` overrides `AWS_REGION` for that provider account.
 
 ## 6. Smoke test live provisioning
 
@@ -123,6 +123,6 @@ Content-Type: application/json
 ## 7. Operational responsibilities
 
 - Monitor AWS abuse/service notices for each honeytoken account.
-- Disable a compromised deployment (`PATCH /api/admin/deployments/:id` with `{ "status": "disabled" }`) so new provisioning shifts to healthy accounts; existing credentials can still be revoked.
+- Disable a compromised provider account (`PATCH /api/admin/provider-accounts/:id` with `{ "status": "disabled" }`) so new provisioning shifts to healthy accounts; existing credentials can still be revoked.
 - Keep encryption-key backups separate from PostgreSQL backups.
 - Add a scheduled cleanup job later for credentials whose IAM users are revoked and can be deleted (schema already tracks `allocated_count` and credential statuses).

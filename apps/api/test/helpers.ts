@@ -79,7 +79,7 @@ export async function resetTestData(db: Kysely<Database>): Promise<void> {
         credential_components,
         credentials,
         honeytokens,
-        provider_deployments,
+        provider_accounts,
         member,
         invitation,
         session,
@@ -104,7 +104,7 @@ export interface CreateTestContextOptions {
   platformAdminUserIds?: string[];
   credentialProvider?: CredentialProvider;
   credentialKeyring?: CredentialKeyring;
-  deploymentAllocationMaxUtilization?: number;
+  accountAllocationMaxUtilization?: number;
 }
 
 export function testCredentialKeyring(): CredentialKeyring {
@@ -129,7 +129,7 @@ export async function createTestContext(options: CreateTestContextOptions = {}):
   }
   providerRegistry.registerAccountAllocator(
     new DatabaseAccountAllocator(db, AWS_PROVIDER_CODE, {
-      maxUtilization: options.deploymentAllocationMaxUtilization ?? 0.9,
+      maxUtilization: options.accountAllocationMaxUtilization ?? 0.9,
     }),
   );
 

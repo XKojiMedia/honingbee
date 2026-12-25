@@ -4,12 +4,12 @@ import { ConflictError, ValidationError } from "../errors";
 import type {
   AllocationRequest,
   ProviderAccountAllocator,
-  ProviderDeploymentRef,
+  ProviderAccountRef,
 } from "../providers/types";
 
 export interface DatabaseAccountAllocatorOptions {
   /**
-   * Maximum fraction of a deployment's capacity that may be allocated.
+   * Maximum fraction of a provider account's capacity that may be allocated.
    * Defaults to 0.9 to leave a safety margin below the configured limit.
    */
   maxUtilization?: number;
@@ -18,7 +18,7 @@ export interface DatabaseAccountAllocatorOptions {
 /**
  * Database-backed account allocator shared by providers.
  * Capacity is reserved transactionally with a row lock before provider work
- * begins; distribution favours the least-utilized active deployment.
+ * begins; distribution favours the least-utilized active provider account.
  */
 export class DatabaseAccountAllocator implements ProviderAccountAllocator {
   readonly providerCode: string;
@@ -37,7 +37,7 @@ export class DatabaseAccountAllocator implements ProviderAccountAllocator {
     this.maxUtilization = maxUtilization;
   }
 
-  async allocate(input: AllocationRequest): Promise<ProviderDeploymentRef> {
+  async allocate(input: AllocationRequest): Promise<ProviderAccountRef> {
     const providerCode = input.providerCode;
     const reserveFraction = 1 - this.maxUtilization;
 
@@ -51,16 +51,16 @@ export class DatabaseAccountAllocator implements ProviderAccountAllocator {
         throw new ValidationError(`Unknown provider: ${providerCode}`, "unknown_provider");
       }
 
-      const usableCapacity = sql<number>`greatest(1, provider_deployments.capacity_limit - floor(provider_deployments.capacity_limit * cast(${reserveFraction} as double precision)))::int`;
+      const usableCapacity = sql<number>`greatest(1, provider_accounts.capacity_limit - floor(provider_accounts.capacity_limit * cast(${reserveFraction} as double precision)))::int`;
       const candidate = await trx
-        .selectFrom("provider_deployments")
+        .selectFrom("provider_accounts")
         .select(["id", "external_id"])
         .where("provider_id", "=", provider.id)
         .where("status", "=", "active")
         .where("allocated_count", "<", usableCapacity)
-        .orderBy(sql`(provider_deployments.allocated_count + 1)::float / provider_deployments.capacity_limit`, "asc")
-        .orderBy("provider_deployments.allocated_count", "asc")
-        .orderBy("provider_deployments.created_at", "asc")
+        .orderBy(sql`(provider_accounts.allocated_count + 1)::float / provider_accounts.capacity_limit`, "asc")
+        .orderBy("provider_accounts.allocated_count", "asc")
+        .orderBy("provider_accounts.created_at", "asc")
         .limit(1)
         .forUpdate()
         .skipLocked()
@@ -68,13 +68,13 @@ export class DatabaseAccountAllocator implements ProviderAccountAllocator {
 
       if (!candidate) {
         throw new ConflictError(
-          "No provider deployment capacity available",
+          "No provider account capacity available",
           "capacity_exhausted",
         );
       }
 
       const updated = await trx
-        .updateTable("provider_deployments")
+        .updateTable("provider_accounts")
         .set({
           allocated_count: sql<number>`allocated_count + 1`,
           updated_at: new Date(),
@@ -85,7 +85,7 @@ export class DatabaseAccountAllocator implements ProviderAccountAllocator {
 
       return {
         providerCode,
-        deploymentId: updated.id,
+        accountId: updated.id,
         externalId: updated.external_id,
       };
     });
@@ -95,14 +95,14 @@ export class DatabaseAccountAllocator implements ProviderAccountAllocator {
    * Releases a capacity reservation made by allocate() after failed
    * provisioning. Safe to call once per reservation.
    */
-  async releaseReservation(deploymentId: string): Promise<void> {
+  async releaseReservation(accountId: string): Promise<void> {
     await this.db
-      .updateTable("provider_deployments")
+      .updateTable("provider_accounts")
       .set({
         allocated_count: sql<number>`allocated_count - 1`,
         updated_at: new Date(),
       })
-      .where("id", "=", deploymentId)
+      .where("id", "=", accountId)
       .where("allocated_count", ">", 0)
       .execute();
   }

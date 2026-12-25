@@ -27,7 +27,7 @@ providerRegistry.registerCredentialProvider(
 );
 providerRegistry.registerAccountAllocator(
   new DatabaseAccountAllocator(db, AWS_PROVIDER_CODE, {
-    maxUtilization: config.DEPLOYMENT_ALLOCATION_MAX_UTILIZATION,
+    maxUtilization: config.ACCOUNT_ALLOCATION_MAX_UTILIZATION,
   }),
 );
 
