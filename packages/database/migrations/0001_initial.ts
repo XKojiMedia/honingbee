@@ -14,7 +14,7 @@ INSERT INTO providers (code, name)
 VALUES ('aws', 'Amazon Web Services')
 ON CONFLICT (code) DO NOTHING;
 
-CREATE TABLE provider_deployments (
+CREATE TABLE provider_accounts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     provider_id UUID NOT NULL REFERENCES providers(id),
     external_id TEXT NOT NULL,
@@ -32,7 +32,7 @@ CREATE TABLE provider_deployments (
     CHECK (allocated_count <= capacity_limit)
 );
 
-CREATE INDEX idx_provider_deployments_status ON provider_deployments(status);
+CREATE INDEX idx_provider_accounts_status ON provider_accounts(status);
 
 CREATE TABLE honeytokens (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -58,7 +58,7 @@ CREATE TABLE credentials (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id TEXT NOT NULL REFERENCES organization(id),
     honeytoken_id UUID NOT NULL REFERENCES honeytokens(id),
-    provider_deployment_id UUID NOT NULL REFERENCES provider_deployments(id),
+    provider_account_id UUID NOT NULL REFERENCES provider_accounts(id),
     credential_type TEXT NOT NULL,
     provider_resource_id TEXT,
     status TEXT NOT NULL DEFAULT 'provisioning'
@@ -79,7 +79,7 @@ CREATE TABLE credentials (
 
 CREATE INDEX idx_credentials_organization ON credentials(organization_id);
 CREATE INDEX idx_credentials_honeytoken ON credentials(honeytoken_id);
-CREATE INDEX idx_credentials_deployment ON credentials(provider_deployment_id);
+CREATE INDEX idx_credentials_account ON credentials(provider_account_id);
 CREATE INDEX idx_credentials_status ON credentials(status);
 
 CREATE TABLE credential_components (
@@ -99,21 +99,21 @@ CREATE TABLE credential_components (
 CREATE TABLE detection_identifiers (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     credential_id UUID NOT NULL REFERENCES credentials(id),
-    provider_deployment_id UUID NOT NULL REFERENCES provider_deployments(id),
+    provider_account_id UUID NOT NULL REFERENCES provider_accounts(id),
     identifier_type TEXT NOT NULL,
     identifier_value TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (provider_deployment_id, identifier_type, identifier_value)
+    UNIQUE (provider_account_id, identifier_type, identifier_value)
 );
 
 CREATE INDEX idx_detection_identifiers_lookup
-    ON detection_identifiers(provider_deployment_id, identifier_type, identifier_value);
+    ON detection_identifiers(provider_account_id, identifier_type, identifier_value);
 CREATE INDEX idx_detection_identifiers_credential ON detection_identifiers(credential_id);
 
 CREATE TABLE events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     organization_id TEXT NOT NULL REFERENCES organization(id),
-    provider_deployment_id UUID NOT NULL REFERENCES provider_deployments(id),
+    provider_account_id UUID NOT NULL REFERENCES provider_accounts(id),
     credential_id UUID REFERENCES credentials(id) ON DELETE SET NULL,
     provider_event_id TEXT NOT NULL,
     event_type TEXT NOT NULL,
@@ -128,7 +128,7 @@ CREATE TABLE events (
     event_data JSONB NOT NULL DEFAULT '{}'::jsonb,
     raw_event JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (provider_deployment_id, provider_event_id)
+    UNIQUE (provider_account_id, provider_event_id)
 );
 
 CREATE INDEX idx_events_org_occurred ON events(organization_id, occurred_at DESC);
@@ -213,7 +213,7 @@ DROP TABLE IF EXISTS detection_identifiers;
 DROP TABLE IF EXISTS credential_components;
 DROP TABLE IF EXISTS credentials;
 DROP TABLE IF EXISTS honeytokens;
-DROP TABLE IF EXISTS provider_deployments;
+DROP TABLE IF EXISTS provider_accounts;
 DROP TABLE IF EXISTS providers;
 `;
 

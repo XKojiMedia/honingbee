@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProviderRegistry, ValidationError, type ProviderDeploymentContext } from "@honingbee/core";
+import { ProviderRegistry, ValidationError, type ProviderAccountContext } from "@honingbee/core";
 import {
   AWS_ACCESS_KEY_ID_IDENTIFIER,
   AWS_CREDENTIAL_TYPE,
@@ -10,7 +10,7 @@ import {
 } from "../src/index";
 import { createFakeAwsClient } from "./fake-iam-client";
 
-const deployment: ProviderDeploymentContext = {
+const account: ProviderAccountContext = {
   providerCode: AWS_PROVIDER_CODE,
   externalId: "111122223333",
   metadata: {},
@@ -26,7 +26,7 @@ function refFor(
   return {
     providerResourceId: provisioned.providerResourceId,
     metadata,
-    deployment,
+    account,
   };
 }
 
@@ -40,7 +40,7 @@ describe("AwsIamCredentialProvider", () => {
       honeytokenId: "ht_1",
       credentialId: "11111111-1111-1111-1111-111111111111",
       credentialType: AWS_CREDENTIAL_TYPE,
-      deployment,
+      account,
     });
 
     expect(provisioned.providerResourceId).toBe(
@@ -69,16 +69,16 @@ describe("AwsIamCredentialProvider", () => {
         honeytokenId: "ht_1",
         credentialId: "cred-1",
         credentialType: AWS_CREDENTIAL_TYPE,
-        deployment,
+        account,
       }),
     ).rejects.toThrow("access key denied");
 
     expect(aws.users.size).toBe(0);
   });
 
-  it("resolves an IAM client per deployment when given a resolver", async () => {
+  it("resolves an IAM client per account when given a resolver", async () => {
     const aws = createFakeAwsClient();
-    const seen: ProviderDeploymentContext[] = [];
+    const seen: ProviderAccountContext[] = [];
     const provider = new AwsIamCredentialProvider(async (context) => {
       seen.push(context);
       return aws.client;
@@ -89,10 +89,10 @@ describe("AwsIamCredentialProvider", () => {
       honeytokenId: "ht_1",
       credentialId: "cred-resolver",
       credentialType: AWS_CREDENTIAL_TYPE,
-      deployment,
+      account,
     });
 
-    expect(seen).toEqual([deployment]);
+    expect(seen).toEqual([account]);
   });
 
   it("revokes idempotently, rotates keys, deletes the user, and reports status", async () => {
@@ -103,7 +103,7 @@ describe("AwsIamCredentialProvider", () => {
       honeytokenId: "ht_1",
       credentialId: "cred-1",
       credentialType: AWS_CREDENTIAL_TYPE,
-      deployment,
+      account,
     });
     const ref = refFor(provisioned);
 
@@ -134,11 +134,11 @@ describe("AwsIamCredentialProvider", () => {
       honeytokenId: "ht_1",
       credentialId: "cred-1",
       credentialType: AWS_CREDENTIAL_TYPE,
-      deployment,
+      account,
     });
 
     await expect(
-      provider.revoke({ providerResourceId: provisioned.providerResourceId, metadata: {}, deployment }),
+      provider.revoke({ providerResourceId: provisioned.providerResourceId, metadata: {}, account }),
     ).rejects.toBeInstanceOf(ValidationError);
 
     const failingAws = createFakeAwsClient({ failDeleteAccessKeyId: "AKIAFAKE1" });
@@ -148,7 +148,7 @@ describe("AwsIamCredentialProvider", () => {
       honeytokenId: "ht_1",
       credentialId: "cred-2",
       credentialType: AWS_CREDENTIAL_TYPE,
-      deployment,
+      account,
     });
     await expect(failingProvider.rotate(refFor(created))).rejects.toThrow("delete denied");
     expect(failingAws.keys.get(created.providerResourceId)?.size).toBe(1);

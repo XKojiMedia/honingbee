@@ -17,23 +17,23 @@ export const providerCapabilitiesSchema = z.object({
 export type ProviderCapabilities = z.infer<typeof providerCapabilitiesSchema>;
 
 /**
- * Provider deployment context passed to credential adapters.
+ * Provider account context passed to credential adapters.
  * For AWS this identifies the platform-owned account; metadata may carry
- * deployment-specific configuration such as region and roleArn.
+ * account-specific configuration such as region and roleArn.
  */
-export const providerDeploymentContextSchema = z.object({
+export const providerAccountContextSchema = z.object({
   providerCode: z.string().min(1),
   externalId: z.string().min(1),
   metadata: z.record(z.string(), z.unknown()),
 });
 
-export type ProviderDeploymentContext = z.infer<typeof providerDeploymentContextSchema>;
+export type ProviderAccountContext = z.infer<typeof providerAccountContextSchema>;
 
 /**
  * Input for provisioning a new credential for a honeytoken.
  * The credential ID is supplied by the platform and can be used to derive a
  * deterministic provider resource name; organization and honeytoken IDs give
- * the provider workflow its ownership and grouping context, and deployment
+ * the provider workflow its ownership and grouping context, and account
  * tells the adapter which provider environment to provision into.
  */
 export const createCredentialInputSchema = z.object({
@@ -41,7 +41,7 @@ export const createCredentialInputSchema = z.object({
   honeytokenId: z.string().min(1),
   credentialId: z.string().min(1),
   credentialType: z.string().min(1),
-  deployment: providerDeploymentContextSchema,
+  account: providerAccountContextSchema,
 });
 
 export type CreateCredentialInput = z.infer<typeof createCredentialInputSchema>;
@@ -61,7 +61,7 @@ export type CredentialComponentValue = z.infer<typeof credentialComponentValueSc
 /**
  * Non-secret identifier used to recognize credential usage, such as an AWS
  * access key ID. Detection identifiers are stored in plain text and indexed by
- * provider deployment so incoming provider events can be resolved to a
+ * provider account so incoming provider events can be resolved to a
  * credential.
  */
 export const detectionIdentifierValueSchema = z.object({
@@ -79,7 +79,7 @@ export type DetectionIdentifierValue = z.infer<typeof detectionIdentifierValueSc
 export const providerCredentialRefSchema = z.object({
   providerResourceId: z.string().min(1),
   metadata: z.record(z.string(), z.unknown()),
-  deployment: providerDeploymentContextSchema,
+  account: providerAccountContextSchema,
 });
 
 export type ProviderCredentialRef = z.infer<typeof providerCredentialRefSchema>;
@@ -136,7 +136,7 @@ export interface CredentialProvider {
  */
 export const normalizedSecurityEventSchema = z.object({
   providerCode: z.string().min(1),
-  providerDeploymentExternalId: z.string().min(1),
+  providerAccountExternalId: z.string().min(1),
   providerEventId: z.string().min(1),
   eventType: z.string().min(1),
   service: z.string().nullable(),
@@ -165,7 +165,7 @@ export interface DetectionProvider {
 }
 
 /**
- * Request for a provider deployment (for example, an AWS account) to host a
+ * Request for a provider account (for example, an AWS account) to host a
  * new credential.
  */
 export const allocationRequestSchema = z.object({
@@ -175,23 +175,23 @@ export const allocationRequestSchema = z.object({
 export type AllocationRequest = z.infer<typeof allocationRequestSchema>;
 
 /**
- * Reference to the platform-owned provider deployment selected for a
+ * Reference to the platform-owned provider account selected for a
  * credential.
  */
-export const providerDeploymentRefSchema = z.object({
+export const providerAccountRefSchema = z.object({
   providerCode: z.string().min(1),
-  deploymentId: z.string().min(1),
+  accountId: z.string().min(1),
   externalId: z.string().min(1),
 });
 
-export type ProviderDeploymentRef = z.infer<typeof providerDeploymentRefSchema>;
+export type ProviderAccountRef = z.infer<typeof providerAccountRefSchema>;
 
 /**
- * Adapter that selects a provider deployment with available capacity.
- * Deployments are platform-owned resources, not customer infrastructure.
+ * Adapter that selects a provider account with available capacity.
+ * Provider accounts are platform-owned resources, not customer infrastructure.
  */
 export interface ProviderAccountAllocator {
   readonly providerCode: string;
-  allocate(input: AllocationRequest): Promise<ProviderDeploymentRef>;
-  releaseReservation(deploymentId: string): Promise<void>;
+  allocate(input: AllocationRequest): Promise<ProviderAccountRef>;
+  releaseReservation(accountId: string): Promise<void>;
 }

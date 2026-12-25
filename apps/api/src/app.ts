@@ -8,7 +8,7 @@ import {
 import {
   AppError,
   CredentialService,
-  DeploymentService,
+  ProviderAccountService,
   HoneytokenService,
   ProviderRegistry,
   type CredentialKeyring,
@@ -18,7 +18,7 @@ import type { Database } from "@honingbee/database";
 import { ZodError } from "zod";
 import { registerAuthRoutes } from "./routes/auth";
 import { registerCredentialRoutes } from "./routes/credentials";
-import { registerDeploymentRoutes } from "./routes/deployments";
+import { registerProviderAccountRoutes } from "./routes/provider-accounts";
 import { registerHoneytokenRoutes } from "./routes/honeytokens";
 
 export interface AppDependencies {
@@ -35,7 +35,7 @@ declare module "fastify" {
     db: Kysely<Database>;
     auth: Auth;
     honeytokenService: HoneytokenService;
-    deploymentService: DeploymentService;
+    providerAccountService: ProviderAccountService;
     credentialService: CredentialService;
     platformAdminAuthorizer: PlatformAdminAuthorizer;
     providerRegistry: ProviderRegistry;
@@ -57,7 +57,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
     "honeytokenService",
     new HoneytokenService(deps.db, organizationAuthorizer),
   );
-  app.decorate("deploymentService", new DeploymentService(deps.db, platformAdminAuthorizer));
+  app.decorate("providerAccountService", new ProviderAccountService(deps.db, platformAdminAuthorizer));
   app.decorate(
     "credentialService",
     new CredentialService(deps.db, organizationAuthorizer, providerRegistry, deps.credentialKeyring),
@@ -106,7 +106,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   registerAuthRoutes(app);
   registerHoneytokenRoutes(app);
   registerCredentialRoutes(app);
-  registerDeploymentRoutes(app);
+  registerProviderAccountRoutes(app);
 
   return app;
 }

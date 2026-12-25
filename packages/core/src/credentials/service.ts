@@ -9,7 +9,7 @@ import type {
   CredentialProvider,
   DetectionIdentifierValue,
   ProviderCredentialRef,
-  ProviderDeploymentContext,
+  ProviderAccountContext,
   ProvisionedCredential,
 } from "../providers/types";
 import {
@@ -99,7 +99,7 @@ export class CredentialService {
           .values({
             organization_id: actor.organizationId,
             honeytoken_id: honeytokenId,
-            provider_deployment_id: reservation.deploymentId,
+            provider_account_id: reservation.accountId,
             credential_type: input.credentialType,
             provider_resource_id: null,
             status: "provisioning",
@@ -110,11 +110,11 @@ export class CredentialService {
           .executeTakeFirstOrThrow();
       });
     } catch (error) {
-      await allocator.releaseReservation(reservation.deploymentId);
+      await allocator.releaseReservation(reservation.accountId);
       throw error;
     }
 
-    const deployment = await this.getDeploymentContext(reservation.deploymentId);
+    const account = await this.getProviderAccountContext(reservation.accountId);
 
     let provisioned: ProvisionedCredential;
     try {
@@ -123,7 +123,7 @@ export class CredentialService {
         honeytokenId,
         credentialId: credential.id,
         credentialType: input.credentialType,
-        deployment,
+        account,
       });
     } catch (error) {
       const reason = errorMessage(error).slice(0, 1000);
@@ -137,7 +137,7 @@ export class CredentialService {
       } catch {
         // Best effort; preserve the provider error.
       } finally {
-        await allocator.releaseReservation(reservation.deploymentId);
+        await allocator.releaseReservation(reservation.accountId);
       }
       try {
         await recordAudit(this.db, {
@@ -169,7 +169,7 @@ export class CredentialService {
         credential,
         provider,
         provisioned,
-        deployment,
+        account,
         input.providerCode,
         error,
       );
@@ -187,7 +187,7 @@ export class CredentialService {
       metadata: {
         providerCode: input.providerCode,
         credentialType: credential.credential_type,
-        deploymentId: credential.provider_deployment_id,
+        accountId: credential.provider_account_id,
         generation: activated.credential.generation,
       },
     });
@@ -277,12 +277,12 @@ export class CredentialService {
       throw new ConflictError("Only active credentials can be revoked", "credential_not_active");
     }
 
-    const deployment = await this.getDeploymentContext(credential.provider_deployment_id);
+    const account = await this.getProviderAccountContext(credential.provider_account_id);
     const provider = this.providerRegistry.getCredentialProvider(
-      deployment.providerCode,
+      account.providerCode,
       credential.credential_type,
     );
-    const ref = buildCredentialRef(credential, deployment);
+    const ref = buildCredentialRef(credential, account);
     try {
       await provider.revoke(ref);
     } catch (error) {
@@ -307,7 +307,7 @@ export class CredentialService {
       sourceIp: actor.sourceIp,
       userAgent: actor.userAgent,
       metadata: {
-        providerCode: deployment.providerCode,
+        providerCode: account.providerCode,
         credentialType: credential.credential_type,
       },
     });
@@ -325,12 +325,12 @@ export class CredentialService {
       );
     }
 
-    const deployment = await this.getDeploymentContext(credential.provider_deployment_id);
+    const account = await this.getProviderAccountContext(credential.provider_account_id);
     const provider = this.providerRegistry.getCredentialProvider(
-      deployment.providerCode,
+      account.providerCode,
       credential.credential_type,
     );
-    const ref = buildCredentialRef(credential, deployment);
+    const ref = buildCredentialRef(credential, account);
 
     let provisioned: ProvisionedCredential;
     try {
@@ -383,7 +383,7 @@ export class CredentialService {
           .values({
             organization_id: credential.organization_id,
             honeytoken_id: credential.honeytoken_id,
-            provider_deployment_id: credential.provider_deployment_id,
+            provider_account_id: credential.provider_account_id,
             credential_type: credential.credential_type,
             provider_resource_id: provisioned.providerResourceId,
             status: "active",
@@ -397,7 +397,7 @@ export class CredentialService {
         await this.writeDetectionIdentifiers(
           trx,
           active.id,
-          active.provider_deployment_id,
+          active.provider_account_id,
           provisioned.detectionIdentifiers,
         );
         await this.writeEncryptedComponents(
@@ -415,7 +415,7 @@ export class CredentialService {
         await provider.revoke({
           providerResourceId: provisioned.providerResourceId,
           metadata: provisioned.metadata,
-          deployment,
+          account,
         });
       } catch {
         // Preserve the database error.
@@ -432,9 +432,9 @@ export class CredentialService {
       sourceIp: actor.sourceIp,
       userAgent: actor.userAgent,
       metadata: {
-        providerCode: deployment.providerCode,
+        providerCode: account.providerCode,
         credentialType: credential.credential_type,
-        deploymentId: credential.provider_deployment_id,
+        accountId: credential.provider_account_id,
         previousCredentialId: credentialId,
         generation: renewed.generation,
       },
@@ -472,7 +472,7 @@ export class CredentialService {
       await this.writeDetectionIdentifiers(
         trx,
         credential.id,
-        credential.provider_deployment_id,
+        credential.provider_account_id,
         provisioned.detectionIdentifiers,
       );
       await this.writeEncryptedComponents(
@@ -497,7 +497,7 @@ export class CredentialService {
     credential: Credential,
     provider: CredentialProvider,
     provisioned: ProvisionedCredential,
-    deployment: ProviderDeploymentContext,
+    account: ProviderAccountContext,
     providerCode: string,
     error: unknown,
   ): Promise<void> {
@@ -507,7 +507,7 @@ export class CredentialService {
         await provider.delete({
           providerResourceId: provisioned.providerResourceId,
           metadata: provisioned.metadata,
-          deployment,
+          account,
         });
       } catch {
         // Best effort; preserve the persistence error for the caller.
@@ -543,14 +543,14 @@ export class CredentialService {
     } finally {
       await this.providerRegistry
         .getAccountAllocator(providerCode)
-        .releaseReservation(credential.provider_deployment_id);
+        .releaseReservation(credential.provider_account_id);
     }
   }
 
   private async writeDetectionIdentifiers(
     executor: Kysely<Database>,
     credentialId: string,
-    deploymentId: string,
+    accountId: string,
     identifiers: DetectionIdentifierValue[],
   ): Promise<void> {
     if (identifiers.length === 0) return;
@@ -559,7 +559,7 @@ export class CredentialService {
       .values(
         identifiers.map((identifier) => ({
           credential_id: credentialId,
-          provider_deployment_id: deploymentId,
+          provider_account_id: accountId,
           identifier_type: identifier.type,
           identifier_value: identifier.value,
         })),
@@ -613,19 +613,19 @@ export class CredentialService {
     }));
   }
 
-  private async getDeploymentContext(deploymentId: string): Promise<ProviderDeploymentContext> {
+  private async getProviderAccountContext(accountId: string): Promise<ProviderAccountContext> {
     const row = await this.db
-      .selectFrom("provider_deployments")
-      .innerJoin("providers", "providers.id", "provider_deployments.provider_id")
+      .selectFrom("provider_accounts")
+      .innerJoin("providers", "providers.id", "provider_accounts.provider_id")
       .select([
         "providers.code as provider_code",
-        "provider_deployments.external_id",
-        "provider_deployments.metadata",
+        "provider_accounts.external_id",
+        "provider_accounts.metadata",
       ])
-      .where("provider_deployments.id", "=", deploymentId)
+      .where("provider_accounts.id", "=", accountId)
       .executeTakeFirst();
     if (!row) {
-      throw new NotFoundError("Provider deployment not found");
+      throw new NotFoundError("Provider account not found");
     }
     return {
       providerCode: row.provider_code,
@@ -658,7 +658,7 @@ export class CredentialService {
 
 function buildCredentialRef(
   credential: Credential,
-  deployment: ProviderDeploymentContext,
+  account: ProviderAccountContext,
 ): ProviderCredentialRef {
   if (!credential.provider_resource_id) {
     throw new ConflictError("Credential is not provisioned", "credential_not_provisioned");
@@ -666,7 +666,7 @@ function buildCredentialRef(
   return {
     providerResourceId: credential.provider_resource_id,
     metadata: credential.metadata,
-    deployment,
+    account,
   };
 }
 
