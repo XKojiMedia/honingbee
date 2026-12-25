@@ -129,7 +129,11 @@ The repository includes a `Dockerfile` that installs the workspace and runs the 
 1. Create a PostgreSQL service in Dokploy (or use an external managed PostgreSQL) and set `DATABASE_URL`.
 2. Create an application service from this repository using the `Dockerfile`, exposing port `3000`.
 3. Set the environment variables from `.env.example` (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PLATFORM_ADMIN_USER_IDS`, `CREDENTIAL_ENCRYPTION_KEY_V1`, `CREDENTIAL_ENCRYPTION_KEY_CURRENT`, `AWS_REGION`, base AWS credentials/instance role, optional `HOST`/`PORT`/`LOG_LEVEL`, `ACCOUNT_ALLOCATION_MAX_UTILIZATION`).
-4. The container's `CMD` runs `pnpm start:deploy`, which applies pending Better Auth migrations, then Kysely application migrations, then starts the API. If a migration fails, the container exits non-zero (the deploy fails rather than serving against a stale schema). Manual `pnpm db:auth:migrate && pnpm db:migrate` remains available for local/out-of-band runs; avoid concurrent migration runners if you later scale the API to multiple replicas.
+4. The container's `CMD` runs `pnpm start:deploy`, which applies pending Better Auth migrations, then Kysely application migrations, then starts the API. If a migration fails, the container exits non-zero before the API starts. **Dokploy's build success only means the image built — it does not wait for container health.** Configure the Dokploy Swarm settings for this app so runtime failures are visible/rolled back:
+   - **Health check**: `CMD-SHELL` with `node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`, Interval `10`, Timeout `5`, Start period `60` (large enough for migrations), Retries `3`. The Dockerfile also defines this `HEALTHCHECK` by default.
+   - **Update config**: set a `Monitor` window (e.g. `30s`) and **Failure action = Rollback** so a container that never becomes healthy fails/rolls back the deployment.
+   - Check the app's **Logs** tab for the actual migration/runtime error; migration output is printed before the API starts.
+   Manual `pnpm db:auth:migrate && pnpm db:migrate` remains available for local/out-of-band runs; avoid concurrent migration runners if you later scale the API to multiple replicas.
 5. Configure PostgreSQL backups independently from the encryption key backup. If the encryption key is lost, stored credentials cannot be decrypted.
 
 ## AWS provisioning setup

@@ -107,7 +107,7 @@ pnpm db:auth:migrate
 pnpm db:migrate
 ```
 
-The Docker image runs these automatically at container start via `pnpm start:deploy` (Better Auth migrations → Kysely migrations → API). The commands above remain for local/manual runs. Restart/redeploy the API with the new environment variables; if a migration fails the container exits non-zero. No new application migration is needed for Phase 2 beyond the existing schema.
+The Docker image runs these automatically at container start via `pnpm start:deploy` (Better Auth migrations → Kysely migrations → API). The commands above remain for local/manual runs. Restart/redeploy the API with the new environment variables; if a migration fails the container exits non-zero before the API starts. Dokploy marks the build/deploy successful once the image is built, so configure the app's Swarm health check (`/health`, start period 60s) and Update config failure action rollback to catch runtime/migration failures; inspect the app's Logs tab for migration output. No new application migration is needed for Phase 2 beyond the existing schema.
 
 ## 5. Register each AWS account as a provider account
 
