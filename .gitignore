@@ -6,3 +6,10 @@ coverage/
 !.env.example
 .pgdata/
 *.log
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+*.tfvars
+!*.tfvars.example
