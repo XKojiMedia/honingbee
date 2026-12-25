@@ -62,6 +62,7 @@ process.on("SIGINT", () => void shutdown("SIGINT"));
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
 try {
+  app.log.info(`Starting server at ttp://${config.HOST}:${config.PORT}`);
   await app.listen({ host: config.HOST, port: config.PORT });
 } catch (error) {
   app.log.error(error);
