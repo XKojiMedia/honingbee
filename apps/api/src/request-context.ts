@@ -12,6 +12,10 @@ export interface RequestSession {
   activeOrganizationId: string | null;
 }
 
+/**
+ * Resolves the authenticated Better Auth session for a Fastify request.
+ * Throws an UnauthorizedError when the request has no valid session cookie.
+ */
 export async function requireSession(
   app: FastifyInstance,
   request: FastifyRequest,
@@ -28,6 +32,12 @@ export async function requireSession(
   };
 }
 
+/**
+ * Builds the tenant actor context for a customer-facing request.
+ * Uses the x-organization-id header when present, otherwise the session's
+ * active organization. The organization ID is only resolved here, not trusted:
+ * the service-layer authorizer still verifies membership and permissions.
+ */
 export async function requireTenantActor(
   app: FastifyInstance,
   request: FastifyRequest,
@@ -45,11 +55,17 @@ export async function requireTenantActor(
   return requestActor(session.userId, organizationId, request);
 }
 
+/**
+ * Authenticates and authorizes a platform actor for platform endpoints.
+ * The service layer repeats the authorization check as defense in depth for
+ * non-HTTP callers, using the same PLATFORM_ADMIN_USER_IDS authorizer.
+ */
 export async function requirePlatformActor(
   app: FastifyInstance,
   request: FastifyRequest,
 ): Promise<PlatformActor> {
   const session = await requireSession(app, request);
+  await app.platformAdminAuthorizer.assertPlatformAdmin(session.userId);
   return {
     userId: session.userId,
     sourceIp: request.ip,
@@ -57,6 +73,10 @@ export async function requirePlatformActor(
   };
 }
 
+/**
+ * Combines an authenticated user and organization with request metadata
+ * (source IP and user agent) for service authorization and audit logging.
+ */
 export function requestActor(
   userId: string,
   organizationId: string,
@@ -70,6 +90,9 @@ export function requestActor(
   };
 }
 
+/**
+ * Normalizes a Fastify header value to a single string or null.
+ */
 export function headerValue(value: string | string[] | undefined): string | null {
   if (Array.isArray(value)) return value[0] ?? null;
   return value ?? null;
