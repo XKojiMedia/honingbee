@@ -14,6 +14,24 @@ Implemented in this phase:
 
 Not in this phase: credential encryption/storage, credential provisioning workflow, detection pipeline/worker, dashboard UI, notifications and investigations.
 
+## Domain model and provider flow
+
+| Concept | Meaning | Stored as |
+|---|---|---|
+| **Honeytoken** | Customer-facing deceptive asset. It has a name, placement metadata and tags, and belongs to one organization. It is independent of any provider. | `honeytokens` |
+| **Credential** | One provider-backed credential generation for a honeytoken. Rotation creates a new generation while older generations remain linked to historical events. | `credentials` |
+| **Credential component** | Secret material issued by a provider, such as an AWS secret access key. Only encrypted values are stored; access keys IDs and other public lookup values do not belong here. | `credential_components` (`ciphertext`, `nonce`, `key_version`, AAD context) |
+| **Detection identifier** | Non-secret value used to recognize credential usage, such as an AWS access key ID. Scoped to the provider deployment and credential so incoming provider events can be resolved unambiguously. | `detection_identifiers` (`provider_deployment_id`, `identifier_type`, `identifier_value`) |
+| **Provider** | Adapter/implementation for a provider code, such as `aws`. A `CredentialProvider` manages credential lifecycles; a `DetectionProvider` normalizes events and resolves identifiers; a `ProviderAccountAllocator` selects a deployment with capacity. Capabilities are declared explicitly per adapter. | `providers` |
+| **Provider deployment** | Provider-specific environment owned by the platform, such as an AWS account. It hosts credentials and carries a capacity limit and allocation count. Customers do not supply their own deployments. | `provider_deployments` |
+| **Security event** | Normalized activity associated with a honeytoken credential, with source IP, operation, outcome, region, useful context and optional short-lived raw payload. | `events` |
+
+**Provisioning flow (Phase 2):** customer creates a honeytoken → platform allocates capacity in a provider deployment and creates a credential record → `CredentialProvider.create()` issues provider resources → returned **secrets** are encrypted into `credential_components` and returned **detection identifiers** go into `detection_identifiers` → credential becomes `active`.
+
+**Detection flow (Phase 3):** provider event reaches the ingestion queue → `DetectionProvider.normalizeEvent()` produces normalized events → deployment is identified (for AWS, the account ID) and the access key ID detection identifier resolves the credential and honeytoken → event is stored against the organization → deterministic rules may open an investigation and trigger notifications.
+
+Provider-facing data shapes live in `packages/core/src/providers/types.ts` as Zod schemas with inferred TypeScript types, so the same definitions can validate adapter outputs and future worker/event boundaries. Behavioral contracts such as `CredentialProvider` remain TypeScript interfaces.
+
 ## Local setup
 
 Requirements: Node.js >= 22.9, pnpm 11, PostgreSQL (Docker Compose is provided).

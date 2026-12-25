@@ -9,6 +9,7 @@ import {
 } from "@aws-sdk/client-iam";
 import {
   ValidationError,
+  provisionedCredentialSchema,
   type CreateCredentialInput,
   type CredentialProvider,
   type ProviderCapabilities,
@@ -143,7 +144,7 @@ export class AwsIamCredentialProvider implements CredentialProvider {
       throw new Error("AWS did not return an access key ID and secret access key");
     }
 
-    return {
+    return provisionedCredentialSchema.parse({
       providerResourceId: userName,
       secrets: [{ type: AWS_SECRET_ACCESS_KEY_COMPONENT, value: accessKey.SecretAccessKey }],
       detectionIdentifiers: [
@@ -153,7 +154,7 @@ export class AwsIamCredentialProvider implements CredentialProvider {
         userName,
         accessKeyId: accessKey.AccessKeyId,
       },
-    };
+    });
   }
 
   private async deleteKeyBestEffort(userName: string, accessKeyId: string): Promise<void> {

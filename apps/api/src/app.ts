@@ -10,6 +10,7 @@ import {
   DeploymentService,
   HoneytokenService,
   ProviderRegistry,
+  type PlatformAdminAuthorizer,
 } from "@honingbee/core";
 import type { Database } from "@honingbee/database";
 import { ZodError } from "zod";
@@ -31,6 +32,7 @@ declare module "fastify" {
     auth: Auth;
     honeytokenService: HoneytokenService;
     deploymentService: DeploymentService;
+    platformAdminAuthorizer: PlatformAdminAuthorizer;
     providerRegistry: ProviderRegistry;
   }
 }
@@ -43,6 +45,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
 
   app.decorate("db", deps.db);
   app.decorate("auth", deps.auth);
+  app.decorate("platformAdminAuthorizer", platformAdminAuthorizer);
   app.decorate("providerRegistry", deps.providerRegistry ?? new ProviderRegistry());
   app.decorate(
     "honeytokenService",

@@ -1,10 +1,10 @@
 import type { Kysely } from "kysely";
-import type { Database } from "@honingbee/database";
+import type { ActorType, Database } from "@honingbee/database";
 
 export interface AuditEntry {
   organizationId?: string | null;
   actorUserId?: string | null;
-  actorType?: "user" | "system" | "administrator";
+  actorType?: ActorType;
   action: string;
   resourceType?: string | null;
   resourceId?: string | null;
