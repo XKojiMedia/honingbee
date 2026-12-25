@@ -4,16 +4,16 @@ This directory contains the Terraform configuration for the AWS-side honeytoken 
 
 ## Automated setup script (recommended)
 
-`pnpm aws:setup` runs the stacks in order with the right profiles and reuses existing Terraform state. It also discovers honeytoken accounts already in AWS Organizations by root email and imports them into Terraform state instead of trying to create them again.
+`pnpm aws:setup -- --yes` runs the stacks in order with the right profiles and reuses existing Terraform state. It also discovers honeytoken accounts already in AWS Organizations by root email and imports them into Terraform state instead of trying to create them again. Without `--yes` it refuses to apply/import; review `setup.local.json` (including per-account `externalId` values) before confirming.
 
-1. Copy `setup.example.json` → `setup.local.json` (gitignored) and fill in profiles, account IDs, region, and the honeytoken accounts (existing account emails included).
+1. Copy `setup.example.json` → `setup.local.json` (gitignored) and fill in profiles, account IDs, region, and the honeytoken accounts (existing account emails and per-account random `externalId` values included).
 2. Ensure AWS CLI profiles are configured for the operator admin users in:
-   - management account (`672405541018`): profile in `managementProfile`
-   - Honingbee platform account (`049727777769`): profile in `platformProfile`
+   - management account (`111111111111`): profile in `managementProfile`
+   - Honingbee platform account (`222222222222`): profile in `platformProfile`
 3. Run:
    ```bash
-   pnpm aws:setup
-   # or: pnpm aws:setup -- --config path/to/setup.local.json
+   pnpm aws:setup -- --yes
+   # or: pnpm aws:setup -- --yes --config path/to/setup.local.json
    ```
 4. For each account, the script uses a per-account Terraform workspace (`ht-<account-id>`) and the member account's `OrganizationAccountAccessRole` to apply `honeytoken-account`.
 5. It prints the platform user ARN, role ARNs, and ready-to-use `POST /api/admin/provider-accounts` payloads. It does **not** create access keys, write Dokploy env, or register provider accounts in the app — those remain manual.
@@ -69,8 +69,8 @@ This is a temporary "cyclic" same-account setup: the platform IAM user and the r
 
 For Dokploy on a VPS with multiple honeytoken accounts. This setup assumes three account roles:
 
-- **Organizations management account** (`672405541018`, separate global account): used only with `stacks/organization-accounts` to create member accounts.
-- **Honingbee platform account** (`049727777769`, separate account): hosts the Terraform operator identity and the `honingbee-platform` IAM user plus its `sts:AssumeRole` policy; no honeytoken IAM users or provisioning role.
+- **Organizations management account** (`111111111111`, separate global account): used only with `stacks/organization-accounts` to create member accounts.
+- **Honingbee platform account** (`222222222222`, separate account): hosts the Terraform operator identity and the `honingbee-platform` IAM user plus its `sts:AssumeRole` policy; no honeytoken IAM users or provisioning role.
 - **Honeytoken member accounts**: created under the Organization; host `HoneytokenProvisioningRole` and `ht-*` IAM users.
 
 1. **Create honeytoken member accounts** using management-account credentials:
@@ -89,14 +89,14 @@ For Dokploy on a VPS with multiple honeytoken accounts. This setup assumes three
    terraform output -raw platform_principal_arn
    ```
    Then create an access key for the IAM user with platform-account admin credentials (console or `aws iam create-access-key --user-name honingbee-platform`) and set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION` in Dokploy env/secrets. Do not commit or put the keys in Terraform state.
-3. **Create the provisioning role in each honeytoken account** with `stacks/honeytoken-account`, passing the **platform user ARN** output from step 2 as `platform_principal_arn`. Run from the management account with `AWS_PROFILE=<management-admin>` and `assume_role_arn` = each member account's `OrganizationAccountAccessRole` ARN from `organization-accounts` (or use per-account admin credentials). Record each `role_arn` output.
+3. **Create the provisioning role in each honeytoken account** with `stacks/honeytoken-account`, passing the **platform user ARN** output from step 2 as `platform_principal_arn` and a per-account random `external_id`. Run from the management account with `AWS_PROFILE=<management-admin>` and `assume_role_arn` = each member account's `OrganizationAccountAccessRole` ARN from `organization-accounts` (or use per-account admin credentials). Record each `role_arn` output.
 4. **Register each member account** as a provider account in Honingbee via `POST /api/admin/provider-accounts` (do not register the platform account as a provider account):
    ```json
    {
      "providerCode": "aws",
      "externalId": "<account-id>",
      "capacityLimit": 3750,
-     "metadata": { "roleArn": "<role_arn>", "region": "us-east-1" }
+     "metadata": { "roleArn": "<role_arn>", "externalId": "<account-external-id>", "region": "us-east-1" }
    }
    ```
    Repeat for all four accounts. The allocator distributes credentials across them with `ACCOUNT_ALLOCATION_MAX_UTILIZATION` (default 0.9) headroom.
@@ -184,6 +184,6 @@ curl -X POST "$APP_URL/api/admin/provider-accounts" \
 
 ## Notes
 
-- The trust policy currently allows `sts:AssumeRole` from `platform_principal_arn` directly. If you want an `sts:ExternalId` condition, add it to the module in the same change as the adapter's `AssumeRoleCommand` input.
+- The trust policy requires `sts:AssumeRole` from `platform_principal_arn` with the per-account `external_id` condition (`sts:ExternalId`); root ARNs are rejected. The adapter sends `metadata.externalId` on `AssumeRoleCommand` and requires it whenever `metadata.roleArn` is set.
 - The role has no policies attached to honeytoken IAM users; the adapter creates users named `ht-<credentialId>` with no permissions.
 - Apply with a different AWS profile/account per honeytoken account; the stack uses the provider's default credential chain.

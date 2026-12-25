@@ -10,6 +10,7 @@ import {
 export interface RequestSession {
   userId: string;
   email: string | null;
+  emailVerified: boolean;
   activeOrganizationId: string | null;
 }
 
@@ -30,6 +31,7 @@ export async function requireSession(
   return {
     userId: session.user.id,
     email: session.user.email ?? null,
+    emailVerified: session.user.emailVerified ?? false,
     activeOrganizationId: session.session.activeOrganizationId ?? null,
   };
 }
@@ -70,10 +72,12 @@ export async function requirePlatformActor(
   await app.platformAdminAuthorizer.assertPlatformAdmin({
     userId: session.userId,
     email: session.email,
+    emailVerified: session.emailVerified,
   });
   return {
     userId: session.userId,
     email: session.email,
+    emailVerified: session.emailVerified,
     sourceIp: request.ip,
     userAgent: headerValue(request.headers["user-agent"]),
   };

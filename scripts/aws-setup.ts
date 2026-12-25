@@ -11,6 +11,7 @@ interface HoneytokenAccountConfig {
   name: string;
   email: string;
   capacityLimit: number;
+  externalId: string;
   parentId?: string;
 }
 
@@ -52,7 +53,7 @@ interface CommandResult {
 const args = process.argv.slice(2);
 
 function printUsage(): void {
-  console.log(`Usage: pnpm aws:setup [--config <path>]
+  console.log(`Usage: pnpm aws:setup -- --yes [--config <path>]
 
 Runs the Terraform stacks in order:
   1. organization-accounts (management account profile)
@@ -60,7 +61,9 @@ Runs the Terraform stacks in order:
   3. honeytoken-account (management profile + per-account bootstrap role)
 
 Existing Terraform state is reused and already-created Organization accounts
-are discovered by email and imported instead of recreated.
+are discovered by email and imported instead of recreated. Requires --yes to
+confirm Terraform apply/import operations; review the config and Terraform plan
+output carefully before running.
 
 Default config: infra/terraform/setup.local.json
 Start from:    infra/terraform/setup.example.json`);
@@ -170,6 +173,15 @@ export function loadConfig(path: string): SetupConfig {
       throw new Error(`honeytokenAccounts.${key}.capacityLimit must be a positive integer`);
     }
     account.capacityLimit ??= 3750;
+    if (
+      typeof account.externalId !== "string" ||
+      account.externalId.trim().length < 8 ||
+      /\s/.test(account.externalId)
+    ) {
+      throw new Error(
+        `honeytokenAccounts.${key}.externalId is required (at least 8 characters, no spaces)`,
+      );
+    }
   }
   return config as SetupConfig;
 }
@@ -268,6 +280,11 @@ function listOrganizationAccounts(profile: string): OrgAccount[] {
 }
 
 function main(): void {
+  if (!args.includes("--yes")) {
+    throw new Error(
+      "Refusing to apply Terraform changes without --yes. Review setup config and Terraform plans, then run: pnpm aws:setup -- --yes",
+    );
+  }
   const configPath = configPathFromArgs(args);
   const config = loadConfig(configPath);
   console.log(`Loaded config: ${configPath}`);
@@ -367,6 +384,11 @@ function main(): void {
         (candidate) => candidate.Email.toLowerCase() === account.email.toLowerCase(),
       );
       if (existing) {
+        if (existing.Status !== undefined && existing.Status !== "ACTIVE") {
+          throw new Error(
+            `Existing AWS account ${existing.Email} (${existing.Id}) is not ACTIVE (status: ${existing.Status}); refusing to import/mutate.`,
+          );
+        }
         console.log(
           `  Found existing AWS account ${existing.Email} (${existing.Id}); importing into Terraform state...`,
         );
@@ -423,6 +445,7 @@ function main(): void {
       const accountVars = writeVars(tempDir, `honeytoken-account-${account.account_id}`, {
         region: config.region,
         platform_principal_arn: platformPrincipalArn,
+        external_id: config.honeytokenAccounts[key]!.externalId,
         role_name: config.provisioningRoleName,
         assume_role_arn: account.bootstrap_role_arn,
         tags: config.honeytokenAccountTags ?? config.tags,
@@ -451,6 +474,7 @@ function main(): void {
       capacityLimit: account.capacityLimit,
       metadata: {
         roleArn: roleArns[key],
+        externalId: account.externalId,
         region: config.region,
       },
     }));

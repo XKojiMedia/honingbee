@@ -92,8 +92,13 @@ export function createPlatformAdminAuthorizer(identifiers: Iterable<string>): Pl
     }
   }
   return {
-    async assertPlatformAdmin(identity: { userId: string; email?: string | null }): Promise<void> {
+    async assertPlatformAdmin(identity: {
+      userId: string;
+      email?: string | null;
+      emailVerified?: boolean;
+    }): Promise<void> {
       const emailAllowed =
+        identity.emailVerified === true &&
         identity.email !== undefined &&
         identity.email !== null &&
         adminEmails.has(identity.email.trim().toLowerCase());

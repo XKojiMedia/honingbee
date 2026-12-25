@@ -2,9 +2,9 @@
 
 The application code handles provisioning, encryption, rotation, revocation, capacity tracking and audit logging. This document covers the **AWS-side work you need to do** before live provisioning can run.
 
-> **Active setup mode (ADR 0002):** We are using a **multi-account AWS Organization**: the global management account (`672405541018`) owns the Organization and creates honeytoken member accounts; the separate **Honingbee platform account** (`049727777769`) hosts only the `honingbee-platform` IAM user and its `sts:AssumeRole` policy; dedicated honeytoken member accounts host the provisioning roles and honeytoken IAM users. The interim single-account mode (ADR 0001) is superseded; see [`docs/adr/0002-multi-account-aws-organization-setup.md`](adr/0002-multi-account-aws-organization-setup.md) and [`docs/adr/0001-single-account-same-account-role.md`](adr/0001-single-account-same-account-role.md).
+> **Active setup mode (ADR 0002):** We are using a **multi-account AWS Organization**: the global management account (`111111111111`) owns the Organization and creates honeytoken member accounts; the separate **Honingbee platform account** (`222222222222`) hosts only the `honingbee-platform` IAM user and its `sts:AssumeRole` policy; dedicated honeytoken member accounts host the provisioning roles and honeytoken IAM users. The interim single-account mode (ADR 0001) is superseded; see [`docs/adr/0002-multi-account-aws-organization-setup.md`](adr/0002-multi-account-aws-organization-setup.md) and [`docs/adr/0001-single-account-same-account-role.md`](adr/0001-single-account-same-account-role.md).
 
-> **Automated Terraform sequence:** instead of running each stack manually, copy `infra/terraform/setup.example.json` → `infra/terraform/setup.local.json`, fill in the profiles/account details, and run `pnpm aws:setup`. It reuses existing Terraform state, discovers/imports already-created Organization accounts by email, applies the stacks in order with per-account workspaces, and prints the manual access-key/provider-registration next steps. The manual walkthrough below remains as reference.
+> **Automated Terraform sequence:** instead of running each stack manually, copy `infra/terraform/setup.example.json` → `infra/terraform/setup.local.json`, fill in the profiles/account details (including each account's random `externalId`), review the planned changes, and run `pnpm aws:setup -- --yes`. It reuses existing Terraform state, discovers/imports already-created Organization accounts by email, applies the stacks in order with per-account workspaces, and prints the manual access-key/provider-registration next steps. The manual walkthrough below remains as reference.
 
 ## 1. Create dedicated honeytoken AWS accounts
 
@@ -30,7 +30,10 @@ The module creates an IAM role (`HoningbeeProvisioningRole` by default) that Hon
     {
       "Effect": "Allow",
       "Principal": { "AWS": "<platform-principal-arn>" },
-      "Action": "sts:AssumeRole"
+      "Action": "sts:AssumeRole",
+      "Condition": {
+        "StringEquals": { "sts:ExternalId": "<per-account-external-id>" }
+      }
     }
   ]
 }
@@ -65,7 +68,7 @@ Notes:
 
 ## 3. Give the platform its base AWS identity
 
-Dokploy runs on a VPS, not EC2, so use a dedicated IAM user in the **Honingbee platform account (`049727777769`)** — separate from the Organizations management account (`672405541018`) — as the base identity. Run this with platform-account admin credentials/profile. Create the user and its least-privilege `sts:AssumeRole` policy with Terraform:
+Dokploy runs on a VPS, not EC2, so use a dedicated IAM user in the **Honingbee platform account (`222222222222`)** — separate from the Organizations management account (`111111111111`) — as the base identity. Run this with platform-account admin credentials/profile. Create the user and its least-privilege `sts:AssumeRole` policy with Terraform:
 
 ```bash
 cd infra/terraform/stacks/platform-identity
@@ -76,7 +79,7 @@ AWS_PROFILE=<honingbee-platform-admin> terraform apply -var-file=terraform.tfvar
 terraform output -raw platform_principal_arn
 ```
 
-If `platform-identity` was previously applied in the interim single-account setup (e.g. in `672405541018`), destroy that stack there, apply it in the platform account (`049727777769`), and update `honeytoken_account_ids` to the member account IDs only.
+If `platform-identity` was previously applied in the interim single-account setup (e.g. in `111111111111`), destroy that stack there, apply it in the platform account (`222222222222`), and update `honeytoken_account_ids` to the member account IDs only.
 
 Create programmatic access keys for that IAM user via the AWS Console or `aws iam create-access-key --user-name honingbee-platform`, then configure the API service in Dokploy:
 
@@ -120,7 +123,8 @@ Content-Type: application/json
   "name": "Honeytoken account 1",
   "capacityLimit": 3750,
   "metadata": {
-    "roleArn": "arn:aws:iam::<honeytoken-account-id>:role/HoningbeeProvisioningRole",
+    "roleArn": "arn:aws:iam::<honeytoken-account-id>:role/HoneytokenProvisioningRole",
+    "externalId": "<per-account-external-id>",
     "region": "us-east-1"
   }
 }
@@ -128,6 +132,7 @@ Content-Type: application/json
 
 - `externalId` is the AWS account ID (also `terraform output -raw account_id`).
 - `metadata.roleArn` tells the adapter which role to assume (also `terraform output -raw role_arn`); if omitted, the adapter uses the platform's default AWS credentials directly (useful for a single test account).
+- `metadata.externalId` must match the account's Trust policy `sts:ExternalId` condition (from `setup.local.json` / `terraform output`); the adapter requires it whenever `roleArn` is set. Account root ARNs are rejected as `platform_principal_arn`; use a dedicated IAM role/user ARN.
 - `metadata.region` overrides `AWS_REGION` for that provider account.
 
 ## 6. Smoke test live provisioning

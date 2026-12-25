@@ -11,6 +11,7 @@ export interface TenantActor {
 export interface PlatformAdminIdentity {
   userId: string;
   email?: string | null;
+  emailVerified?: boolean;
 }
 
 export interface PlatformActor extends PlatformAdminIdentity {

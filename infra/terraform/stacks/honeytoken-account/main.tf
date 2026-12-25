@@ -12,6 +12,7 @@ provider "aws" {
 module "honeytoken_account" {
   source                 = "../../modules/aws-honeytoken-account"
   platform_principal_arn = var.platform_principal_arn
+  external_id            = var.external_id
   role_name              = var.role_name
   tags                   = var.tags
 }

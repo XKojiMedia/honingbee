@@ -16,6 +16,12 @@ data "aws_iam_policy_document" "assume_role" {
       type        = "AWS"
       identifiers = [var.platform_principal_arn]
     }
+
+    condition {
+      test     = "StringEquals"
+      variable = "sts:ExternalId"
+      values   = [var.external_id]
+    }
   }
 }
 

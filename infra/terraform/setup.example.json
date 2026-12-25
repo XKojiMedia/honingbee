@@ -1,8 +1,8 @@
 {
   "managementProfile": "management-admin",
   "platformProfile": "honingbee-admin",
-  "managementAccountId": "672405541018",
-  "platformAccountId": "049727777769",
+  "managementAccountId": "111111111111",
+  "platformAccountId": "222222222222",
   "region": "us-east-1",
   "platformUser": "honingbee-platform",
   "provisioningRoleName": "HoneytokenProvisioningRole",
@@ -16,22 +16,26 @@
     "honeytoken_1": {
       "name": "Honingbee Honeytoken 1",
       "email": "honingbee-ht-1@example.com",
-      "capacityLimit": 3750
+      "capacityLimit": 3750,
+      "externalId": "replace-with-random-external-id-1"
     },
     "honeytoken_2": {
       "name": "Honingbee Honeytoken 2",
       "email": "honingbee-ht-2@example.com",
-      "capacityLimit": 3750
+      "capacityLimit": 3750,
+      "externalId": "replace-with-random-external-id-2"
     },
     "honeytoken_3": {
       "name": "Honingbee Honeytoken 3",
       "email": "honingbee-ht-3@example.com",
-      "capacityLimit": 3750
+      "capacityLimit": 3750,
+      "externalId": "replace-with-random-external-id-3"
     },
     "honeytoken_4": {
       "name": "Honingbee Honeytoken 4",
       "email": "honingbee-ht-4@example.com",
-      "capacityLimit": 3750
+      "capacityLimit": 3750,
+      "externalId": "replace-with-random-external-id-4"
     }
   }
 }
