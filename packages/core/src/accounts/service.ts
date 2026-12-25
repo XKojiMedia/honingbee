@@ -45,12 +45,12 @@ export class ProviderAccountService {
   ) {}
 
   async list(actor: PlatformActor): Promise<ProviderAccountView[]> {
-    await this.authorizer.assertPlatformAdmin(actor.userId);
+    await this.authorizer.assertPlatformAdmin(actor);
     return this.selectViews().orderBy("provider_accounts.created_at", "asc").execute();
   }
 
   async register(actor: PlatformActor, input: RegisterProviderAccountInput): Promise<ProviderAccountView> {
-    await this.authorizer.assertPlatformAdmin(actor.userId);
+    await this.authorizer.assertPlatformAdmin(actor);
 
     const provider = await this.db
       .selectFrom("providers")
@@ -116,7 +116,7 @@ export class ProviderAccountService {
     accountId: string,
     patch: UpdateProviderAccountInput,
   ): Promise<ProviderAccountView> {
-    await this.authorizer.assertPlatformAdmin(actor.userId);
+    await this.authorizer.assertPlatformAdmin(actor);
 
     const existing = await this.db
       .selectFrom("provider_accounts")

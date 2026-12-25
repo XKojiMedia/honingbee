@@ -9,6 +9,7 @@ import {
 
 export interface RequestSession {
   userId: string;
+  email: string | null;
   activeOrganizationId: string | null;
 }
 
@@ -28,6 +29,7 @@ export async function requireSession(
   }
   return {
     userId: session.user.id,
+    email: session.user.email ?? null,
     activeOrganizationId: session.session.activeOrganizationId ?? null,
   };
 }
@@ -65,9 +67,13 @@ export async function requirePlatformActor(
   request: FastifyRequest,
 ): Promise<PlatformActor> {
   const session = await requireSession(app, request);
-  await app.platformAdminAuthorizer.assertPlatformAdmin(session.userId);
+  await app.platformAdminAuthorizer.assertPlatformAdmin({
+    userId: session.userId,
+    email: session.email,
+  });
   return {
     userId: session.userId,
+    email: session.email,
     sourceIp: request.ip,
     userAgent: headerValue(request.headers["user-agent"]),
   };

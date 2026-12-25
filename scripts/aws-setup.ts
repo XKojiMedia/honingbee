@@ -1,0 +1,498 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const stacksRoot = join(repoRoot, "infra/terraform/stacks");
+
+interface HoneytokenAccountConfig {
+  name: string;
+  email: string;
+  capacityLimit: number;
+  parentId?: string;
+}
+
+interface SetupConfig {
+  managementProfile: string;
+  platformProfile: string;
+  managementAccountId: string;
+  platformAccountId: string;
+  region: string;
+  platformUser: string;
+  provisioningRoleName: string;
+  bootstrapRoleName: string;
+  iamUserAccessToBilling: "ALLOW" | "DENY";
+  tags: Record<string, string>;
+  honeytokenAccountTags?: Record<string, string>;
+  honeytokenAccounts: Record<string, HoneytokenAccountConfig>;
+}
+
+interface TerraformAccountOutput {
+  account_id: string;
+  name: string;
+  email: string;
+  bootstrap_role_arn: string;
+}
+
+interface OrgAccount {
+  Id: string;
+  Email: string;
+  Name: string;
+  Status?: string;
+}
+
+interface CommandResult {
+  status: number;
+  stdout: string;
+  stderr: string;
+}
+
+const args = process.argv.slice(2);
+
+function printUsage(): void {
+  console.log(`Usage: pnpm aws:setup [--config <path>]
+
+Runs the Terraform stacks in order:
+  1. organization-accounts (management account profile)
+  2. platform-identity (platform account profile)
+  3. honeytoken-account (management profile + per-account bootstrap role)
+
+Existing Terraform state is reused and already-created Organization accounts
+are discovered by email and imported instead of recreated.
+
+Default config: infra/terraform/setup.local.json
+Start from:    infra/terraform/setup.example.json`);
+}
+
+function configPathFromArgs(argv: string[]): string {
+  const index = argv.indexOf("--config");
+  if (index !== -1) {
+    const value = argv[index + 1];
+    if (!value) throw new Error("--config requires a path");
+    return resolve(repoRoot, value);
+  }
+  return join(repoRoot, "infra/terraform/setup.local.json");
+}
+
+export function loadConfig(path: string): SetupConfig {
+  if (!existsSync(path)) {
+    throw new Error(
+      `Setup config not found at ${path}. Copy infra/terraform/setup.example.json to infra/terraform/setup.local.json and fill it in.`,
+    );
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error) {
+    throw new Error(`Could not parse ${path}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (typeof raw !== "object" || raw === null) throw new Error("Setup config must be a JSON object");
+  const config = raw as Partial<SetupConfig>;
+
+  const requiredStrings: (keyof SetupConfig)[] = [
+    "managementProfile",
+    "platformProfile",
+    "managementAccountId",
+    "platformAccountId",
+    "region",
+    "platformUser",
+    "provisioningRoleName",
+    "bootstrapRoleName",
+    "iamUserAccessToBilling",
+  ];
+  for (const key of requiredStrings) {
+    if (typeof config[key] !== "string" || !(config[key] as string).trim()) {
+      throw new Error(`Setup config is missing string field "${key}"`);
+    }
+  }
+  for (const key of ["managementAccountId", "platformAccountId"] as const) {
+    if (!/^[0-9]{12}$/.test(config[key] as string)) {
+      throw new Error(`${key} must be a 12-digit AWS account ID`);
+    }
+  }
+  if (config.managementAccountId === config.platformAccountId) {
+    throw new Error("managementAccountId and platformAccountId must be different accounts");
+  }
+  if (config.iamUserAccessToBilling !== "ALLOW" && config.iamUserAccessToBilling !== "DENY") {
+    throw new Error("iamUserAccessToBilling must be ALLOW or DENY");
+  }
+  if (typeof config.tags !== "object" || config.tags === null || Array.isArray(config.tags)) {
+    throw new Error("tags must be an object of string values");
+  }
+  for (const [key, value] of Object.entries(config.tags)) {
+    if (typeof value !== "string") throw new Error(`tags.${key} must be a string`);
+  }
+  if (config.honeytokenAccountTags !== undefined) {
+    if (
+      typeof config.honeytokenAccountTags !== "object" ||
+      config.honeytokenAccountTags === null ||
+      Array.isArray(config.honeytokenAccountTags)
+    ) {
+      throw new Error("honeytokenAccountTags must be an object of string values");
+    }
+    for (const [key, value] of Object.entries(config.honeytokenAccountTags)) {
+      if (typeof value !== "string") throw new Error(`honeytokenAccountTags.${key} must be a string`);
+    }
+  }
+  if (
+    typeof config.honeytokenAccounts !== "object" ||
+    config.honeytokenAccounts === null ||
+    Array.isArray(config.honeytokenAccounts)
+  ) {
+    throw new Error("honeytokenAccounts must be an object keyed by account name");
+  }
+  const accounts = config.honeytokenAccounts as Record<string, Partial<HoneytokenAccountConfig>>;
+  if (Object.keys(accounts).length === 0) {
+    throw new Error("honeytokenAccounts must contain at least one account");
+  }
+  const seenEmails = new Set<string>();
+  for (const [key, account] of Object.entries(accounts)) {
+    if (!/^[A-Za-z0-9_-]+$/.test(key)) {
+      throw new Error(`honeytokenAccounts key "${key}" must use only letters, digits, _ or -`);
+    }
+    if (!account || typeof account.name !== "string" || !account.name.trim()) {
+      throw new Error(`honeytokenAccounts.${key}.name is required`);
+    }
+    if (!account.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account.email)) {
+      throw new Error(`honeytokenAccounts.${key}.email must be a valid email address`);
+    }
+    const normalizedEmail = account.email.toLowerCase();
+    if (seenEmails.has(normalizedEmail)) {
+      throw new Error(`Duplicate root email in honeytokenAccounts: ${account.email}`);
+    }
+    seenEmails.add(normalizedEmail);
+    if (
+      account.capacityLimit !== undefined &&
+      (!Number.isInteger(account.capacityLimit) || account.capacityLimit <= 0)
+    ) {
+      throw new Error(`honeytokenAccounts.${key}.capacityLimit must be a positive integer`);
+    }
+    account.capacityLimit ??= 3750;
+  }
+  return config as SetupConfig;
+}
+
+function run(
+  command: string,
+  commandArgs: string[],
+  options: { cwd: string; env?: NodeJS.ProcessEnv; inherit?: boolean; allowFailure?: boolean } = {
+    cwd: repoRoot,
+  },
+): CommandResult {
+  const result = spawnSync(command, commandArgs, {
+    cwd: options.cwd,
+    env: { ...process.env, TF_IN_AUTOMATION: "1", ...options.env },
+    encoding: "utf8",
+    stdio: options.inherit ? "inherit" : ["ignore", "pipe", "pipe"],
+  });
+  if (result.error) {
+    if (options.allowFailure) {
+      return { status: 1, stdout: "", stderr: result.error.message };
+    }
+    throw new Error(`Failed to run ${command}: ${result.error.message}`);
+  }
+  const status = result.status ?? 1;
+  const stdout = typeof result.stdout === "string" ? result.stdout : "";
+  const stderr = typeof result.stderr === "string" ? result.stderr : "";
+  if (status !== 0 && !options.allowFailure) {
+    throw new Error(
+      `Command failed (${status}): ${command} ${commandArgs.join(" ")}\n${stdout}${stderr}`,
+    );
+  }
+  return { status, stdout, stderr };
+}
+
+function terraform(
+  stackName: string,
+  tfArgs: string[],
+  profile: string,
+  options: { inherit?: boolean; allowFailure?: boolean } = {},
+): CommandResult {
+  return run("terraform", tfArgs, {
+    cwd: join(stacksRoot, stackName),
+    env: { AWS_PROFILE: profile },
+    ...options,
+  });
+}
+
+function verifyProfile(profile: string, expectedAccountId: string, label: string): void {
+  const result = run("aws", [
+    "sts",
+    "get-caller-identity",
+    "--profile",
+    profile,
+    "--output",
+    "json",
+  ], { cwd: repoRoot });
+  const identity = JSON.parse(result.stdout) as { Account?: string; Arn?: string };
+  if (identity.Account !== expectedAccountId) {
+    throw new Error(
+      `${label} profile "${profile}" is signed in to account ${identity.Account ?? "unknown"} (${identity.Arn ?? "unknown ARN"}), expected ${expectedAccountId}.`,
+    );
+  }
+  console.log(`✓ ${label} profile "${profile}" → ${identity.Account} (${identity.Arn})`);
+}
+
+function writeVars(tempDir: string, name: string, vars: Record<string, unknown>): string {
+  const path = join(tempDir, `${name}.tfvars.json`);
+  writeFileSync(path, JSON.stringify(vars, null, 2), { mode: 0o600 });
+  return path;
+}
+
+function ensureWorkspace(stackName: string, workspace: string, profile: string): void {
+  const listed = terraform(stackName, ["workspace", "list"], profile);
+  const workspaces = listed.stdout
+    .split("\n")
+    .map((line) => line.replace(/^\*?\s*/, "").trim())
+    .filter(Boolean);
+  if (!workspaces.includes(workspace)) {
+    console.log(`Creating Terraform workspace ${workspace} in ${stackName}...`);
+    terraform(stackName, ["workspace", "new", workspace], profile);
+  }
+  terraform(stackName, ["workspace", "select", workspace], profile);
+}
+
+function listOrganizationAccounts(profile: string): OrgAccount[] {
+  const result = run("aws", [
+    "organizations",
+    "list-accounts",
+    "--profile",
+    profile,
+    "--output",
+    "json",
+  ], { cwd: repoRoot });
+  const parsed = JSON.parse(result.stdout) as { Accounts?: OrgAccount[] };
+  return parsed.Accounts ?? [];
+}
+
+function main(): void {
+  const configPath = configPathFromArgs(args);
+  const config = loadConfig(configPath);
+  console.log(`Loaded config: ${configPath}`);
+
+  run("terraform", ["version"], { cwd: repoRoot });
+  run("aws", ["--version"], { cwd: repoRoot });
+
+  verifyProfile(config.managementProfile, config.managementAccountId, "Management account");
+  verifyProfile(config.platformProfile, config.platformAccountId, "Platform account");
+
+  const tempDir = mkdtempSync(join(tmpdir(), "honingbee-aws-setup-"));
+  try {
+    console.log("\n[1/3] Initializing Terraform stacks...");
+    const initProfiles: Record<string, string> = {
+      "organization-accounts": config.managementProfile,
+      "platform-identity": config.platformProfile,
+      "honeytoken-account": config.managementProfile,
+    };
+    for (const [stack, profile] of Object.entries(initProfiles)) {
+      console.log(`  init ${stack}`);
+      terraform(stack, ["init", "-input=false"], profile);
+    }
+
+    console.log("\n[2/3] Creating/discovering honeytoken member accounts...");
+    const orgVars = writeVars(tempDir, "organization-accounts", {
+      region: config.region,
+      honeytoken_accounts: Object.fromEntries(
+        Object.entries(config.honeytokenAccounts).map(([key, account]) => [
+          key,
+          {
+            name: account.name,
+            email: account.email,
+            ...(account.parentId ? { parent_id: account.parentId } : {}),
+          },
+        ]),
+      ),
+      bootstrap_role_name: config.bootstrapRoleName,
+      iam_user_access_to_billing: config.iamUserAccessToBilling,
+      tags: config.tags,
+    });
+
+    const orgState = terraform("organization-accounts", ["state", "list"], config.managementProfile, {
+      allowFailure: true,
+    });
+    const managedAddresses = new Set(
+      orgState.stdout
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean),
+    );
+    const orgAccounts = listOrganizationAccounts(config.managementProfile);
+    const configuredByEmail = new Map(
+      Object.entries(config.honeytokenAccounts).map(([key, account]) => [
+        account.email.toLowerCase(),
+        key,
+      ]),
+    );
+
+    // Refuse to apply if state contains accounts missing from config, and move
+    // existing managed accounts whose config key differs (matched by email).
+    for (const address of [...managedAddresses]) {
+      const match = /^aws_organizations_account\.honeytoken\["([^"]+)"\]$/.exec(address);
+      if (!match) continue;
+      const stateKey = match[1]!;
+      const shown = terraform("organization-accounts", ["state", "show", address], config.managementProfile);
+      const idMatch = /^\s*(?:id|account_id)\s*=\s*"([^"]+)"/m.exec(shown.stdout);
+      const accountId = idMatch?.[1];
+      const orgAccount = orgAccounts.find((candidate) => candidate.Id === accountId);
+      if (!orgAccount) {
+        throw new Error(
+          `Terraform state manages ${address} (${accountId ?? "unknown account"}), which was not found in AWS Organizations. Refusing to apply.`,
+        );
+      }
+      const targetKey = configuredByEmail.get(orgAccount.Email.toLowerCase());
+      if (!targetKey) {
+        throw new Error(
+          `Terraform state manages account ${orgAccount.Email} (${orgAccount.Id}) but it is not listed in setup config honeytokenAccounts. Add it to the config (same email) or remove it from Terraform state before re-running; refusing to apply to avoid removing the account from the Organization.`,
+        );
+      }
+      if (targetKey !== stateKey) {
+        const targetAddress = `aws_organizations_account.honeytoken["${targetKey}"]`;
+        if (managedAddresses.has(targetAddress)) {
+          throw new Error(`Cannot move ${address} to ${targetAddress}: target address is already managed.`);
+        }
+        console.log(`  Moving Terraform state for ${orgAccount.Email} from "${stateKey}" to "${targetKey}"...`);
+        terraform("organization-accounts", ["state", "mv", address, targetAddress], config.managementProfile);
+        managedAddresses.delete(address);
+        managedAddresses.add(targetAddress);
+      }
+    }
+
+    for (const [key, account] of Object.entries(config.honeytokenAccounts)) {
+      const address = `aws_organizations_account.honeytoken["${key}"]`;
+      if (managedAddresses.has(address)) continue;
+
+      const existing = orgAccounts.find(
+        (candidate) => candidate.Email.toLowerCase() === account.email.toLowerCase(),
+      );
+      if (existing) {
+        console.log(
+          `  Found existing AWS account ${existing.Email} (${existing.Id}); importing into Terraform state...`,
+        );
+        terraform(
+          "organization-accounts",
+          ["import", "-input=false", `-var-file=${orgVars}`, address, existing.Id],
+          config.managementProfile,
+        );
+        managedAddresses.add(address);
+      }
+    }
+
+    console.log("  Applying organization-accounts (existing accounts are no-ops)...");
+    terraform(
+      "organization-accounts",
+      ["apply", "-input=false", "-auto-approve", `-var-file=${orgVars}`],
+      config.managementProfile,
+      { inherit: true },
+    );
+    const orgOutput = terraform("organization-accounts", ["output", "-json", "accounts"], config.managementProfile);
+    const createdAccounts = JSON.parse(orgOutput.stdout) as Record<string, TerraformAccountOutput>;
+    for (const key of Object.keys(config.honeytokenAccounts)) {
+      if (!createdAccounts[key]) {
+        throw new Error(`organization-accounts stack output is missing configured account "${key}"`);
+      }
+    }
+    const accountIds = Object.values(createdAccounts).map((account) => account.account_id);
+
+    console.log("\n[3/3] Configuring platform identity and honeytoken account roles...");
+    const platformVars = writeVars(tempDir, "platform-identity", {
+      region: config.region,
+      user_name: config.platformUser,
+      honeytoken_account_ids: accountIds,
+      provisioning_role_name: config.provisioningRoleName,
+      tags: config.tags,
+    });
+    console.log("  Applying platform-identity...");
+    terraform(
+      "platform-identity",
+      ["apply", "-input=false", "-auto-approve", `-var-file=${platformVars}`],
+      config.platformProfile,
+      { inherit: true },
+    );
+    const platformPrincipalArn = terraform(
+      "platform-identity",
+      ["output", "-raw", "platform_principal_arn"],
+      config.platformProfile,
+    ).stdout.trim();
+
+    const roleArns: Record<string, string> = {};
+    for (const [key, account] of Object.entries(createdAccounts)) {
+      const workspace = `ht-${account.account_id}`;
+      ensureWorkspace("honeytoken-account", workspace, config.managementProfile);
+      const accountVars = writeVars(tempDir, `honeytoken-account-${account.account_id}`, {
+        region: config.region,
+        platform_principal_arn: platformPrincipalArn,
+        role_name: config.provisioningRoleName,
+        assume_role_arn: account.bootstrap_role_arn,
+        tags: config.honeytokenAccountTags ?? config.tags,
+      });
+      console.log(
+        `  Applying honeytoken-account for ${key} (${account.account_id}) in workspace ${workspace}...`,
+      );
+      terraform(
+        "honeytoken-account",
+        ["apply", "-input=false", "-auto-approve", `-var-file=${accountVars}`],
+        config.managementProfile,
+        { inherit: true },
+      );
+      roleArns[key] = terraform(
+        "honeytoken-account",
+        ["output", "-raw", "role_arn"],
+        config.managementProfile,
+      ).stdout.trim();
+    }
+    terraform("honeytoken-account", ["workspace", "select", "default"], config.managementProfile);
+
+    const registrationPayloads = Object.entries(config.honeytokenAccounts).map(([key, account]) => ({
+      providerCode: "aws",
+      externalId: createdAccounts[key]?.account_id,
+      name: account.name,
+      capacityLimit: account.capacityLimit,
+      metadata: {
+        roleArn: roleArns[key],
+        region: config.region,
+      },
+    }));
+
+    console.log("\nDone. Terraform-managed setup complete.");
+    console.log(`Platform user ARN: ${platformPrincipalArn}`);
+    console.log("\nMember accounts:");
+    for (const [key, account] of Object.entries(createdAccounts)) {
+      console.log(
+        `  ${key}: account_id=${account.account_id} role_arn=${roleArns[key]} capacityLimit=${config.honeytokenAccounts[key]?.capacityLimit}`,
+      );
+    }
+
+    console.log(`
+Next manual steps:
+1. Create an access key for the platform IAM user in account ${config.platformAccountId}:
+     AWS_PROFILE=${config.platformProfile} aws iam create-access-key --user-name ${config.platformUser}
+   Store the key ID/secret only in Dokploy secrets as AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY
+   (and set AWS_REGION=${config.region}), plus the other app env vars from .env.example.
+
+2. After deploying the app and bootstrapping a platform admin, register each member account via
+   POST /api/admin/provider-accounts:
+${JSON.stringify(registrationPayloads, null, 2)}
+`);
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+const isEntrypoint =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isEntrypoint) {
+  if (args.includes("--help") || args.includes("-h")) {
+    printUsage();
+    process.exit(0);
+  }
+  try {
+    main();
+  } catch (error) {
+    console.error(`\nSetup failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  }
+}

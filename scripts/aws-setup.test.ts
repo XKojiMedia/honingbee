@@ -1,0 +1,39 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { loadConfig } from "./aws-setup";
+
+describe("aws-setup config", () => {
+  it("loads the example config and fills default account capacity", () => {
+    const path = resolve(process.cwd(), "infra/terraform/setup.example.json");
+    const config = loadConfig(path);
+    expect(config.managementAccountId).toBe("672405541018");
+    expect(config.platformAccountId).toBe("049727777769");
+    expect(Object.keys(config.honeytokenAccounts)).toHaveLength(4);
+    expect(config.honeytokenAccounts.honeytoken_1?.capacityLimit).toBe(3750);
+  });
+
+  it("rejects duplicate account root emails and matching management/platform accounts", () => {
+    const dir = mkdtempSync(join(tmpdir(), "honebee-config-test-"));
+    try {
+      const valid = JSON.parse(
+        readFileSync(resolve(process.cwd(), "infra/terraform/setup.example.json"), "utf8"),
+      );
+      valid.honeytokenAccounts.honeytoken_2.email = valid.honeytokenAccounts.honeytoken_1.email;
+      const duplicatePath = join(dir, "duplicate.json");
+      writeFileSync(duplicatePath, JSON.stringify(valid));
+      expect(() => loadConfig(duplicatePath)).toThrow("Duplicate root email");
+
+      const sameAccounts = JSON.parse(
+        readFileSync(resolve(process.cwd(), "infra/terraform/setup.example.json"), "utf8"),
+      );
+      sameAccounts.platformAccountId = sameAccounts.managementAccountId;
+      const samePath = join(dir, "same.json");
+      writeFileSync(samePath, JSON.stringify(sameAccounts));
+      expect(() => loadConfig(samePath)).toThrow("must be different accounts");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

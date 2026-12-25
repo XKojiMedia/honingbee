@@ -97,7 +97,7 @@ Credentials (authenticated organization member; owner/admin for lifecycle action
 - `POST /api/credentials/:id/revoke` — delete the provider access key (idempotent; IAM user remains allocated).
 - `POST /api/credentials/:id/rotate` — issue a new key/credential generation and revoke the previous generation.
 
-Platform administration (authenticated user whose Better Auth user ID is listed in `PLATFORM_ADMIN_USER_IDS`):
+Platform administration (authenticated user whose Better Auth user ID or email address is listed in `PLATFORM_ADMIN_USER_IDS`; emails match case-insensitively):
 
 - `GET /api/admin/provider-accounts` — list provider accounts.
 - `POST /api/admin/provider-accounts` — register a provider account (`providerCode`, `externalId`, optional `name`, `status`, `metadata`, `capacityLimit`). For AWS, `metadata` accepts `{ "roleArn", "region" }`.
@@ -105,7 +105,7 @@ Platform administration (authenticated user whose Better Auth user ID is listed 
 
 Errors use `{ "error": { "code": "...", "message": "..." } }`.
 
-To bootstrap the first platform admin: sign up a user, read their `user.id` from `GET /api/auth/get-session`, add it to `PLATFORM_ADMIN_USER_IDS` (comma-separated), and restart the API.
+To bootstrap the first platform admin: sign up a user, then add either their `user.id` from `GET /api/auth/get-session` or their email address to `PLATFORM_ADMIN_USER_IDS` (comma-separated), and restart the API.
 
 ## Testing
 
@@ -129,13 +129,12 @@ The repository includes a `Dockerfile` that installs the workspace and runs the 
 1. Create a PostgreSQL service in Dokploy (or use an external managed PostgreSQL) and set `DATABASE_URL`.
 2. Create an application service from this repository using the `Dockerfile`, exposing port `3000`.
 3. Set the environment variables from `.env.example` (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PLATFORM_ADMIN_USER_IDS`, `CREDENTIAL_ENCRYPTION_KEY_V1`, `CREDENTIAL_ENCRYPTION_KEY_CURRENT`, `AWS_REGION`, base AWS credentials/instance role, optional `HOST`/`PORT`/`LOG_LEVEL`, `ACCOUNT_ALLOCATION_MAX_UTILIZATION`).
-4. Run migrations once before starting traffic (as a Dokploy pre-deploy/one-off command or a one-off container):
-   `pnpm db:auth:migrate && pnpm db:migrate`.
+4. The container's `CMD` runs `pnpm start:deploy`, which applies pending Better Auth migrations, then Kysely application migrations, then starts the API. If a migration fails, the container exits non-zero (the deploy fails rather than serving against a stale schema). Manual `pnpm db:auth:migrate && pnpm db:migrate` remains available for local/out-of-band runs; avoid concurrent migration runners if you later scale the API to multiple replicas.
 5. Configure PostgreSQL backups independently from the encryption key backup. If the encryption key is lost, stored credentials cannot be decrypted.
 
 ## AWS provisioning setup
 
-See [`docs/aws-setup.md`](docs/aws-setup.md) for the AWS-side checklist: dedicated honeytoken accounts, provisioning IAM role/trust and permissions policies, platform base credentials, provider account registration metadata (`roleArn`, `region`), and a live smoke test. The per-account provisioning role and scoped policy, the VPS platform IAM user/`sts:AssumeRole` policy, and optionally AWS Organizations account creation are managed by Terraform in [`infra/terraform`](infra/terraform/README.md) — see its recommended VPS/multiple-account setup.
+See [`docs/aws-setup.md`](docs/aws-setup.md) for the AWS-side checklist: dedicated honeytoken accounts, provisioning IAM role/trust and permissions policies, platform base credentials, provider account registration metadata (`roleArn`, `region`), and a live smoke test. The active multi-account AWS Organization decision is recorded in [`docs/adr/0002-multi-account-aws-organization-setup.md`](docs/adr/0002-multi-account-aws-organization-setup.md); the superseded interim single-account decision is in [`docs/adr/0001-single-account-same-account-role.md`](docs/adr/0001-single-account-same-account-role.md). The per-account provisioning role and scoped policy, the VPS platform IAM user/`sts:AssumeRole` policy, and optionally AWS Organizations account creation are managed by Terraform in [`infra/terraform`](infra/terraform/README.md) — see its recommended VPS/multiple-account setup.
 
 ## AWS adapter notes
 

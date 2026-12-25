@@ -27,11 +27,13 @@ const updateHoneytokenSchema = z
 const paramsSchema = z.object({ id: z.uuid() });
 
 export function registerHoneytokenRoutes(app: FastifyInstance): void {
+  // List all honeytokens in the resolved organization (member+).
   app.get("/api/honeytokens", async (request) => {
     const actor = await requireTenantActor(app, request);
     return app.honeytokenService.list(actor);
   });
 
+  // Create honeytoken metadata (name, placement info, tags) in the organization (owner/admin).
   app.post("/api/honeytokens", async (request, reply) => {
     const actor = await requireTenantActor(app, request);
     const input = createHoneytokenSchema.parse(request.body);
@@ -39,12 +41,14 @@ export function registerHoneytokenRoutes(app: FastifyInstance): void {
     return reply.status(201).send(honeytoken);
   });
 
+  // Fetch one honeytoken by ID, scoped to the resolved organization (member+).
   app.get("/api/honeytokens/:id", async (request) => {
     const actor = await requireTenantActor(app, request);
     const { id } = paramsSchema.parse(request.params);
     return app.honeytokenService.get(actor, id);
   });
 
+  // Update metadata or status (active/disabled/archived) of an organization's honeytoken (owner/admin).
   app.patch("/api/honeytokens/:id", async (request) => {
     const actor = await requireTenantActor(app, request);
     const { id } = paramsSchema.parse(request.params);
