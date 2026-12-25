@@ -79,15 +79,25 @@ export class BetterAuthOrganizationAuthorizer implements OrganizationAuthorizer 
   }
 }
 
-export function createPlatformAdminAuthorizer(adminUserIds: Iterable<string>): PlatformAdminAuthorizer {
-  const admins = new Set(
-    [...adminUserIds]
-      .map((id) => id.trim())
-      .filter(Boolean),
-  );
+export function createPlatformAdminAuthorizer(identifiers: Iterable<string>): PlatformAdminAuthorizer {
+  const adminIds = new Set<string>();
+  const adminEmails = new Set<string>();
+  for (const raw of identifiers) {
+    const value = raw.trim();
+    if (!value) continue;
+    if (value.includes("@")) {
+      adminEmails.add(value.toLowerCase());
+    } else {
+      adminIds.add(value);
+    }
+  }
   return {
-    async assertPlatformAdmin(userId: string): Promise<void> {
-      if (!admins.has(userId)) {
+    async assertPlatformAdmin(identity: { userId: string; email?: string | null }): Promise<void> {
+      const emailAllowed =
+        identity.email !== undefined &&
+        identity.email !== null &&
+        adminEmails.has(identity.email.trim().toLowerCase());
+      if (!adminIds.has(identity.userId) && !emailAllowed) {
         throw new ForbiddenError("Platform administrator access required", "platform_admin_required");
       }
     },

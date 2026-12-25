@@ -8,8 +8,12 @@ export interface TenantActor {
   userAgent?: string | null;
 }
 
-export interface PlatformActor {
+export interface PlatformAdminIdentity {
   userId: string;
+  email?: string | null;
+}
+
+export interface PlatformActor extends PlatformAdminIdentity {
   sourceIp?: string | null;
   userAgent?: string | null;
 }
@@ -28,5 +32,5 @@ export interface OrganizationAuthorizer {
 }
 
 export interface PlatformAdminAuthorizer {
-  assertPlatformAdmin(userId: string): Promise<void>;
+  assertPlatformAdmin(identity: PlatformAdminIdentity): Promise<void>;
 }

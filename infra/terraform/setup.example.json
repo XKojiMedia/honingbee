@@ -1,0 +1,37 @@
+{
+  "managementProfile": "management-admin",
+  "platformProfile": "honingbee-admin",
+  "managementAccountId": "672405541018",
+  "platformAccountId": "049727777769",
+  "region": "us-east-1",
+  "platformUser": "honingbee-platform",
+  "provisioningRoleName": "HoneytokenProvisioningRole",
+  "bootstrapRoleName": "OrganizationAccountAccessRole",
+  "iamUserAccessToBilling": "DENY",
+  "tags": {
+    "Project": "Honingbee",
+    "ManagedBy": "terraform"
+  },
+  "honeytokenAccounts": {
+    "honeytoken_1": {
+      "name": "Honingbee Honeytoken 1",
+      "email": "honingbee-ht-1@example.com",
+      "capacityLimit": 3750
+    },
+    "honeytoken_2": {
+      "name": "Honingbee Honeytoken 2",
+      "email": "honingbee-ht-2@example.com",
+      "capacityLimit": 3750
+    },
+    "honeytoken_3": {
+      "name": "Honingbee Honeytoken 3",
+      "email": "honingbee-ht-3@example.com",
+      "capacityLimit": 3750
+    },
+    "honeytoken_4": {
+      "name": "Honingbee Honeytoken 4",
+      "email": "honingbee-ht-4@example.com",
+      "capacityLimit": 3750
+    }
+  }
+}

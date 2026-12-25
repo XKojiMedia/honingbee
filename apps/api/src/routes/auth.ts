@@ -2,6 +2,9 @@ import type { FastifyInstance } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 
 export function registerAuthRoutes(app: FastifyInstance): void {
+  // Proxies all Better Auth endpoints (sign-up, sign-in, sessions, organizations,
+  // invitations) by rebuilding a Fetch Request from Fastify's request and copying
+  // the response status, headers and Set-Cookie values back.
   app.route({
     method: ["GET", "POST"],
     url: "/api/auth/*",

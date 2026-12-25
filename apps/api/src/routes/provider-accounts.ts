@@ -28,11 +28,13 @@ const updateProviderAccountSchema = z
 const paramsSchema = z.object({ id: z.uuid() });
 
 export function registerProviderAccountRoutes(app: FastifyInstance): void {
+  // List platform-owned provider accounts and their current allocation counts (platform admin).
   app.get("/api/admin/provider-accounts", async (request) => {
     const actor = await requirePlatformActor(app, request);
     return app.providerAccountService.list(actor);
   });
 
+  // Register a provider account (e.g. AWS account ID) with capacity and metadata such as roleArn/region (platform admin).
   app.post("/api/admin/provider-accounts", async (request, reply) => {
     const actor = await requirePlatformActor(app, request);
     const input = registerProviderAccountSchema.parse(request.body);
@@ -40,6 +42,7 @@ export function registerProviderAccountRoutes(app: FastifyInstance): void {
     return reply.status(201).send(providerAccount);
   });
 
+  // Update provider account name, capacity, status (active/disabled/maintenance/unavailable) or metadata (platform admin).
   app.patch("/api/admin/provider-accounts/:id", async (request) => {
     const actor = await requirePlatformActor(app, request);
     const { id } = paramsSchema.parse(request.params);

@@ -2,6 +2,24 @@
 
 This directory contains the Terraform configuration for the AWS-side honeytoken setup described in [`docs/aws-setup.md`](../../docs/aws-setup.md).
 
+## Automated setup script (recommended)
+
+`pnpm aws:setup` runs the stacks in order with the right profiles and reuses existing Terraform state. It also discovers honeytoken accounts already in AWS Organizations by root email and imports them into Terraform state instead of trying to create them again.
+
+1. Copy `setup.example.json` → `setup.local.json` (gitignored) and fill in profiles, account IDs, region, and the honeytoken accounts (existing account emails included).
+2. Ensure AWS CLI profiles are configured for the operator admin users in:
+   - management account (`672405541018`): profile in `managementProfile`
+   - Honingbee platform account (`049727777769`): profile in `platformProfile`
+3. Run:
+   ```bash
+   pnpm aws:setup
+   # or: pnpm aws:setup -- --config path/to/setup.local.json
+   ```
+4. For each account, the script uses a per-account Terraform workspace (`ht-<account-id>`) and the member account's `OrganizationAccountAccessRole` to apply `honeytoken-account`.
+5. It prints the platform user ARN, role ARNs, and ready-to-use `POST /api/admin/provider-accounts` payloads. It does **not** create access keys, write Dokploy env, or register provider accounts in the app — those remain manual.
+
+Before running `aws:setup`, clean up any interim ADR 0001 resources if you applied `platform-identity` in the management account; the platform identity must live in the platform account.
+
 ## What is managed here
 
 `stacks/organization-accounts` (AWS Organizations management account) can create dedicated honeytoken member accounts with `aws_organizations_account`. It uses the management account credentials and outputs each account ID plus its bootstrap `OrganizationAccountAccessRole` ARN.
@@ -22,23 +40,57 @@ Not managed here (intentionally explicit):
 - **Application provider-account registration** — after applying Terraform, register each account via `POST /api/admin/provider-accounts` using the output `role_arn`.
 - **Phase 3 detection infrastructure** — CloudTrail trails, EventBridge rules and S3/SQS forwarding will be added to Terraform when the detection pipeline is built.
 
-## Recommended VPS / multiple-account setup
+## Superseded interim mode: single account, same-account role (ADR 0001)
 
-For Dokploy on a VPS with multiple honeytoken accounts:
+> **Superseded by ADR 0002 (multi-account AWS Organization setup).** Use the recommended multiple-account setup below. This section is kept only as historical context for cleanup/reference.
 
-1. **Create the platform AWS account and honeytoken AWS accounts.** The platform account can be an existing AWS account; the honeytoken accounts can be created with `stacks/organization-accounts` (if you use AWS Organizations) or manually.
-2. **Create the platform identity** in the platform account:
+We started with one dedicated AWS account as both platform and honeytoken account:
+
+```bash
+# 1) In the single AWS account, create the platform IAM user + AssumeRole policy.
+cd infra/terraform/stacks/platform-identity
+# Set honeytoken_account_ids = ["<same-account-id>"] in terraform.tfvars
+terraform apply -var-file=terraform.tfvars
+PLATFORM_ARN=$(terraform output -raw platform_principal_arn)
+
+# 2) In the same account, create the provisioning role trusting that platform user.
+cd ../honeytoken-account
+# Set platform_principal_arn = "$PLATFORM_ARN" and region in terraform.tfvars
+terraform apply -var-file=terraform.tfvars
+terraform output -raw role_arn
+
+# 3) Create an access key for honingbee-platform (console or CLI) and put it in Dokploy env.
+# 4) Register the same account as a provider account with metadata.roleArn = the role_arn output.
+```
+
+This is a temporary "cyclic" same-account setup: the platform IAM user and the role it assumes are in the same account. It has no cross-account boundary and is limited to 5,000 IAM users (roughly 3,375–4,500 usable with `capacityLimit=3750` and 0.9 utilization). See [`docs/adr/0001-single-account-same-account-role.md`](../../docs/adr/0001-single-account-same-account-role.md) for context, consequences and the migration path to the proper multi-account setup below.
+
+## Active: VPS / multiple-account setup (ADR 0002)
+
+For Dokploy on a VPS with multiple honeytoken accounts. This setup assumes three account roles:
+
+- **Organizations management account** (`672405541018`, separate global account): used only with `stacks/organization-accounts` to create member accounts.
+- **Honingbee platform account** (`049727777769`, separate account): hosts the Terraform operator identity and the `honingbee-platform` IAM user plus its `sts:AssumeRole` policy; no honeytoken IAM users or provisioning role.
+- **Honeytoken member accounts**: created under the Organization; host `HoneytokenProvisioningRole` and `ht-*` IAM users.
+
+1. **Create honeytoken member accounts** using management-account credentials:
+   ```bash
+   AWS_PROFILE=<management-admin> terraform -chdir=infra/terraform/stacks/organization-accounts init
+   AWS_PROFILE=<management-admin> terraform -chdir=infra/terraform/stacks/organization-accounts apply -var-file=infra/terraform/stacks/organization-accounts/terraform.tfvars
+   ```
+   Use the output account IDs below; the Honingbee platform account can be standalone or a member of the Organization, but it is never a honeytoken host account.
+2. **Create the platform identity** in the **Honingbee platform account** (using platform-account admin credentials/profile):
    ```bash
    cd infra/terraform/stacks/platform-identity
    terraform init
    cp terraform.tfvars.example terraform.tfvars
-   # Set honeytoken_account_ids to the 4 account IDs
-   terraform apply -var-file=terraform.tfvars
+   # Set honeytoken_account_ids to the member account IDs from step 1
+   AWS_PROFILE=<honingbee-admin> terraform apply -var-file=terraform.tfvars
    terraform output -raw platform_principal_arn
    ```
-   Then create an access key for the IAM user (console or `aws iam create-access-key --user-name honingbee-platform`) and set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION` in Dokploy env/secrets. Do not commit or put the keys in Terraform state.
-3. **Create the provisioning role in each honeytoken account** with `stacks/honeytoken-account`, passing the **platform user ARN** output from step 2 as `platform_principal_arn`. Use AWS admin credentials/profile for each account, or `assume_role_arn` with the OrganizationAccountAccessRole ARN from `organization-accounts` if you created accounts via Organizations. Record each `role_arn` output.
-4. **Register each account** as a provider account in Honingbee via `POST /api/admin/provider-accounts`:
+   Then create an access key for the IAM user with platform-account admin credentials (console or `aws iam create-access-key --user-name honingbee-platform`) and set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION` in Dokploy env/secrets. Do not commit or put the keys in Terraform state.
+3. **Create the provisioning role in each honeytoken account** with `stacks/honeytoken-account`, passing the **platform user ARN** output from step 2 as `platform_principal_arn`. Run from the management account with `AWS_PROFILE=<management-admin>` and `assume_role_arn` = each member account's `OrganizationAccountAccessRole` ARN from `organization-accounts` (or use per-account admin credentials). Record each `role_arn` output.
+4. **Register each member account** as a provider account in Honingbee via `POST /api/admin/provider-accounts` (do not register the platform account as a provider account):
    ```json
    {
      "providerCode": "aws",
@@ -67,7 +119,7 @@ terraform apply -var-file=terraform.tfvars
 terraform output -json accounts
 ```
 
-The output has each account's `account_id` and `bootstrap_role_arn`. Feed those account IDs into `stacks/platform-identity` to create the VPS platform IAM user and its `sts:AssumeRole` policy (see the recommended multiple-account setup above). AWS Organizations creates the bootstrap role in each new account; the management account can assume it. Then run the per-account stack from the management account with `assume_role_arn` set to that output and `platform_principal_arn` set to the platform user ARN, keeping separate state per account:
+The output has each account's `account_id` and `bootstrap_role_arn`. Feed those account IDs into `stacks/platform-identity`, which must be applied in the separate **Honingbee platform account** using platform-account admin credentials (not the management account). AWS Organizations creates the bootstrap role in each new member account; the management account can assume it. Then run the per-account stack using management-account credentials with `assume_role_arn` set to that output and `platform_principal_arn` set to the platform user ARN (platform account), keeping separate state per account:
 
 ```bash
 cd ../honeytoken-account

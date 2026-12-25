@@ -9,11 +9,13 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx --watch apps/api/src/server.ts",
     "start": "node --import tsx apps/api/src/server.ts",
+    "start:deploy": "pnpm db:auth:migrate && pnpm db:migrate && pnpm start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "db:auth:migrate": "node --env-file-if-exists=.env --import tsx packages/auth/src/migrate-cli.ts",
-    "db:migrate": "node --env-file-if-exists=.env --import tsx packages/database/src/migrate-cli.ts"
+    "db:migrate": "node --env-file-if-exists=.env --import tsx packages/database/src/migrate-cli.ts",
+    "aws:setup": "node --import tsx scripts/aws-setup.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
