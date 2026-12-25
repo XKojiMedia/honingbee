@@ -9,10 +9,13 @@ Use AWS accounts dedicated to honeytokens, separate from Honingbee's production/
 - AWS's default quota is 5,000 IAM users per account and cannot be raised.
 - The design target of 15,000 active honeytokens needs at least four accounts with headroom; a starting pool of four accounts is recommended.
 - Suggested `capacityLimit` per account: `3750`. The allocator also applies `ACCOUNT_ALLOCATION_MAX_UTILIZATION` (default `0.9`) as an extra safety margin.
+- Account creation follows your AWS account factory/Organizations or console process; the Terraform stack below configures each existing honeytoken account.
 
 ## 2. Create a provisioning role in each honeytoken account
 
-Create an IAM role (for example `HoningbeeProvisioningRole`) that Honingbee can assume. Replace `<honeytoken-account-id>` and `<platform-principal-arn>`.
+Use the Terraform module in [`infra/terraform/modules/aws-honeytoken-account`](../infra/terraform/modules/aws-honeytoken-account) via the per-account stack in [`infra/terraform/stacks/honeytoken-account`](../infra/terraform/stacks/honeytoken-account). See [`infra/terraform/README.md`](../infra/terraform/README.md) for commands, state guidance and role outputs.
+
+The module creates an IAM role (`HoningbeeProvisioningRole` by default) that Honingbee can assume, together with the trust and permissions policies shown below. Keep the JSON below as reference for what Terraform applies; do not create the role manually if you use the stack. Replace `<honeytoken-account-id>` and `<platform-principal-arn>`.
 
 **Trust policy** (allow Honingbee's platform identity to assume the role):
 
@@ -106,8 +109,8 @@ Content-Type: application/json
 }
 ```
 
-- `externalId` is the AWS account ID.
-- `metadata.roleArn` tells the adapter which role to assume; if omitted, the adapter uses the platform's default AWS credentials directly (useful for a single test account).
+- `externalId` is the AWS account ID (also `terraform output -raw account_id`).
+- `metadata.roleArn` tells the adapter which role to assume (also `terraform output -raw role_arn`); if omitted, the adapter uses the platform's default AWS credentials directly (useful for a single test account).
 - `metadata.region` overrides `AWS_REGION` for that provider account.
 
 ## 6. Smoke test live provisioning
