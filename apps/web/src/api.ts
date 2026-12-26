@@ -180,6 +180,7 @@ export interface RegisterProviderAccountInput {
 
 export const api = {
   getSession: () => request<AuthSession | null>("/api/auth/get-session"),
+  getMe: () => request<{ isPlatformAdmin: boolean }>("/api/me"),
   signUp: (input: { name: string; email: string; password: string }) =>
     request<{ user: AuthUser }>("/api/auth/sign-up/email", { method: "POST", body: input }),
   signIn: (input: { email: string; password: string }) =>

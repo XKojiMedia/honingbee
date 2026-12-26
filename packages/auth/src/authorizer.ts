@@ -2,6 +2,7 @@ import type { Kysely } from "kysely";
 import type { Database } from "@honingbee/database";
 import {
   ForbiddenError,
+  NotFoundError,
   type CredentialAction,
   type HoneytokenAction,
   type OrganizationAuthorizer,
@@ -91,19 +92,25 @@ export function createPlatformAdminAuthorizer(identifiers: Iterable<string>): Pl
       adminIds.add(value);
     }
   }
+  const isPlatformAdmin = (identity: {
+    userId: string;
+    email?: string | null;
+    emailVerified?: boolean;
+  }): boolean => {
+    const emailAllowed =
+      identity.emailVerified === true &&
+      identity.email !== undefined &&
+      identity.email !== null &&
+      adminEmails.has(identity.email.trim().toLowerCase());
+    return adminIds.has(identity.userId) || emailAllowed;
+  };
+
   return {
-    async assertPlatformAdmin(identity: {
-      userId: string;
-      email?: string | null;
-      emailVerified?: boolean;
-    }): Promise<void> {
-      const emailAllowed =
-        identity.emailVerified === true &&
-        identity.email !== undefined &&
-        identity.email !== null &&
-        adminEmails.has(identity.email.trim().toLowerCase());
-      if (!adminIds.has(identity.userId) && !emailAllowed) {
-        throw new ForbiddenError("Platform administrator access required", "platform_admin_required");
+    isPlatformAdmin,
+    async assertPlatformAdmin(identity): Promise<void> {
+      if (!isPlatformAdmin(identity)) {
+        // Return the same response as an unknown route so the admin surface is not disclosed.
+        throw new NotFoundError("Resource not found", "not_found");
       }
     },
   };

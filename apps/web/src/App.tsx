@@ -91,6 +91,7 @@ export function App() {
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("honeytokens");
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [showNewOrg, setShowNewOrg] = useState(false);
   const [switchingOrg, setSwitchingOrg] = useState(false);
 
@@ -122,8 +123,12 @@ export function App() {
       const next = await api.getSession();
       setSession(next);
       if (next) {
+        const me = await api.getMe();
+        setIsPlatformAdmin(me.isPlatformAdmin);
+        if (!me.isPlatformAdmin) setTab("honeytokens");
         await loadWorkspace(next);
       } else {
+        setIsPlatformAdmin(false);
         setOrganizations([]);
         setActiveOrgId(null);
       }
@@ -145,6 +150,7 @@ export function App() {
       await api.signOut();
     } finally {
       setSession(null);
+      setIsPlatformAdmin(false);
       setOrganizations([]);
       setActiveOrgId(null);
       setWorkspaceError(null);
@@ -249,13 +255,15 @@ export function App() {
           >
             Honeytokens
           </button>
-          <button
-            type="button"
-            className={tab === "provider-accounts" ? "active" : ""}
-            onClick={() => setTab("provider-accounts")}
-          >
-            Provider accounts
-          </button>
+          {isPlatformAdmin && (
+            <button
+              type="button"
+              className={tab === "provider-accounts" ? "active" : ""}
+              onClick={() => setTab("provider-accounts")}
+            >
+              Provider accounts
+            </button>
+          )}
         </div>
 
         {loadingWorkspace ? (

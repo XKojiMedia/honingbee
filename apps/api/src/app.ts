@@ -21,6 +21,7 @@ import { registerAuthRoutes } from "./routes/auth";
 import { registerCredentialRoutes } from "./routes/credentials";
 import { registerProviderAccountRoutes } from "./routes/provider-accounts";
 import { registerHoneytokenRoutes } from "./routes/honeytokens";
+import { requireSession } from "./request-context";
 
 export interface AppDependencies {
   db: Kysely<Database>;
@@ -113,6 +114,18 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   app.get("/health", async () => {
     await app.db.selectFrom("providers").select("id").limit(1).execute();
     return { status: "ok" };
+  });
+
+  app.get("/api/me", async (request) => {
+    const session = await requireSession(app, request);
+    const identity = {
+      userId: session.userId,
+      email: session.email,
+      emailVerified: session.emailVerified,
+    };
+    return {
+      isPlatformAdmin: app.platformAdminAuthorizer.isPlatformAdmin(identity),
+    };
   });
 
   registerAuthRoutes(app);

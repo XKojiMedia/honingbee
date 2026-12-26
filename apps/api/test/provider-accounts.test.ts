@@ -138,13 +138,21 @@ describe("platform admin AWS provider account registry", () => {
       email: "customer@example.com",
     });
 
+    const nonAdminMe = await ctx.app.inject({
+      method: "GET",
+      url: "/api/me",
+      headers: { cookie: customer.cookie },
+    });
+    expect(nonAdminMe.statusCode).toBe(200);
+    expect(nonAdminMe.json()).toEqual({ isPlatformAdmin: false });
+
     const nonAdminList = await ctx.app.inject({
       method: "GET",
       url: "/api/admin/provider-accounts",
       headers: { cookie: customer.cookie },
     });
-    expect(nonAdminList.statusCode).toBe(403);
-    expect(nonAdminList.json().error.code).toBe("platform_admin_required");
+    expect(nonAdminList.statusCode).toBe(404);
+    expect(nonAdminList.json().error.code).toBe("not_found");
 
     const nonAdminCreate = await ctx.app.inject({
       method: "POST",
@@ -152,12 +160,21 @@ describe("platform admin AWS provider account registry", () => {
       headers: { cookie: customer.cookie },
       payload: { providerCode: "aws", externalId: "444455556666", capacityLimit: 100 },
     });
-    expect(nonAdminCreate.statusCode).toBe(403);
+    expect(nonAdminCreate.statusCode).toBe(404);
+    expect(nonAdminCreate.json().error.code).toBe("not_found");
 
     const anonymous = await ctx.app.inject({
       method: "GET",
       url: "/api/admin/provider-accounts",
     });
     expect(anonymous.statusCode).toBe(401);
+
+    const adminMe = await ctx.app.inject({
+      method: "GET",
+      url: "/api/me",
+      headers: { cookie: adminCookie },
+    });
+    expect(adminMe.statusCode).toBe(200);
+    expect(adminMe.json()).toEqual({ isPlatformAdmin: true });
   });
 });

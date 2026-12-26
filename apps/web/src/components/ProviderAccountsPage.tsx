@@ -90,10 +90,7 @@ export function ProviderAccountsPage() {
   if (forbidden) {
     return (
       <section className="card empty-card">
-        <h2>Platform administration required</h2>
-        <p className="muted">
-          This section is only available to users listed in <code>PLATFORM_ADMIN_USER_IDS</code>.
-        </p>
+        <h2>This section is unavailable.</h2>
       </section>
     );
   }

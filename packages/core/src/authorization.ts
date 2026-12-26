@@ -33,5 +33,6 @@ export interface OrganizationAuthorizer {
 }
 
 export interface PlatformAdminAuthorizer {
+  isPlatformAdmin(identity: PlatformAdminIdentity): boolean;
   assertPlatformAdmin(identity: PlatformAdminIdentity): Promise<void>;
 }

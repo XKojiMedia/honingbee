@@ -14,7 +14,7 @@ Implemented:
 - Phase 2 credential provisioning: AES-256-GCM encryption with versioned keys and record-bound AAD, transactional account capacity allocation/distribution, credential create/list/reveal/revoke/rotate, failure cleanup/capacity release, and audit logging. AWS IAM clients are resolved per provider account (optional role assumption via provider account metadata).
 - Browser UI (`apps/web`, React + Vite): sign-up/sign-in, organization creation/switching, honeytokens with placement metadata, credential provisioning/reveal/rotate/revoke, and platform-admin provider account management. Deployed as a separate frontend app; the API enables CORS/trusted origins for configured `WEB_ORIGINS`.
 
-Not yet implemented: detection pipeline/worker, event history/dashboard, notifications and investigations. UI polish / Better Auth UI adoption is tracked as a deferred improvement phase in [`docs/adr/0003-ui-improvement-better-auth-ui.md`](docs/adr/0003-ui-improvement-better-auth-ui.md).
+Not yet implemented: detection pipeline/worker, event history/dashboard, notifications and investigations. UI polish / Better Auth UI adoption is tracked as a deferred improvement phase in [`docs/adr/0003-ui-improvement-better-auth-ui.md`](docs/adr/0003-ui-improvement-better-auth-ui.md). Security disclosure rules for UI/API responses are in [`docs/security-guidelines.md`](docs/security-guidelines.md).
 
 ## Domain model and provider flow
 
