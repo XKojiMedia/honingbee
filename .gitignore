@@ -14,3 +14,4 @@ crash.log
 *.tfvars
 !*.tfvars.example
 infra/terraform/setup.local.json
+infra/terraform/setup.local.outputs.json

@@ -1,0 +1,19 @@
+{
+  "name": "@honingbee/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.0.0",
+    "@honingbee/core": "workspace:*",
+    "@honingbee/database": "workspace:*",
+    "@honingbee/providers-aws": "workspace:*",
+    "bullmq": "^5.0.0",
+    "ioredis": "^5.0.0",
+    "pg": "^8.16.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.0"
+  }
+}

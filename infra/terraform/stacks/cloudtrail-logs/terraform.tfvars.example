@@ -1,0 +1,15 @@
+region = "us-east-1"
+
+honeytoken_account_ids = [
+  "111111111111",
+  "222222222222",
+  "333333333333",
+  "444444444444",
+]
+
+trail_name = "honingbee-cloudtrail"
+
+tags = {
+  Project   = "Honingbee"
+  ManagedBy = "terraform"
+}

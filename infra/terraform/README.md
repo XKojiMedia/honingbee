@@ -4,7 +4,7 @@ This directory contains the Terraform configuration for the AWS-side honeytoken 
 
 ## Automated setup script (recommended)
 
-`pnpm aws:setup -- --yes` runs the stacks in order with the right profiles and reuses existing Terraform state. It also discovers honeytoken accounts already in AWS Organizations by root email and imports them into Terraform state instead of trying to create them again. Without `--yes` it refuses to apply/import; review `setup.local.json` (including per-account `externalId` values) before confirming.
+`pnpm aws:setup -- --yes` runs the stacks in order (`organization-accounts` → `cloudtrail-logs` → `platform-identity` → `honeytoken-account`) with the right profiles and reuses existing Terraform state. It also discovers honeytoken accounts already in AWS Organizations by root email and imports them into Terraform state instead of trying to create them again, and wires the central CloudTrail S3 bucket, platform user S3 permissions, and per-account CloudTrail trails automatically. Without `--yes` it refuses to apply/import; review `setup.local.json` (including per-account `externalId` values) before confirming. It writes outputs/registration payloads (including externalIds) to gitignored `setup.local.outputs.json` with mode `0600` and redacts externalIds from stdout.
 
 1. Copy `setup.example.json` → `setup.local.json` (gitignored) and fill in profiles, account IDs, region, and the honeytoken accounts (existing account emails and per-account random `externalId` values included).
 2. Ensure AWS CLI profiles are configured for the operator admin users in:
@@ -15,8 +15,8 @@ This directory contains the Terraform configuration for the AWS-side honeytoken 
    pnpm aws:setup -- --yes
    # or: pnpm aws:setup -- --yes --config path/to/setup.local.json
    ```
-4. For each account, the script uses a per-account Terraform workspace (`ht-<account-id>`) and the member account's `OrganizationAccountAccessRole` to apply `honeytoken-account`.
-5. It prints the platform user ARN, role ARNs, and ready-to-use `POST /api/admin/provider-accounts` payloads. It does **not** create access keys, write Dokploy env, or register provider accounts in the app — those remain manual.
+4. For each account, the script uses a per-account Terraform workspace (`ht-<account-id>`) and the member account's `OrganizationAccountAccessRole` to apply `honeytoken-account` (provisioning role + CloudTrail trail delivering to the central S3 bucket).
+5. It prints the platform user ARN, role ARNs, central CloudTrail S3 bucket name, and ready-to-use `POST /api/admin/provider-accounts` payloads. It does **not** create access keys, write Dokploy env, or register provider accounts in the app — those remain manual.
 
 Before running `aws:setup`, clean up any interim ADR 0001 resources if you applied `platform-identity` in the management account; the platform identity must live in the platform account.
 
@@ -24,7 +24,11 @@ Before running `aws:setup`, clean up any interim ADR 0001 resources if you appli
 
 `stacks/organization-accounts` (AWS Organizations management account) can create dedicated honeytoken member accounts with `aws_organizations_account`. It uses the management account credentials and outputs each account ID plus its bootstrap `OrganizationAccountAccessRole` ARN.
 
-`stacks/platform-identity` (platform AWS account) creates the IAM user the Honingbee API/worker running on the VPS uses, plus an inline policy allowing `sts:AssumeRole` on each honeytoken account's provisioning role. It does **not** create access keys (so secrets never enter Terraform state); create them manually for that user and put them in Dokploy env.
+`stacks/cloudtrail-logs` (platform AWS account) creates the central encrypted/private S3 bucket that receives CloudTrail logs from every honeytoken account (bucket policy scoped to each account's trail ARN and `AWSLogs/<account>/*` path), and outputs `cloudtrail_bucket_name` and `cloudtrail_bucket_arn`.
+
+`stacks/platform-identity` (platform AWS account) creates the platform IAM user (`honingbee-platform`) with `sts:AssumeRole` on each honeytoken account's provisioning role and `s3:ListBucket`/`s3:GetObject` on the central CloudTrail bucket (shared by the API and worker). It does **not** create access keys (so secrets never enter Terraform state); create an access key manually for that user and put it in the Dokploy env for both the API and worker services.
+
+`modules/aws-honeytoken-detection` (applied through `stacks/honeytoken-account` per member account when `cloudtrail_bucket_name` is set) creates a multi-region CloudTrail trail delivering management events to the central S3 bucket. No EventBridge/SQS is used; the VPS worker polls S3 via BullMQ/Redis.
 
 `modules/aws-honeytoken-account` creates, in one honeytoken AWS account:
 
@@ -38,7 +42,7 @@ Not managed here (intentionally explicit):
 
 - **Programmatic access keys for the platform IAM user** — create them via AWS Console or CLI (`aws iam create-access-key --user-name honingbee-platform`) and store them only in Dokploy env/secrets. Rotate them periodically.
 - **Application provider-account registration** — after applying Terraform, register each account via `POST /api/admin/provider-accounts` using the output `role_arn`.
-- **Phase 3 detection infrastructure** — CloudTrail trails, EventBridge rules and S3/SQS forwarding will be added to Terraform when the detection pipeline is built.
+- **Detection pipeline infrastructure** — CloudTrail trails, the central S3 log bucket, and worker S3 permissions are managed here; the BullMQ/Redis worker and S3 poller run on the VPS.
 
 ## Superseded interim mode: single account, same-account role (ADR 0001)
 

@@ -17,6 +17,13 @@ module "honeytoken_account" {
   tags                   = var.tags
 }
 
+module "honeytoken_detection" {
+  count                  = var.cloudtrail_bucket_name == null ? 0 : 1
+  source                 = "../../modules/aws-honeytoken-detection"
+  cloudtrail_bucket_name = var.cloudtrail_bucket_name
+  tags                   = var.tags
+}
+
 output "account_id" {
   value = module.honeytoken_account.account_id
 }
@@ -27,4 +34,12 @@ output "role_arn" {
 
 output "role_name" {
   value = module.honeytoken_account.role_name
+}
+
+output "detection_enabled" {
+  value = var.cloudtrail_bucket_name != null
+}
+
+output "cloudtrail_trail_arn" {
+  value = try(module.honeytoken_detection[0].trail_arn, null)
 }

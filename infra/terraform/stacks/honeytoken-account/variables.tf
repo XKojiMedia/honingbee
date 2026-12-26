@@ -31,6 +31,17 @@ variable "role_name" {
   default     = "HoningbeeProvisioningRole"
 }
 
+variable "cloudtrail_bucket_name" {
+  description = "Optional central platform-account S3 bucket name for CloudTrail delivery. When null, detection resources are not created."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.cloudtrail_bucket_name == null || can(regex("^honingbee-cloudtrail-[0-9]{12}-[a-z0-9-]+$", var.cloudtrail_bucket_name))
+    error_message = "cloudtrail_bucket_name must be null or match honingbee-cloudtrail-<platform-account-id>-<region>."
+  }
+}
+
 variable "tags" {
   description = "Tags applied to created resources."
   type        = map(string)

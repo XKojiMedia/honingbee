@@ -31,6 +31,31 @@ resource "aws_iam_user_policy" "assume_provisioning_roles" {
   policy = data.aws_iam_policy_document.assume_provisioning_roles.json
 }
 
+data "aws_iam_policy_document" "cloudtrail_logs" {
+  count = var.cloudtrail_bucket_arn == null ? 0 : 1
+
+  statement {
+    sid       = "ListCloudTrailBucket"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [var.cloudtrail_bucket_arn]
+  }
+
+  statement {
+    sid       = "ReadCloudTrailObjects"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["${var.cloudtrail_bucket_arn}/AWSLogs/*"]
+  }
+}
+
+resource "aws_iam_user_policy" "cloudtrail_logs" {
+  count  = var.cloudtrail_bucket_arn == null ? 0 : 1
+  name   = "${var.user_name}-cloudtrail-logs"
+  user   = aws_iam_user.platform.name
+  policy = data.aws_iam_policy_document.cloudtrail_logs[0].json
+}
+
 output "platform_account_id" {
   description = "AWS account ID hosting the platform IAM user."
   value       = data.aws_caller_identity.current.account_id
@@ -42,6 +67,6 @@ output "platform_principal_arn" {
 }
 
 output "user_name" {
-  description = "IAM user name for creating programmatic access keys."
+  description = "Platform IAM user name for creating programmatic access keys (used by API and worker)."
   value       = aws_iam_user.platform.name
 }

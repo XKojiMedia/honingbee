@@ -5,7 +5,7 @@ variable "region" {
 }
 
 variable "user_name" {
-  description = "IAM user in the platform account used by the Honingbee API/worker running on the VPS."
+  description = "IAM user in the platform account used by the Honingbee API and worker running on the VPS."
   type        = string
   default     = "honingbee-platform"
 
@@ -33,6 +33,17 @@ variable "provisioning_role_name" {
   validation {
     condition     = can(regex("^[\\w+=,.@-]{1,64}$", var.provisioning_role_name))
     error_message = "provisioning_role_name must be a valid IAM role name (1-64 allowed characters)."
+  }
+}
+
+variable "cloudtrail_bucket_arn" {
+  description = "Optional central CloudTrail S3 bucket ARN that the platform user may read (used by the detection worker)."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.cloudtrail_bucket_arn == null || can(regex("^arn:[^:]+:s3:::.+$", var.cloudtrail_bucket_arn))
+    error_message = "cloudtrail_bucket_arn must be null or an S3 bucket ARN."
   }
 }
 

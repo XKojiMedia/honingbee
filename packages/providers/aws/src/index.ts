@@ -8,3 +8,4 @@ export {
   type AwsIamClientResolver,
 } from "./iam-credential-provider";
 export { createAwsIamClientResolver } from "./aws-client";
+export { AwsDetectionProvider } from "./detection-provider";

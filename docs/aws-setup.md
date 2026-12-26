@@ -135,6 +135,17 @@ Content-Type: application/json
 - `metadata.externalId` must match the account's Trust policy `sts:ExternalId` condition (from `setup.local.json` / `terraform output`); the adapter requires it whenever `roleArn` is set. Account root ARNs are rejected as `platform_principal_arn`; use a dedicated IAM role/user ARN.
 - `metadata.region` overrides `AWS_REGION` for that provider account.
 
+## Detection pipeline infrastructure (Phase 3)
+
+`pnpm aws:setup -- --yes` also applies `stacks/cloudtrail-logs` in the platform account and adds CloudTrail trails to each honeytoken-account workspace. It creates:
+
+- A central encrypted/private S3 bucket in the platform account with a bucket policy allowing each honeytoken account's CloudTrail trail (SourceArn + SourceAccount scoped) to deliver `AWSLogs/<account-id>/*`, TLS-only access, and 30-day lifecycle expiry for current/noncurrent versions.
+- In each honeytoken account: a multi-region CloudTrail trail with log-file validation (management events) delivering logs to that central bucket.
+- S3 list/get permissions on the central bucket for the platform IAM user (same user and access key used by the API and worker).
+- Writes registration payloads and per-account externalIds to gitignored `infra/terraform/setup.local.outputs.json` (0600) instead of printing trust secrets.
+
+Deploy Redis on Dokploy (or another non-AWS Redis) with authentication/TLS (`rediss://` for non-local hosts), and deploy the worker from `apps/worker/Dockerfile` with `DATABASE_URL`, `REDIS_URL`, `CLOUDTRAIL_BUCKET` (printed/setup outputs), `CLOUDTRAIL_PREFIX=AWSLogs/`, `AWS_REGION`, and the same platform AWS credentials (`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`) used by the API. BullMQ schedules S3 polls, downloads new `.json.gz` CloudTrail files with size-bounded decompression, normalizes/redacts events (no raw CloudTrail payload stored in Postgres), resolves the access key ID detection identifier, and stores deduplicated events. Malformed records are skipped individually; transient failures retry via BullMQ and failed objects are retried on later polls. CloudTrail S3 delivery typically lags ~5–15 minutes; management events are free (first copy), with tiny S3 storage/request costs.
+
 ## 6. Smoke test live provisioning
 
 1. Create a honeytoken: `POST /api/honeytokens`.

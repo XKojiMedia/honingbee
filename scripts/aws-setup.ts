@@ -57,8 +57,9 @@ function printUsage(): void {
 
 Runs the Terraform stacks in order:
   1. organization-accounts (management account profile)
-  2. platform-identity (platform account profile)
-  3. honeytoken-account (management profile + per-account bootstrap role)
+  2. cloudtrail-logs (platform account profile)
+  3. platform-identity (platform account profile)
+  4. honeytoken-account (management profile + per-account bootstrap role)
 
 Existing Terraform state is reused and already-created Organization accounts
 are discovered by email and imported instead of recreated. Requires --yes to
@@ -189,13 +190,22 @@ export function loadConfig(path: string): SetupConfig {
 function run(
   command: string,
   commandArgs: string[],
-  options: { cwd: string; env?: NodeJS.ProcessEnv; inherit?: boolean; allowFailure?: boolean } = {
+  options: {
+    cwd: string;
+    env?: NodeJS.ProcessEnv;
+    inheritEnv?: boolean;
+    inherit?: boolean;
+    allowFailure?: boolean;
+  } = {
     cwd: repoRoot,
   },
 ): CommandResult {
   const result = spawnSync(command, commandArgs, {
     cwd: options.cwd,
-    env: { ...process.env, TF_IN_AUTOMATION: "1", ...options.env },
+    env:
+      options.inheritEnv === false
+        ? { ...options.env }
+        : { ...process.env, TF_IN_AUTOMATION: "1", ...options.env },
     encoding: "utf8",
     stdio: options.inherit ? "inherit" : ["ignore", "pipe", "pipe"],
   });
@@ -216,6 +226,24 @@ function run(
   return { status, stdout, stderr };
 }
 
+function profileEnv(profile: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const key of [
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
+    "AWS_PROFILE",
+    "AWS_DEFAULT_PROFILE",
+    "AWS_DEFAULT_REGION",
+    "AWS_REGION",
+  ]) {
+    delete env[key];
+  }
+  env.AWS_PROFILE = profile;
+  env.TF_IN_AUTOMATION = "1";
+  return env;
+}
+
 function terraform(
   stackName: string,
   tfArgs: string[],
@@ -224,7 +252,8 @@ function terraform(
 ): CommandResult {
   return run("terraform", tfArgs, {
     cwd: join(stacksRoot, stackName),
-    env: { AWS_PROFILE: profile },
+    env: profileEnv(profile),
+    inheritEnv: false,
     ...options,
   });
 }
@@ -237,7 +266,7 @@ function verifyProfile(profile: string, expectedAccountId: string, label: string
     profile,
     "--output",
     "json",
-  ], { cwd: repoRoot });
+  ], { cwd: repoRoot, env: profileEnv(profile), inheritEnv: false });
   const identity = JSON.parse(result.stdout) as { Account?: string; Arn?: string };
   if (identity.Account !== expectedAccountId) {
     throw new Error(
@@ -274,7 +303,7 @@ function listOrganizationAccounts(profile: string): OrgAccount[] {
     profile,
     "--output",
     "json",
-  ], { cwd: repoRoot });
+  ], { cwd: repoRoot, env: profileEnv(profile), inheritEnv: false });
   const parsed = JSON.parse(result.stdout) as { Accounts?: OrgAccount[] };
   return parsed.Accounts ?? [];
 }
@@ -297,9 +326,12 @@ function main(): void {
 
   const tempDir = mkdtempSync(join(tmpdir(), "honingbee-aws-setup-"));
   try {
-    console.log("\n[1/3] Initializing Terraform stacks...");
+    const cloudtrailTrailName = "honingbee-cloudtrail";
+
+    console.log("\n[1/4] Initializing Terraform stacks...");
     const initProfiles: Record<string, string> = {
       "organization-accounts": config.managementProfile,
+      "cloudtrail-logs": config.platformProfile,
       "platform-identity": config.platformProfile,
       "honeytoken-account": config.managementProfile,
     };
@@ -308,7 +340,7 @@ function main(): void {
       terraform(stack, ["init", "-input=false"], profile);
     }
 
-    console.log("\n[2/3] Creating/discovering honeytoken member accounts...");
+    console.log("\n[2/4] Creating/discovering honeytoken member accounts...");
     const orgVars = writeVars(tempDir, "organization-accounts", {
       region: config.region,
       honeytoken_accounts: Object.fromEntries(
@@ -417,12 +449,46 @@ function main(): void {
     }
     const accountIds = Object.values(createdAccounts).map((account) => account.account_id);
 
-    console.log("\n[3/3] Configuring platform identity and honeytoken account roles...");
+    console.log("\n[3/4] Configuring central CloudTrail S3 log bucket...");
+    const cloudtrailVars = writeVars(tempDir, "cloudtrail-logs", {
+      region: config.region,
+      honeytoken_account_ids: accountIds,
+      trail_name: cloudtrailTrailName,
+      tags: config.tags,
+    });
+    terraform(
+      "cloudtrail-logs",
+      ["apply", "-input=false", "-auto-approve", `-var-file=${cloudtrailVars}`],
+      config.platformProfile,
+      { inherit: true },
+    );
+    const cloudtrailBucketName = terraform(
+      "cloudtrail-logs",
+      ["output", "-raw", "cloudtrail_bucket_name"],
+      config.platformProfile,
+    ).stdout.trim();
+    const cloudtrailBucketArn = terraform(
+      "cloudtrail-logs",
+      ["output", "-raw", "cloudtrail_bucket_arn"],
+      config.platformProfile,
+    ).stdout.trim();
+    if (
+      !cloudtrailBucketName ||
+      !/^honingbee-cloudtrail-[0-9]{12}-[a-z0-9-]+$/.test(cloudtrailBucketName)
+    ) {
+      throw new Error("cloudtrail-logs stack returned an invalid or empty bucket name");
+    }
+    if (!/^arn:[^:]+:s3:::.+$/.test(cloudtrailBucketArn)) {
+      throw new Error("cloudtrail-logs stack returned an invalid or empty bucket ARN");
+    }
+
+    console.log("\n[4/4] Configuring platform identity and honeytoken account roles...");
     const platformVars = writeVars(tempDir, "platform-identity", {
       region: config.region,
       user_name: config.platformUser,
       honeytoken_account_ids: accountIds,
       provisioning_role_name: config.provisioningRoleName,
+      cloudtrail_bucket_arn: cloudtrailBucketArn,
       tags: config.tags,
     });
     console.log("  Applying platform-identity...");
@@ -437,6 +503,9 @@ function main(): void {
       ["output", "-raw", "platform_principal_arn"],
       config.platformProfile,
     ).stdout.trim();
+    if (!/^arn:[^:]+:iam::[0-9]{12}:user\/.+$/.test(platformPrincipalArn)) {
+      throw new Error("platform-identity stack returned an invalid platform principal ARN");
+    }
 
     const roleArns: Record<string, string> = {};
     for (const [key, account] of Object.entries(createdAccounts)) {
@@ -448,6 +517,7 @@ function main(): void {
         external_id: config.honeytokenAccounts[key]!.externalId,
         role_name: config.provisioningRoleName,
         assume_role_arn: account.bootstrap_role_arn,
+        cloudtrail_bucket_name: cloudtrailBucketName,
         tags: config.honeytokenAccountTags ?? config.tags,
       });
       console.log(
@@ -478,9 +548,28 @@ function main(): void {
         region: config.region,
       },
     }));
+    const outputPath = join(repoRoot, "infra/terraform/setup.local.outputs.json");
+    writeFileSync(
+      outputPath,
+      JSON.stringify(
+        {
+          cloudtrailBucketName,
+          platformPrincipalArn,
+          registrationPayloads,
+        },
+        null,
+        2,
+      ),
+      { mode: 0o600 },
+    );
+    const redactedPayloads = registrationPayloads.map((payload) => ({
+      ...payload,
+      metadata: { ...payload.metadata, externalId: "<redacted; see setup.local.outputs.json>" },
+    }));
 
     console.log("\nDone. Terraform-managed setup complete.");
     console.log(`Platform user ARN: ${platformPrincipalArn}`);
+    console.log(`Central CloudTrail S3 bucket: ${cloudtrailBucketName}`);
     console.log("\nMember accounts:");
     for (const [key, account] of Object.entries(createdAccounts)) {
       console.log(
@@ -489,15 +578,23 @@ function main(): void {
     }
 
     console.log(`
+Outputs (including per-account externalIds) were written with mode 0600 to:
+  ${outputPath}
+
 Next manual steps:
 1. Create an access key for the platform IAM user in account ${config.platformAccountId}:
      AWS_PROFILE=${config.platformProfile} aws iam create-access-key --user-name ${config.platformUser}
    Store the key ID/secret only in Dokploy secrets as AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY
-   (and set AWS_REGION=${config.region}), plus the other app env vars from .env.example.
+   (and set AWS_REGION=${config.region}); use the same key for the API and worker services.
 
 2. After deploying the app and bootstrapping a platform admin, register each member account via
-   POST /api/admin/provider-accounts:
-${JSON.stringify(registrationPayloads, null, 2)}
+   POST /api/admin/provider-accounts (externalIds are in ${outputPath}):
+${JSON.stringify(redactedPayloads, null, 2)}
+
+3. Deploy the detection worker service (Dockerfile path: apps/worker/Dockerfile) with:
+   DATABASE_URL, REDIS_URL=<self-hosted Redis URL with password/TLS>, CLOUDTRAIL_BUCKET=${cloudtrailBucketName},
+   CLOUDTRAIL_PREFIX=AWSLogs/, AWS_REGION=${config.region}, WORKER_POLL_INTERVAL_SECONDS=60,
+   and the same platform AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY used by the API.
 `);
   } finally {
     rmSync(tempDir, { recursive: true, force: true });
