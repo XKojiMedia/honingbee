@@ -105,6 +105,7 @@ export interface CreateTestContextOptions {
   credentialProvider?: CredentialProvider;
   credentialKeyring?: CredentialKeyring;
   accountAllocationMaxUtilization?: number;
+  webOrigins?: string[];
 }
 
 export function testCredentialKeyring(): CredentialKeyring {
@@ -117,10 +118,12 @@ export function testCredentialKeyring(): CredentialKeyring {
 export async function createTestContext(options: CreateTestContextOptions = {}): Promise<TestContext> {
   await ensureTestDatabase();
   const { db, pool } = createDatabase(TEST_DATABASE_URL);
+  const webOrigins = options.webOrigins ?? ["http://localhost:5173"];
   const auth = createAuth({
     database: pool,
     secret: TEST_SECRET,
     baseURL: TEST_BASE_URL,
+    trustedOrigins: webOrigins,
   });
 
   const providerRegistry = new ProviderRegistry();
@@ -139,6 +142,7 @@ export async function createTestContext(options: CreateTestContextOptions = {}):
     platformAdminUserIds: options.platformAdminUserIds ?? [],
     providerRegistry,
     credentialKeyring: options.credentialKeyring ?? testCredentialKeyring(),
+    webOrigins,
     logger: process.env.TEST_LOG === "1",
   });
   return {

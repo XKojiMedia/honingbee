@@ -7,6 +7,7 @@
     ".": "./src/app.ts"
   },
   "dependencies": {
+    "@fastify/cors": "^11.4.3",
     "@honingbee/auth": "workspace:*",
     "@honingbee/core": "workspace:*",
     "@honingbee/database": "workspace:*",

@@ -12,8 +12,9 @@ Implemented:
 - Provider interfaces, provider registry, and an AWS IAM access-key credential adapter with mock-based tests.
 - Platform-admin registry for AWS provider accounts and capacity.
 - Phase 2 credential provisioning: AES-256-GCM encryption with versioned keys and record-bound AAD, transactional account capacity allocation/distribution, credential create/list/reveal/revoke/rotate, failure cleanup/capacity release, and audit logging. AWS IAM clients are resolved per provider account (optional role assumption via provider account metadata).
+- Browser UI (`apps/web`, React + Vite): sign-up/sign-in, organization creation/switching, honeytokens with placement metadata, credential provisioning/reveal/rotate/revoke, and platform-admin provider account management. Deployed as a separate frontend app; the API enables CORS/trusted origins for configured `WEB_ORIGINS`.
 
-Not yet implemented: detection pipeline/worker, dashboard UI, notifications and investigations.
+Not yet implemented: detection pipeline/worker, event history/dashboard, notifications and investigations. UI polish / Better Auth UI adoption is tracked as a deferred improvement phase in [`docs/adr/0003-ui-improvement-better-auth-ui.md`](docs/adr/0003-ui-improvement-better-auth-ui.md).
 
 ## Domain model and provider flow
 
@@ -37,7 +38,7 @@ Provider-facing data shapes live in `packages/core/src/providers/types.ts` as Zo
 
 ## Local setup
 
-Requirements: Node.js >= 22.9, pnpm 11, PostgreSQL (Docker Compose is provided).
+Requirements: Node.js >= 22.9, pnpm 12, PostgreSQL (Docker Compose is provided).
 
 ```bash
 cp .env.example .env
@@ -50,10 +51,14 @@ pnpm install
 pnpm db:auth:migrate
 pnpm db:migrate
 
+# API on http://localhost:3000
 pnpm dev
+# Web UI on http://localhost:5173 (proxies/calls VITE_API_URL, default http://localhost:3000)
+cp apps/web/.env.example apps/web/.env
+pnpm dev:web
 ```
 
-The API starts on `http://localhost:3000`. Health check: `GET /health`.
+The API starts on `http://localhost:3000`. Health check: `GET /health`. For local browser auth, `.env` defaults `WEB_ORIGINS=http://localhost:5173`, which also feeds Better Auth `trustedOrigins`.
 
 ## Authentication and organizations
 
@@ -66,7 +71,7 @@ Auth routes are served under `/api/auth/*` by Better Auth:
 - Accept invitation: `POST /api/auth/organization/accept-invitation` with `{ "invitationId" }`.
 - Select active organization: `POST /api/auth/organization/set-active` with `{ "organizationId" }`.
 
-Better Auth requires an `Origin` header matching `BETTER_AUTH_URL` for browser-style POST endpoints such as organization creation and invitations. The invitation ID is returned by the invite endpoint; email delivery is not wired yet.
+Better Auth requires an `Origin` header matching `BETTER_AUTH_URL` or one of `WEB_ORIGINS` for browser-style POST endpoints such as organization creation and invitations. Set `WEB_ORIGINS` to the frontend origin(s) (comma-separated) so the separate web app can call auth/API endpoints with credentials. The invitation ID is returned by the invite endpoint; email delivery is not wired yet.
 
 ## Roles and permissions
 
@@ -124,17 +129,26 @@ Tests use `TEST_DATABASE_URL` (default: `postgres://honingbee:honingbee@localhos
 
 ## Dokploy deployment
 
-The repository includes a `Dockerfile` that installs the workspace and runs the API with `pnpm start` (same image can host the worker later with a different command).
+The repository includes a root `Dockerfile` for the API (runs `pnpm start:deploy`) and `apps/web/Dockerfile` for the frontend (Nginx static SPA).
+
+**API application**
 
 1. Create a PostgreSQL service in Dokploy (or use an external managed PostgreSQL) and set `DATABASE_URL`.
-2. Create an application service from this repository using the `Dockerfile`, exposing port `3000`.
-3. Set the environment variables from `.env.example` (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PLATFORM_ADMIN_USER_IDS`, `CREDENTIAL_ENCRYPTION_KEY_V1`, `CREDENTIAL_ENCRYPTION_KEY_CURRENT`, `AWS_REGION`, base AWS credentials/instance role, optional `HOST`/`PORT`/`LOG_LEVEL`, `ACCOUNT_ALLOCATION_MAX_UTILIZATION`).
+2. Create an application service from this repository using the root `Dockerfile`, exposing port `3000`.
+3. Set the environment variables from `.env.example` (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `WEB_ORIGINS=https://<frontend-domain>`, `PLATFORM_ADMIN_USER_IDS`, `CREDENTIAL_ENCRYPTION_KEY_V1`, `CREDENTIAL_ENCRYPTION_KEY_CURRENT`, `AWS_REGION`, base AWS credentials/instance role, optional `HOST`/`PORT`/`LOG_LEVEL`, `ACCOUNT_ALLOCATION_MAX_UTILIZATION`).
 4. The container's `CMD` runs `pnpm start:deploy`, which applies pending Better Auth migrations, then Kysely application migrations, then starts the API. If a migration fails, the container exits non-zero before the API starts. **Dokploy's build success only means the image built — it does not wait for container health.** Configure the Dokploy Swarm settings for this app so runtime failures are visible/rolled back:
    - **Health check**: `CMD-SHELL` with `node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"`, Interval `10`, Timeout `5`, Start period `60` (large enough for migrations), Retries `20` with a `not_yet_healthy` failure message. The Dockerfile also defines this `HEALTHCHECK` by default.
    - **Update config**: set a `Monitor` window (e.g. `30s`) and **Failure action = Rollback** so a container that never becomes healthy fails/rolls back the deployment.
    - Check the app's **Logs** tab for the actual migration/runtime error; migration output is printed before the API starts.
    Manual `pnpm db:auth:migrate && pnpm db:migrate` remains available for local/out-of-band runs; avoid concurrent migration runners if you later scale the API to multiple replicas.
 5. Configure PostgreSQL backups independently from the encryption key backup. If the encryption key is lost, stored credentials cannot be decrypted.
+
+**Frontend application**
+
+1. Create a second Dokploy application from this repository using Dockerfile path `apps/web/Dockerfile` (build context repo root), exposing port `80`.
+2. Set the build argument `VITE_API_URL=https://honingbee-api.xkoji.dev` (default in the web Dockerfile; override for other environments) and assign it a frontend domain such as `https://honingbee.xkoji.dev`.
+3. Set the API's `WEB_ORIGINS` to that frontend origin (`https://honingbee.xkoji.dev`) and redeploy the API so CORS and Better Auth trusted origins allow browser sign-up/sign-in. Prefer frontend and API on subdomains of the same registrable domain (e.g. `*.xkoji.dev`) so session cookies work with `SameSite=Lax`; if they must be on different sites, adjust cookie/trusted-origin settings accordingly.
+4. Local build check: `pnpm build:web` (outputs `apps/web/dist`).
 
 ## AWS provisioning setup
 

@@ -48,6 +48,7 @@ export interface CreateAuthOptions {
   database: Pool;
   secret: string;
   baseURL: string;
+  trustedOrigins?: string[];
   sendInvitationEmail?: (data: InvitationEmailData) => Promise<void>;
 }
 
@@ -56,6 +57,7 @@ export function createAuth(options: CreateAuthOptions) {
     database: options.database,
     secret: options.secret,
     baseURL: options.baseURL,
+    trustedOrigins: options.trustedOrigins,
     emailAndPassword: {
       enabled: true,
     },

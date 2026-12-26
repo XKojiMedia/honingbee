@@ -19,6 +19,7 @@ const auth = createAuth({
   database: pool,
   secret: config.BETTER_AUTH_SECRET,
   baseURL: config.BETTER_AUTH_URL,
+  trustedOrigins: config.WEB_ORIGINS,
 });
 
 const providerRegistry = new ProviderRegistry();
@@ -48,6 +49,7 @@ const app = buildApp({
   platformAdminUserIds: config.PLATFORM_ADMIN_USER_IDS,
   providerRegistry,
   credentialKeyring,
+  webOrigins: config.WEB_ORIGINS,
   logger: true,
 });
 

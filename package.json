@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx --watch apps/api/src/server.ts",
+    "dev:web": "pnpm --filter @honingbee/web dev",
+    "build:web": "pnpm --filter @honingbee/web build",
     "start": "node --import tsx apps/api/src/server.ts",
     "start:deploy": "pnpm db:auth:migrate && pnpm db:migrate && pnpm start",
     "typecheck": "tsc --noEmit",

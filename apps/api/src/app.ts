@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import cors from "@fastify/cors";
 import type { Kysely } from "kysely";
 import type { Auth } from "@honingbee/auth";
 import {
@@ -27,6 +28,7 @@ export interface AppDependencies {
   platformAdminUserIds: string[];
   credentialKeyring: CredentialKeyring;
   providerRegistry?: ProviderRegistry;
+  webOrigins?: string[];
   logger?: boolean;
 }
 
@@ -44,6 +46,16 @@ declare module "fastify" {
 
 export function buildApp(deps: AppDependencies): FastifyInstance {
   const app = Fastify({ logger: deps.logger ?? false });
+
+  if (deps.webOrigins && deps.webOrigins.length > 0) {
+    app.register(cors, {
+      origin: deps.webOrigins,
+      credentials: true,
+      methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-Organization-Id"],
+      maxAge: 86400,
+    });
+  }
 
   const organizationAuthorizer = new BetterAuthOrganizationAuthorizer(deps.db);
   const platformAdminAuthorizer = createPlatformAdminAuthorizer(deps.platformAdminUserIds);

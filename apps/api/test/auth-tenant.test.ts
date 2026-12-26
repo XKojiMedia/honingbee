@@ -301,6 +301,40 @@ describe("authentication, organizations and tenant authorization", () => {
     });
   });
 
+  it("allows cross-origin browser auth requests from configured web origins", async () => {
+    const preflight = await ctx.app.inject({
+      method: "OPTIONS",
+      url: "/api/auth/sign-in/email",
+      headers: {
+        origin: "http://localhost:5173",
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "content-type",
+      },
+    });
+    expect(preflight.statusCode).toBe(204);
+    expect(preflight.headers["access-control-allow-origin"]).toBe("http://localhost:5173");
+    expect(preflight.headers["access-control-allow-credentials"]).toBe("true");
+    expect(String(preflight.headers["access-control-allow-methods"])).toContain("POST");
+    expect(String(preflight.headers["access-control-allow-headers"]).toLowerCase()).toContain(
+      "content-type",
+    );
+  });
+
+  it("accepts browser organization creation from a configured trusted web origin", async () => {
+    const owner = await signUpViaHttp(ctx.app, {
+      name: "Browser Owner",
+      email: "browser-owner@example.com",
+    });
+    const response = await ctx.app.inject({
+      method: "POST",
+      url: "/api/auth/organization/create",
+      headers: { cookie: owner.cookie, origin: "http://localhost:5173" },
+      payload: { name: "Browser Org", slug: "browser-org" },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().id).toBeTruthy();
+  });
+
   it("returns session cookie data from the Auth HTTP bridge for org endpoints", async () => {
     const owner = await signUpViaHttp(ctx.app, { name: "Owner", email: "bridge@example.com" });
     const org = await createOrganizationViaHttp(ctx.app, owner.cookie, "Bridge Org");
