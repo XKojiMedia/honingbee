@@ -28,25 +28,35 @@ const updateProviderAccountSchema = z
 const paramsSchema = z.object({ id: z.uuid() });
 
 export function registerProviderAccountRoutes(app: FastifyInstance): void {
-  // List platform-owned provider accounts and their current allocation counts (platform admin).
-  app.get("/api/admin/provider-accounts", async (request) => {
-    const actor = await requirePlatformActor(app, request);
-    return app.providerAccountService.list(actor);
-  });
+  app.register(
+    async (adminApp) => {
+      // Single guard for every platform-admin route; hides the surface with a generic 404.
+      adminApp.addHook("preHandler", async (request) => {
+        request.platformActor = await requirePlatformActor(app, request);
+      });
 
-  // Register a provider account (e.g. AWS account ID) with capacity and metadata such as roleArn/region (platform admin).
-  app.post("/api/admin/provider-accounts", async (request, reply) => {
-    const actor = await requirePlatformActor(app, request);
-    const input = registerProviderAccountSchema.parse(request.body);
-    const providerAccount = await app.providerAccountService.register(actor, input);
-    return reply.status(201).send(providerAccount);
-  });
+      // List platform-owned provider accounts and their current allocation counts (platform admin).
+      adminApp.get("/provider-accounts", async (request) => {
+        return app.providerAccountService.list(request.platformActor!);
+      });
 
-  // Update provider account name, capacity, status (active/disabled/maintenance/unavailable) or metadata (platform admin).
-  app.patch("/api/admin/provider-accounts/:id", async (request) => {
-    const actor = await requirePlatformActor(app, request);
-    const { id } = paramsSchema.parse(request.params);
-    const patch = updateProviderAccountSchema.parse(request.body);
-    return app.providerAccountService.update(actor, id, patch);
-  });
+      // Register a provider account (e.g. AWS account ID) with capacity and metadata such as roleArn/region (platform admin).
+      adminApp.post("/provider-accounts", async (request, reply) => {
+        const input = registerProviderAccountSchema.parse(request.body);
+        const providerAccount = await app.providerAccountService.register(
+          request.platformActor!,
+          input,
+        );
+        return reply.status(201).send(providerAccount);
+      });
+
+      // Update provider account name, capacity, status (active/disabled/maintenance/unavailable) or metadata (platform admin).
+      adminApp.patch("/provider-accounts/:id", async (request) => {
+        const { id } = paramsSchema.parse(request.params);
+        const patch = updateProviderAccountSchema.parse(request.body);
+        return app.providerAccountService.update(request.platformActor!, id, patch);
+      });
+    },
+    { prefix: "/api/admin" },
+  );
 }

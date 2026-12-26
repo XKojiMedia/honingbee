@@ -4,7 +4,8 @@ Anything rendered in the browser UI or returned by the API must be treated as pu
 
 Rules going forward:
 
-- **No existence disclosure for privileged surfaces:** non-platform-admin callers must not learn that platform-admin endpoints or UI sections exist. Admin API routes return the same generic `404 not_found` response as unknown routes; the UI hides admin navigation based on `/api/me` (`isPlatformAdmin`) and never mentions internal env vars or gate details.
+- **Separate admin surface:** all platform-admin API endpoints live under the encapsulated `/api/admin` prefix with one preHandler guard; unauthenticated/non-admin callers get the same generic `404 not_found` as unknown routes. Platform-admin UI lives at `/admin` (provider accounts only) and is separate from the tenant organization workspace at `/`; admin navigation only appears for users whose `/api/me` reports `isPlatformAdmin: true`.
+- **No existence disclosure for privileged surfaces:** non-platform-admin callers must not learn that platform-admin endpoints or UI sections exist. Admin API routes return the same generic `404 not_found` response as unknown routes; the UI hides admin navigation and never mentions internal env vars or gate details.
 - **No internal configuration or role names in user-facing messages:** do not mention environment variables (e.g. `PLATFORM_ADMIN_USER_IDS`), IAM role names, provider account IDs, or authorization internals in UI text, error bodies, or logs returned to customers.
 - **Tenant scoping:** all customer-owned reads/writes must filter by the authenticated organization in the service layer; cross-tenant lookups return generic `404`.
 - **Secret handling:** plaintext secrets only appear in explicit create/rotate/reveal responses (`Cache-Control: no-store`) to authorized owner/admin users; never log secrets or include them in audit metadata.

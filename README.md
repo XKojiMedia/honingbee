@@ -102,7 +102,7 @@ Credentials (authenticated organization member; owner/admin for lifecycle action
 - `POST /api/credentials/:id/revoke` — delete the provider access key (idempotent; IAM user remains allocated).
 - `POST /api/credentials/:id/rotate` — issue a new key/credential generation and revoke the previous generation.
 
-Platform administration (authenticated user whose Better Auth user ID or **verified** email address is listed in `PLATFORM_ADMIN_USER_IDS`; emails match case-insensitively and require `emailVerified`, so prefer user IDs until email verification is configured):
+Platform administration (authenticated user whose Better Auth user ID or **verified** email address is listed in `PLATFORM_ADMIN_USER_IDS`; emails match case-insensitively and require `emailVerified`, so prefer user IDs until email verification is configured). All `/api/admin/*` routes are guarded by one prefix-level preHandler that returns generic `404` to unauthenticated/non-admin callers:
 
 - `GET /api/admin/provider-accounts` — list provider accounts.
 - `POST /api/admin/provider-accounts` — register a provider account (`providerCode`, `externalId`, optional `name`, `status`, `metadata`, `capacityLimit`). For AWS, `metadata` accepts `{ "roleArn", "externalId", "region" }` (`metadata.externalId` is required when `roleArn` is set).
@@ -145,7 +145,7 @@ The repository includes a root `Dockerfile` for the API (runs `pnpm start:deploy
 
 **Frontend application**
 
-1. Create a second Dokploy application from this repository using Dockerfile path `apps/web/Dockerfile` (build context repo root), exposing port `80`.
+1. Create a second Dokploy application from this repository using Dockerfile path `apps/web/Dockerfile` (build context repo root), exposing port `80`. The tenant workspace is served at `/`; platform administration (provider accounts, platform admins only) is a separate view at `/admin`.
 2. Set the build argument `VITE_API_URL=https://honingbee-api.xkoji.dev` (default in the web Dockerfile; override for other environments) and assign it a frontend domain such as `https://honingbee.xkoji.dev`.
 3. Set the API's `WEB_ORIGINS` to that frontend origin (`https://honingbee.xkoji.dev`) and redeploy the API so CORS and Better Auth trusted origins allow browser sign-up/sign-in. Prefer frontend and API on subdomains of the same registrable domain (e.g. `*.xkoji.dev`) so session cookies work with `SameSite=Lax`; if they must be on different sites, adjust cookie/trusted-origin settings accordingly.
 4. Local build check: `pnpm build:web` (outputs `apps/web/dist`).

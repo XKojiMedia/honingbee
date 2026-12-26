@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import {
+  NotFoundError,
   UnauthorizedError,
   ValidationError,
   type PlatformActor,
@@ -12,6 +13,12 @@ export interface RequestSession {
   email: string | null;
   emailVerified: boolean;
   activeOrganizationId: string | null;
+}
+
+declare module "fastify" {
+  interface FastifyRequest {
+    platformActor: PlatformActor | null;
+  }
 }
 
 /**
@@ -60,24 +67,31 @@ export async function requireTenantActor(
 }
 
 /**
- * Authenticates and authorizes a platform actor for platform endpoints.
- * The service layer repeats the authorization check as defense in depth for
- * non-HTTP callers, using the same PLATFORM_ADMIN_USER_IDS authorizer.
+ * Validates a platform actor for the /api/admin prefix.
+ * Unauthenticated or non-platform-admin callers receive a generic 404 so the
+ * admin surface is not disclosed. The service layer repeats the authorization
+ * check as defense in depth for non-HTTP callers.
  */
 export async function requirePlatformActor(
   app: FastifyInstance,
   request: FastifyRequest,
 ): Promise<PlatformActor> {
-  const session = await requireSession(app, request);
-  await app.platformAdminAuthorizer.assertPlatformAdmin({
+  let session: RequestSession;
+  try {
+    session = await requireSession(app, request);
+  } catch {
+    throw new NotFoundError("Resource not found", "not_found");
+  }
+  const identity = {
     userId: session.userId,
     email: session.email,
     emailVerified: session.emailVerified,
-  });
+  };
+  if (!app.platformAdminAuthorizer.isPlatformAdmin(identity)) {
+    throw new NotFoundError("Resource not found", "not_found");
+  }
   return {
-    userId: session.userId,
-    email: session.email,
-    emailVerified: session.emailVerified,
+    ...identity,
     sourceIp: request.ip,
     userAgent: headerValue(request.headers["user-agent"]),
   };

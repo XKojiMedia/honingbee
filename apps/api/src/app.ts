@@ -62,6 +62,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   const platformAdminAuthorizer = createPlatformAdminAuthorizer(deps.platformAdminUserIds);
   const providerRegistry = deps.providerRegistry ?? new ProviderRegistry();
 
+  app.decorateRequest("platformActor", null);
   app.decorate("db", deps.db);
   app.decorate("auth", deps.auth);
   app.decorate("platformAdminAuthorizer", platformAdminAuthorizer);

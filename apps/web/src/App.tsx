@@ -5,7 +5,15 @@ import { errorMessage, ErrorBanner, LoadingBlock } from "./components/Common";
 import { HoneytokensPage } from "./components/HoneytokensPage";
 import { ProviderAccountsPage } from "./components/ProviderAccountsPage";
 
-type Tab = "honeytokens" | "provider-accounts";
+type View = "workspace" | "admin";
+
+function viewFromPath(pathname: string): View {
+  return pathname === "/admin" || pathname.startsWith("/admin/") ? "admin" : "workspace";
+}
+
+function pathForView(view: View): string {
+  return view === "admin" ? "/admin" : "/";
+}
 
 function slugify(value: string): string {
   return value
@@ -13,6 +21,16 @@ function slugify(value: string): string {
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function UserChip({ session }: { session: AuthSession }) {
+  return (
+    <span className="user-chip" title={`User ID: ${session.user.id}`}>
+      <strong>{session.user.name}</strong>
+      <span className="muted">{session.user.email}</span>
+      <span className="muted small">ID: {session.user.id}</span>
+    </span>
+  );
 }
 
 function OrganizationForm({
@@ -34,7 +52,7 @@ function OrganizationForm({
     try {
       const organization = await api.createOrganization({
         name: name.trim(),
-        slug: (slug.trim() || slugify(name)),
+        slug: slug.trim() || slugify(name),
       });
       setName("");
       setSlug("");
@@ -85,15 +103,27 @@ function OrganizationForm({
 }
 
 export function App() {
+  const [view, setView] = useState<View>(() => viewFromPath(window.location.pathname));
   const [session, setSession] = useState<AuthSession | null | undefined>(undefined);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [activeOrgId, setActiveOrgId] = useState<string | null>(null);
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("honeytokens");
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [showNewOrg, setShowNewOrg] = useState(false);
   const [switchingOrg, setSwitchingOrg] = useState(false);
+
+  function navigate(next: View) {
+    window.history.pushState({}, "", pathForView(next));
+    setView(next);
+    if (next === "admin") setShowNewOrg(false);
+  }
+
+  useEffect(() => {
+    const onPopState = () => setView(viewFromPath(window.location.pathname));
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   async function loadWorkspace(nextSession: AuthSession) {
     setLoadingWorkspace(true);
@@ -125,7 +155,6 @@ export function App() {
       if (next) {
         const me = await api.getMe();
         setIsPlatformAdmin(me.isPlatformAdmin);
-        if (!me.isPlatformAdmin) setTab("honeytokens");
         await loadWorkspace(next);
       } else {
         setIsPlatformAdmin(false);
@@ -154,7 +183,6 @@ export function App() {
       setOrganizations([]);
       setActiveOrgId(null);
       setWorkspaceError(null);
-      setTab("honeytokens");
     }
   }
 
@@ -182,6 +210,53 @@ export function App() {
 
   if (session === null) {
     return <AuthScreen onAuthenticated={refreshSession} />;
+  }
+
+  if (view === "admin") {
+    return (
+      <div className="app-shell">
+        <header className="topbar">
+          <div className="topbar-left">
+            <div className="brand">
+              <span className="brand-mark small">H</span>
+              <span>Honingbee</span>
+            </div>
+            {isPlatformAdmin && <span className="muted">Platform administration</span>}
+          </div>
+          <div className="topbar-right">
+            <UserChip session={session} />
+            <button
+              type="button"
+              className="button button-small button-ghost"
+              onClick={() => navigate("workspace")}
+            >
+              Workspace
+            </button>
+            <button type="button" className="button button-small" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </div>
+        </header>
+        <main className="content">
+          <ErrorBanner message={workspaceError} onDismiss={() => setWorkspaceError(null)} />
+          {loadingWorkspace ? (
+            <LoadingBlock />
+          ) : isPlatformAdmin ? (
+            <>
+              <div className="org-heading">
+                <h1>Provider accounts</h1>
+              </div>
+              <ProviderAccountsPage />
+            </>
+          ) : (
+            <section className="card empty-card">
+              <h2>Page not found</h2>
+              <p className="muted">The page you requested could not be found.</p>
+            </section>
+          )}
+        </main>
+      </div>
+    );
   }
 
   const activeOrg = organizations.find((org) => org.id === activeOrgId) ?? null;
@@ -219,11 +294,16 @@ export function App() {
           </button>
         </div>
         <div className="topbar-right">
-          <span className="user-chip" title={`User ID: ${session.user.id}`}>
-            <strong>{session.user.name}</strong>
-            <span className="muted">{session.user.email}</span>
-            <span className="muted small">ID: {session.user.id}</span>
-          </span>
+          <UserChip session={session} />
+          {isPlatformAdmin && (
+            <button
+              type="button"
+              className="button button-small button-ghost"
+              onClick={() => navigate("admin")}
+            >
+              Platform admin
+            </button>
+          )}
           <button type="button" className="button button-small" onClick={() => void signOut()}>
             Sign out
           </button>
@@ -247,52 +327,29 @@ export function App() {
           </section>
         )}
 
-        <div className="tabs">
-          <button
-            type="button"
-            className={tab === "honeytokens" ? "active" : ""}
-            onClick={() => setTab("honeytokens")}
-          >
-            Honeytokens
-          </button>
-          {isPlatformAdmin && (
-            <button
-              type="button"
-              className={tab === "provider-accounts" ? "active" : ""}
-              onClick={() => setTab("provider-accounts")}
-            >
-              Provider accounts
-            </button>
-          )}
-        </div>
-
         {loadingWorkspace ? (
           <LoadingBlock />
-        ) : tab === "honeytokens" ? (
-          activeOrgId ? (
-            <>
-              <div className="org-heading">
-                <h1>{activeOrg?.name ?? "Organization"}</h1>
-                <span className="muted">Signed in as {session.user.email}</span>
-              </div>
-              <HoneytokensPage key={activeOrgId} organizationId={activeOrgId} />
-            </>
-          ) : (
-            <section className="card narrow-card">
-              <h2>Create your first organization</h2>
-              <p className="muted">
-                Honeytokens and credentials belong to an organization; create one to get started.
-              </p>
-              <OrganizationForm
-                onCreated={(organization) => {
-                  setOrganizations((current) => [...current, organization]);
-                  setActiveOrgId(organization.id);
-                }}
-              />
-            </section>
-          )
+        ) : activeOrgId ? (
+          <>
+            <div className="org-heading">
+              <h1>{activeOrg?.name ?? "Organization"}</h1>
+              <span className="muted">Signed in as {session.user.email}</span>
+            </div>
+            <HoneytokensPage key={activeOrgId} organizationId={activeOrgId} />
+          </>
         ) : (
-          <ProviderAccountsPage />
+          <section className="card narrow-card">
+            <h2>Create your first organization</h2>
+            <p className="muted">
+              Honeytokens and credentials belong to an organization; create one to get started.
+            </p>
+            <OrganizationForm
+              onCreated={(organization) => {
+                setOrganizations((current) => [...current, organization]);
+                setActiveOrgId(organization.id);
+              }}
+            />
+          </section>
         )}
       </main>
     </div>

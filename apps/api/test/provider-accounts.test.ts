@@ -167,7 +167,8 @@ describe("platform admin AWS provider account registry", () => {
       method: "GET",
       url: "/api/admin/provider-accounts",
     });
-    expect(anonymous.statusCode).toBe(401);
+    expect(anonymous.statusCode).toBe(404);
+    expect(anonymous.json().error.code).toBe("not_found");
 
     const adminMe = await ctx.app.inject({
       method: "GET",
