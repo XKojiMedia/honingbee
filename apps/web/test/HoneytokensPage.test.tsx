@@ -1,0 +1,122 @@
+// @vitest-environment jsdom
+import "./setup-ui";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HoneytokensPage } from "../src/components/HoneytokensPage";
+
+const apiMock = vi.hoisted(() => ({
+  listHoneytokens: vi.fn(),
+  createHoneytoken: vi.fn(),
+  updateHoneytoken: vi.fn(),
+  listCredentials: vi.fn(),
+  createCredential: vi.fn(),
+  revealCredential: vi.fn(),
+  rotateCredential: vi.fn(),
+  revokeCredential: vi.fn(),
+}));
+
+vi.mock("../src/api", () => ({ api: apiMock }));
+
+const token = {
+  id: "token-1",
+  organization_id: "org-1",
+  name: "Token One",
+  description: "Docs repo token",
+  status: "active" as const,
+  placement_type: "git_repository",
+  placement_description: "Docs repo",
+  tags: ["docs"],
+  created_at: "2026-12-26T10:00:00.000Z",
+  updated_at: "2026-12-26T10:00:00.000Z",
+  archived_at: null,
+};
+
+const credential = {
+  id: "cred-1",
+  organization_id: "org-1",
+  honeytoken_id: "token-1",
+  provider_account_id: "account-1",
+  credential_type: "aws_iam_access_key",
+  provider_resource_id: "ht-cred-1",
+  status: "active",
+  generation: 1,
+  provisioned_at: "2026-12-26T10:00:00.000Z",
+  revoked_at: null,
+  metadata: {},
+  created_at: "2026-12-26T10:00:00.000Z",
+  updated_at: "2026-12-26T10:00:00.000Z",
+};
+
+function accessResult(value: string, generation = 1) {
+  return {
+    credential: { ...credential, generation },
+    secrets: [{ type: "aws_secret_access_key", value }],
+    detectionIdentifiers: [{ type: "aws_access_key_id", value: "AKIATESTREVEAL" }],
+  };
+}
+
+describe("HoneytokensPage", () => {
+  beforeEach(() => {
+    Object.values(apiMock).forEach((fn) => fn.mockReset());
+    apiMock.listHoneytokens.mockResolvedValue([token]);
+    apiMock.listCredentials.mockResolvedValue([credential]);
+    apiMock.createHoneytoken.mockResolvedValue({
+      ...token,
+      id: "token-2",
+      name: "New token",
+      description: null,
+      placement_type: null,
+      placement_description: null,
+      tags: [],
+    });
+    apiMock.revealCredential.mockResolvedValue(accessResult("revealed-secret"));
+    apiMock.rotateCredential.mockResolvedValue(accessResult("rotated-secret", 2));
+    apiMock.revokeCredential.mockResolvedValue({ ...credential, status: "revoked" });
+  });
+
+  it("creates a honeytoken and reveals a credential secret", async () => {
+    const user = userEvent.setup();
+    render(<HoneytokensPage organizationId="org-1" />);
+
+    expect((await screen.findAllByText("Token One")).length).toBeGreaterThan(0);
+    expect(await screen.findByText("Generation 1")).toBeTruthy();
+
+    await user.type(screen.getByPlaceholderText("Docs repo AWS key"), "New token");
+    await user.click(screen.getByRole("button", { name: "Create honeytoken" }));
+    await waitFor(() =>
+      expect(apiMock.createHoneytoken).toHaveBeenCalledWith("org-1", {
+        name: "New token",
+        description: null,
+        placementType: null,
+        placementDescription: null,
+        tags: [],
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Reveal secret" }));
+    expect(await screen.findByText("revealed-secret")).toBeTruthy();
+    expect(apiMock.revealCredential).toHaveBeenCalledWith("org-1", "cred-1");
+  });
+
+  it("confirms before rotating or revoking a credential", async () => {
+    const user = userEvent.setup();
+    render(<HoneytokensPage organizationId="org-1" />);
+    await screen.findByText("Generation 1");
+
+    await user.click(screen.getByRole("button", { name: "Rotate" }));
+    expect(await screen.findByText("Rotate credential?")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Rotate credential" }));
+    await waitFor(() =>
+      expect(apiMock.rotateCredential).toHaveBeenCalledWith("org-1", "cred-1"),
+    );
+    expect(await screen.findByText("rotated-secret")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(await screen.findByText("Revoke credential?")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Revoke credential" }));
+    await waitFor(() =>
+      expect(apiMock.revokeCredential).toHaveBeenCalledWith("org-1", "cred-1"),
+    );
+  });
+});

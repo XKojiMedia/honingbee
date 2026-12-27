@@ -7,6 +7,7 @@ import {
   type UpdateHoneytokenInput,
 } from "../api";
 import {
+  ConfirmDialog,
   errorMessage,
   ErrorBanner,
   formatDate,
@@ -419,6 +420,10 @@ function CredentialsPanel({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [accessResult, setAccessResult] = useState<CredentialAccessResult | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    kind: "rotate" | "revoke";
+    credential: Credential;
+  } | null>(null);
 
   async function load() {
     setLoading(true);
@@ -464,7 +469,7 @@ function CredentialsPanel({
   }
 
   async function rotate(credential: Credential) {
-    if (!window.confirm(`Rotate credential generation ${credential.generation}?`)) return;
+    setPendingAction(null);
     setBusy(`rotate-${credential.id}`);
     setError(null);
     try {
@@ -479,7 +484,7 @@ function CredentialsPanel({
   }
 
   async function revoke(credential: Credential) {
-    if (!window.confirm(`Revoke credential generation ${credential.generation}?`)) return;
+    setPendingAction(null);
     setBusy(`revoke-${credential.id}`);
     setError(null);
     try {
@@ -569,7 +574,7 @@ function CredentialsPanel({
                       className="button button-small"
                       type="button"
                       disabled={busy !== null}
-                      onClick={() => void rotate(credential)}
+                      onClick={() => setPendingAction({ kind: "rotate", credential })}
                     >
                       {busy === `rotate-${credential.id}` ? "Rotating…" : "Rotate"}
                     </button>
@@ -577,7 +582,7 @@ function CredentialsPanel({
                       className="button button-small button-danger"
                       type="button"
                       disabled={busy !== null}
-                      onClick={() => void revoke(credential)}
+                      onClick={() => setPendingAction({ kind: "revoke", credential })}
                     >
                       {busy === `revoke-${credential.id}` ? "Revoking…" : "Revoke"}
                     </button>
@@ -588,6 +593,30 @@ function CredentialsPanel({
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingAction(null);
+        }}
+        title={pendingAction?.kind === "rotate" ? "Rotate credential?" : "Revoke credential?"}
+        description={
+          pendingAction?.kind === "rotate"
+            ? `Rotate generation ${pendingAction.credential.generation}? A new access key will be issued and the current one revoked immediately.`
+            : `Revoke generation ${pendingAction?.credential.generation ?? ""}? The access key will stop working, but historical events stay linked.`
+        }
+        confirmLabel={pendingAction?.kind === "rotate" ? "Rotate credential" : "Revoke credential"}
+        busy={busy !== null}
+        danger={pendingAction?.kind === "revoke"}
+        onConfirm={() => {
+          if (!pendingAction) return;
+          if (pendingAction.kind === "rotate") {
+            void rotate(pendingAction.credential);
+          } else {
+            void revoke(pendingAction.credential);
+          }
+        }}
+      />
     </section>
   );
 }

@@ -1,37 +1,45 @@
-# ADR 0003: Defer Better Auth UI adoption to a UI improvement phase
+# ADR 0003: UI improvement phase and Better Auth UI adoption
 
-**Status:** Deferred / Planned
-**Date:** 2026-12-26
+**Status:** Implemented
+**Date:** 2026-12-26 (implemented 2026-12-27)
 
 ## Context
 
-The Phase 2 browser UI was built as a lightweight React + Vite + TypeScript SPA in `apps/web` with plain CSS. It covers the Phase 2 workflow: sign-up/sign-in, organization create/switch, honeytoken management, credential provisioning/reveal/revoke/rotate, and platform-admin provider account management.
+The Phase 2 browser UI was built as a lightweight React + Vite + TypeScript SPA in `apps/web` with plain CSS. It covered the Phase 2 workflow: sign-up/sign-in, organization create/switch, honeytoken management, credential provisioning/reveal/revoke/rotate, and platform-admin provider account management.
 
 Better Auth also has a separate UI ecosystem (`@better-auth-ui/react` / `better-auth-ui`, built on shadcn/ui, HeroUI, and other styling options) that provides ready-made auth, account settings, and organization components (sign-in/sign-up, password reset, email verification, members/invitations/roles). Those components typically require adding Tailwind/shadcn (or another UI library), a Better Auth client/provider, and generated UI primitives to the frontend.
 
-We want to validate the end-to-end Phase 2 flows in the browser before investing in a full UI library/toolchain. The Better Auth UI components would not cover any of the domain screens (honeytokens, credentials, provider accounts) anyway.
+We wanted to validate the end-to-end Phase 2 flows in the browser before investing in a full UI library/toolchain. The Better Auth UI components would not cover any of the domain screens (honeytokens, credentials, provider accounts) anyway.
 
 ## Decision
 
-Keep the current custom React + Vite UI for Phase 2 testing and validation. Defer UI polish and the Better Auth UI adoption decision to a dedicated **UI improvement phase** after the browser-based Phase 2 smoke test and initial usability feedback.
+Keep the current custom React + Vite UI for Phase 2 testing and validation. Defer UI polish and the Better Auth UI adoption decision to a dedicated **UI improvement phase** after the browser-based Phase 2 smoke test and initial usability feedback. (Superseded by the implementation below.)
 
-## UI improvement phase scope (future)
+## Implementation (2026-12-27)
 
-- Evaluate and adopt Better Auth UI (shadcn/ui + Tailwind variant, or HeroUI) for auth/account/organization screens.
-- Add the Better Auth client and provider in `apps/web`; migrate sign-in/sign-up, account settings, organization creation/switching, members, invitations, password reset and email-verification flows where useful.
-- Keep the custom honeytoken, credential, and provider-account screens, optionally restyling them to match the chosen component library.
-- Improve UX/accessibility and responsiveness: clearer loading/error/empty states, confirmation flows, keyboard/focus handling, mobile layouts, and consistent design tokens.
-- Add frontend tests (component/e2e smoke tests) for auth, organization switching, honeytoken CRUD, credential reveal/rotate/revoke, and platform-admin screens.
-- Revisit email verification delivery, since email-based platform-admin access requires `emailVerified` and is currently gated until verification is configured.
-- Re-evaluate the frontend deployment layout (separate subdomain vs same-origin) with CORS/cookie settings once the UI is polished.
+- Adopted **Better Auth UI shadcn/Tailwind variant** (`radix-nova`) in `apps/web`:
+  - Tailwind CSS v4 with `@tailwindcss/vite`, shadcn/ui primitives, and shared design tokens aligned with the existing Honingbee palette.
+  - `better-auth` React client with the organization client plugin, `AuthProvider`, TanStack Query, sonner toaster, and the copied Better Auth UI components under `apps/web/src/components/auth`.
+- Migrated authentication and account/organization screens to Better Auth UI:
+  - `/auth/*` — sign-in, sign-up, verify-email, auth callback/error, sign-out, and organization invitation acceptance.
+  - `/settings/account`, `/settings/security`, `/settings/organizations` — profile, password/session security, organization list and pending user invitations.
+  - `/organization/settings`, `/organization/people` — active organization profile/danger zone, members, and invitations.
+  - Header organization switcher and user menu replace the previous custom controls.
+- Retained and polished custom domain screens for honeytokens, credentials, and platform-admin provider accounts:
+  - Honeytoken workspace and detection events are now separate organization tabs.
+  - Event list supports search, outcome filtering, manual refresh, and 30-second auto-refresh.
+  - Rotate/revoke actions use an accessible confirmation dialog instead of `window.confirm`.
+  - Improved loading/error/empty states, responsive layout, focus-visible styles, reduced-motion handling, and sticky application header.
+- Added frontend component tests (Vitest + jsdom + Testing Library) for auth routing, workspace/events tabs, honeytoken creation/credential reveal/rotate/revoke confirmation, event filtering, and provider-account management.
+- Kept the separate frontend/API subdomain deployment layout (`honingbee.xkoji.dev` → `honingbee-api.xkoji.dev`). The domains are same-site, so credentialed CORS and Better Auth cookie settings continue to work without change.
 
-## Why deferred
+## Still deferred
 
-- The current UI already exercises the Phase 2 API/auth/CORS path without a UI framework dependency.
-- Better Auth UI adds Tailwind/shadcn or HeroUI setup, generated components, and client wiring; best done as a focused phase after Phase 2 validation.
-- The domain screens remain custom regardless of the auth UI choice.
+- **Email delivery** (verification, password reset, invitation emails) is still not configured. The forgot-password UI is hidden while `forgotPassword: false`; invitation recipients accept pending invitations in-app under **Settings → Organizations**. Platform-admin email matching still requires `emailVerified: true`, so use user IDs until email delivery is wired.
+- Domain-screen pagination and event detail views remain future work.
 
 ## Consequences
 
-- Until the UI improvement phase, the UI stays intentionally plain and some auth/account flows (invitations UI, password reset, member management screens, email verification UI) remain API-only or omitted.
-- When migrating, `apps/web/src/components/AuthScreen.tsx` and the organization controls in `App.tsx` are the main replacement points; existing API/CORS/trusted-origin behavior should remain compatible.
+- `apps/web` now depends on Tailwind/shadcn and Better Auth UI generated components; regenerate UI primitives with the shadcn CLI when updating them.
+- `apps/web/src/components/auth/**` is copied registry code; keep local customizations minimal when updating.
+- Admin API/UI disclosure rules remain unchanged: `/admin` stays isolated, admin navigation is only rendered for platform admins, and non-admins see a generic not-found page.

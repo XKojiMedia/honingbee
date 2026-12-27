@@ -12,10 +12,10 @@ Implemented:
 - Provider interfaces, provider registry, and an AWS IAM access-key credential adapter with mock-based tests.
 - Platform-admin registry for AWS provider accounts and capacity.
 - Phase 2 credential provisioning: AES-256-GCM encryption with versioned keys and record-bound AAD, transactional account capacity allocation/distribution, credential create/list/reveal/revoke/rotate, failure cleanup/capacity release, and audit logging. AWS IAM clients are resolved per provider account (optional role assumption via provider account metadata).
-- Browser UI (`apps/web`, React + Vite): sign-up/sign-in, organization creation/switching, honeytokens with placement metadata, credential provisioning/reveal/rotate/revoke, recent detection events, and platform-admin provider account management. Deployed as a separate frontend app; the API enables CORS/trusted origins for configured `WEB_ORIGINS`.
+- Browser UI (`apps/web`, React + Vite + Tailwind/shadcn + Better Auth UI): Better Auth UI auth screens (sign in/up, account/security settings, organization switcher, members/invitations), plus custom honeytokens with placement metadata, credential provisioning/reveal/rotate/revoke with confirmation dialogs, filterable/auto-refreshing detection events, and platform-admin provider account management. Deployed as a separate frontend app; the API enables CORS/trusted origins for configured `WEB_ORIGINS`.
 - Phase 3 detection pipeline: Terraform-managed per-honeytoken-account multi-region CloudTrail trails delivering logs to a central platform-account S3 bucket; `apps/worker` uses **BullMQ + Redis** (self-hosted) to run a scheduled CloudTrail S3 poller, downloads new `.json.gz` logs, normalizes/redacts events, and persists them with idempotent `(provider_account_id, provider_event_id)` deduplication and credential/detection-identifier resolution. No SQS/EventBridge platform infrastructure.
 
-Not yet implemented: event filtering/detail views, notifications and investigations. UI polish / Better Auth UI adoption is tracked as a deferred improvement phase in [`docs/adr/0003-ui-improvement-better-auth-ui.md`](docs/adr/0003-ui-improvement-better-auth-ui.md). The S3-polling vs EventBridge API-destination decision and revisit triggers are in [`docs/adr/0004-detection-delivery-s3-polling.md`](docs/adr/0004-detection-delivery-s3-polling.md). Security disclosure rules for UI/API responses are in [`docs/security-guidelines.md`](docs/security-guidelines.md).
+Not yet implemented: event detail view/pagination, email delivery (verification/password reset/invitation emails), notifications and investigations. The UI improvement phase and Better Auth UI adoption are recorded in [`docs/adr/0003-ui-improvement-better-auth-ui.md`](docs/adr/0003-ui-improvement-better-auth-ui.md). The S3-polling vs EventBridge API-destination decision and revisit triggers are in [`docs/adr/0004-detection-delivery-s3-polling.md`](docs/adr/0004-detection-delivery-s3-polling.md). Security disclosure rules for UI/API responses are in [`docs/security-guidelines.md`](docs/security-guidelines.md).
 
 ## Domain model and provider flow
 
@@ -72,7 +72,7 @@ Auth routes are served under `/api/auth/*` by Better Auth:
 - Accept invitation: `POST /api/auth/organization/accept-invitation` with `{ "invitationId" }`.
 - Select active organization: `POST /api/auth/organization/set-active` with `{ "organizationId" }`.
 
-Better Auth requires an `Origin` header matching `BETTER_AUTH_URL` or one of `WEB_ORIGINS` for browser-style POST endpoints such as organization creation and invitations. Set `WEB_ORIGINS` to the frontend origin(s) (comma-separated) so the separate web app can call auth/API endpoints with credentials. The invitation ID is returned by the invite endpoint; email delivery is not wired yet.
+Better Auth requires an `Origin` header matching `BETTER_AUTH_URL` or one of `WEB_ORIGINS` for browser-style POST endpoints such as organization creation and invitations. Set `WEB_ORIGINS` to the frontend origin(s) (comma-separated) so the separate web app can call auth/API endpoints with credentials. The web UI uses Better Auth UI routes (`/auth/sign-in`, `/auth/sign-up`, `/settings/account`, `/settings/security`, `/settings/organizations`, `/organization/settings`, `/organization/people`). Email delivery is not wired yet: invitees accept pending invitations in-app under **Settings → Organizations**, and the invite endpoint still returns the invitation ID.
 
 ## Roles and permissions
 
@@ -124,7 +124,7 @@ To bootstrap the first platform admin: sign up a user, read their `user.id` from
 pnpm test
 ```
 
-Tests use `TEST_DATABASE_URL` (default: `postgres://honingbee:honingbee@localhost:5432/honingbee_test`). The integration helper creates the test database if missing and applies both Better Auth and application migrations. AWS adapter and credential lifecycle tests use an in-memory fake IAM client and make no AWS calls; they cover encryption, capacity allocation/failure release, rotation/revocation, tenant/role isolation and audit logging.
+Tests use `TEST_DATABASE_URL` (default: `postgres://honingbee:honingbee@localhost:5432/honingbee_test`). The integration helper creates the test database if missing and applies both Better Auth and application migrations. AWS adapter and credential lifecycle tests use an in-memory fake IAM client and make no AWS calls; they cover encryption, capacity allocation/failure release, rotation/revocation, tenant/role isolation and audit logging. Frontend tests under `apps/web/test` use Vitest + jsdom + Testing Library and cover auth routing, workspace tabs/events, honeytoken/credential flows, and provider-account management.
 
 ## Database migrations
 

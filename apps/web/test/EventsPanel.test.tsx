@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import "./setup-ui";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EventsPanel } from "../src/components/EventsPanel";
+
+const { listEvents } = vi.hoisted(() => ({ listEvents: vi.fn() }));
+
+vi.mock("../src/api", () => ({
+  api: {
+    listEvents: (...args: unknown[]) => listEvents(...args),
+  },
+}));
+
+const events = [
+  {
+    id: "evt-1",
+    occurred_at: "2026-12-27T01:00:00.000Z",
+    received_at: "2026-12-27T01:05:00.000Z",
+    service: "iam.amazonaws.com",
+    operation: "ListUsers",
+    outcome: "failure" as const,
+    source_ip: "203.0.113.10",
+    region: "us-east-1",
+    access_key_id: "AKIATESTONE",
+    error_code: "AccessDenied",
+    credential_id: "cred-1",
+    honeytoken_name: "Docs token",
+  },
+  {
+    id: "evt-2",
+    occurred_at: "2026-12-27T00:30:00.000Z",
+    received_at: "2026-12-27T00:35:00.000Z",
+    service: "s3.amazonaws.com",
+    operation: "ListBuckets",
+    outcome: "success" as const,
+    source_ip: "198.51.100.7",
+    region: "us-west-2",
+    access_key_id: "AKIATESTTWO",
+    error_code: null,
+    credential_id: "cred-2",
+    honeytoken_name: "CI token",
+  },
+];
+
+describe("EventsPanel", () => {
+  beforeEach(() => {
+    listEvents.mockReset();
+    listEvents.mockResolvedValue(events);
+  });
+
+  it("renders events and filters by outcome and search query", async () => {
+    const user = userEvent.setup();
+    render(<EventsPanel organizationId="org-1" />);
+
+    expect(await screen.findByText(/ListUsers/)).toBeTruthy();
+    expect(screen.getByText(/ListBuckets/)).toBeTruthy();
+
+    await user.selectOptions(screen.getByLabelText("Outcome"), "success");
+    expect(screen.queryByText(/ListUsers/)).toBeNull();
+    expect(screen.getByText(/ListBuckets/)).toBeTruthy();
+
+    await user.selectOptions(screen.getByLabelText("Outcome"), "all");
+    await user.type(screen.getByLabelText("Search detection events"), "Docs token");
+    expect(screen.getByText(/ListUsers/)).toBeTruthy();
+    expect(screen.queryByText(/ListBuckets/)).toBeNull();
+  });
+
+  it("shows an empty state and refreshes on demand", async () => {
+    const user = userEvent.setup();
+    listEvents.mockResolvedValueOnce([]);
+    render(<EventsPanel organizationId="org-1" />);
+
+    expect(await screen.findByText("No detection events yet.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Refresh/ }));
+    await waitFor(() => expect(listEvents).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(/ListUsers/)).toBeTruthy();
+  });
+});
