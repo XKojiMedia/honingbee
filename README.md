@@ -23,7 +23,7 @@ Not yet implemented: event detail view/pagination, email delivery (verification/
 | Concept | Meaning | Stored as |
 |---|---|---|
 | **Honeytoken** | Customer-facing deceptive asset. It has a name, placement metadata and tags, and belongs to one organization. It is independent of any provider. | `honeytokens` |
-| **Credential** | One provider-backed credential generation for a honeytoken. Rotation creates a new generation while older generations remain linked to historical events. | `credentials` |
+| **Credential** | One provider-backed credential generation for a honeytoken. A honeytoken has at most one active credential generation at a time; rotation creates a new generation and revokes the previous one while older generations remain linked to historical events. | `credentials` |
 | **Credential component** | Secret material issued by a provider, such as an AWS secret access key. Only encrypted values are stored; access keys IDs and other public lookup values do not belong here. | `credential_components` (`ciphertext`, `nonce`, `key_version`, AAD context) |
 | **Detection identifier** | Non-secret value used to recognize credential usage, such as an AWS access key ID. Scoped to the provider account and credential so incoming provider events can be resolved unambiguously. | `detection_identifiers` (`provider_account_id`, `identifier_type`, `identifier_value`) |
 | **Provider** | Adapter/implementation for a provider code, such as `aws`. A `CredentialProvider` manages credential lifecycles; a `DetectionProvider` normalizes events and resolves identifiers; a `ProviderAccountAllocator` selects a provider account with capacity. Capabilities are declared explicitly per adapter. | `providers` |

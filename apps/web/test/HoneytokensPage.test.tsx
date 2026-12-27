@@ -70,6 +70,10 @@ describe("HoneytokensPage", () => {
       placement_description: null,
       tags: [],
     });
+    apiMock.createCredential.mockResolvedValue({
+      ...accessResult("new-key-secret"),
+      credential: { ...credential, id: "cred-new", honeytoken_id: "token-2" },
+    });
     apiMock.revealCredential.mockResolvedValue(accessResult("revealed-secret"));
     apiMock.rotateCredential.mockResolvedValue(accessResult("rotated-secret", 2));
     apiMock.revokeCredential.mockResolvedValue({ ...credential, status: "revoked" });
@@ -81,6 +85,7 @@ describe("HoneytokensPage", () => {
 
     expect((await screen.findAllByText("Token One")).length).toBeGreaterThan(0);
     expect(await screen.findByText("Key 1")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Generate AWS key" })).toBeNull();
 
     await user.type(screen.getByPlaceholderText("Docs repo AWS key"), "New token");
     await user.click(screen.getByRole("button", { name: "Create decoy" }));
@@ -93,6 +98,11 @@ describe("HoneytokensPage", () => {
         tags: [],
       }),
     );
+    await waitFor(() =>
+      expect(apiMock.createCredential).toHaveBeenCalledWith("org-1", "token-2"),
+    );
+    expect(await screen.findByText("new-key-secret")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Done" }));
 
     await user.click(screen.getByRole("button", { name: "Show key" }));
     expect(await screen.findByText("revealed-secret")).toBeTruthy();

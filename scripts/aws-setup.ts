@@ -275,29 +275,70 @@ function profileEnv(profile: string): NodeJS.ProcessEnv {
   return env;
 }
 
+function isExpiredOrMissingCredentials(message: string): boolean {
+  return /session has expired|reauthenticate using|expiredtoken|expired token|security token included in the request is invalid|invalidclienttokenid|unrecognizedclientexception|unable to locate credentials|no credentials/i.test(
+    message,
+  );
+}
+
+export interface ProfileAuthContext {
+  accountId?: string;
+  label?: string;
+}
+
+export function annotateProfileAuthError(
+  error: unknown,
+  profile: string,
+  context: ProfileAuthContext = {},
+): Error {
+  const message = error instanceof Error ? error.message : String(error);
+  if (!isExpiredOrMissingCredentials(message)) {
+    return error instanceof Error ? error : new Error(message);
+  }
+  const label = context.label ? ` (${context.label})` : "";
+  const accountLine = context.accountId
+    ? `\nExpected AWS account ID: ${context.accountId}`
+    : "";
+  return new Error(
+    `AWS credentials for profile "${profile}"${label} are missing or expired.${accountLine}\nReauthenticate with:\n  aws login --profile ${profile}\nNote: aws login has no account-ID flag; select the expected AWS account in the login prompt.\nThen rerun:\n  pnpm aws:setup -- --yes`,
+  );
+}
+
 function terraform(
   stackName: string,
   tfArgs: string[],
   profile: string,
   options: { inherit?: boolean; allowFailure?: boolean } = {},
 ): CommandResult {
-  return run("terraform", tfArgs, {
-    cwd: join(stacksRoot, stackName),
-    env: profileEnv(profile),
-    inheritEnv: false,
-    ...options,
-  });
+  try {
+    return run("terraform", tfArgs, {
+      cwd: join(stacksRoot, stackName),
+      env: profileEnv(profile),
+      inheritEnv: false,
+      ...options,
+    });
+  } catch (error) {
+    throw annotateProfileAuthError(error, profile);
+  }
 }
 
 function verifyProfile(profile: string, expectedAccountId: string, label: string): void {
-  const result = run("aws", [
-    "sts",
-    "get-caller-identity",
-    "--profile",
-    profile,
-    "--output",
-    "json",
-  ], { cwd: repoRoot, env: profileEnv(profile), inheritEnv: false });
+  let result: CommandResult;
+  try {
+    result = run("aws", [
+      "sts",
+      "get-caller-identity",
+      "--profile",
+      profile,
+      "--output",
+      "json",
+    ], { cwd: repoRoot, env: profileEnv(profile), inheritEnv: false });
+  } catch (error) {
+    throw annotateProfileAuthError(error, profile, {
+      accountId: expectedAccountId,
+      label,
+    });
+  }
   const identity = JSON.parse(result.stdout) as { Account?: string; Arn?: string };
   if (identity.Account !== expectedAccountId) {
     throw new Error(
@@ -327,14 +368,19 @@ function ensureWorkspace(stackName: string, workspace: string, profile: string):
 }
 
 function listOrganizationAccounts(profile: string): OrgAccount[] {
-  const result = run("aws", [
-    "organizations",
-    "list-accounts",
-    "--profile",
-    profile,
-    "--output",
-    "json",
-  ], { cwd: repoRoot, env: profileEnv(profile), inheritEnv: false });
+  let result: CommandResult;
+  try {
+    result = run("aws", [
+      "organizations",
+      "list-accounts",
+      "--profile",
+      profile,
+      "--output",
+      "json",
+    ], { cwd: repoRoot, env: profileEnv(profile), inheritEnv: false });
+  } catch (error) {
+    throw annotateProfileAuthError(error, profile);
+  }
   const parsed = JSON.parse(result.stdout) as { Accounts?: OrgAccount[] };
   return parsed.Accounts ?? [];
 }
@@ -379,8 +425,45 @@ function main(): void {
   run("terraform", ["version"], { cwd: repoRoot });
   run("aws", ["--version"], { cwd: repoRoot });
 
-  verifyProfile(config.managementProfile, config.managementAccountId, "Management account");
-  verifyProfile(config.platformProfile, config.platformAccountId, "Platform account");
+  const profileChecks = [
+    {
+      profile: config.managementProfile,
+      accountId: config.managementAccountId,
+      label: "Management account",
+    },
+    {
+      profile: config.platformProfile,
+      accountId: config.platformAccountId,
+      label: "Platform account",
+    },
+  ];
+  const authFailures: typeof profileChecks = [];
+  for (const check of profileChecks) {
+    try {
+      verifyProfile(check.profile, check.accountId, check.label);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.startsWith("AWS credentials for profile")
+      ) {
+        authFailures.push(check);
+      } else {
+        throw error;
+      }
+    }
+  }
+  if (authFailures.length > 0) {
+    throw new Error(
+      `AWS credentials are missing or expired for:\n${authFailures
+        .map(
+          (failure) =>
+            `- profile "${failure.profile}" (${failure.label}), expected AWS account ID ${failure.accountId}`,
+        )
+        .join("\n")}\n\nReauthenticate with:\n${authFailures
+        .map((failure) => `  aws login --profile ${failure.profile}`)
+        .join("\n")}\n\nNote: aws login has no account-ID flag; select the expected AWS account in the login prompt.\nThen rerun:\n  pnpm aws:setup -- --yes`,
+    );
+  }
 
   const tempDir = mkdtempSync(join(tmpdir(), "honingbee-aws-setup-"));
   try {

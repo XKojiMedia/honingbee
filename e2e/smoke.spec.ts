@@ -16,6 +16,36 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   });
   page.on("pageerror", (error) => consoleErrors.push(`PAGEERROR: ${error.message}`));
 
+  await page.route("**/api/honeytokens/*/credentials", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const match = /\/api\/honeytokens\/([^/]+)\/credentials$/.exec(route.request().url());
+    const honeytokenId = match?.[1] ?? "e2e-token";
+    const now = new Date().toISOString();
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        credential: {
+          id: "e2e-auto-credential",
+          organization_id: "e2e-org",
+          honeytoken_id: honeytokenId,
+          provider_account_id: "e2e-account",
+          credential_type: "aws_iam_access_key",
+          provider_resource_id: null,
+          status: "active",
+          generation: 1,
+          provisioned_at: now,
+          revoked_at: null,
+          metadata: {},
+          created_at: now,
+          updated_at: now,
+        },
+        secrets: [{ type: "aws_secret_access_key", value: "e2e-auto-secret" }],
+        detectionIdentifiers: [{ type: "aws_access_key_id", value: "AKIAE2EAUTO" }],
+      }),
+    });
+  });
+
   await page.goto("/auth/sign-in");
   await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   await expect(page.getByText("Catch stolen cloud keys early.")).toBeVisible();

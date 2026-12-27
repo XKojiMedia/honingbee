@@ -35,6 +35,8 @@ export interface CredentialAccessResult {
   detectionIdentifiers: DetectionIdentifierValue[];
 }
 
+const PROVISIONING_STALE_MS = 10 * 60 * 1000;
+
 /**
  * Coordinates credential lifecycle across the database, capacity allocator and
  * provider adapters. Secret values are encrypted before persistence and only
@@ -72,6 +74,32 @@ export class CredentialService {
       );
     }
 
+    const liveBefore = await this.db
+      .selectFrom("credentials")
+      .select(["id", "status", "updated_at"])
+      .where("honeytoken_id", "=", honeytokenId)
+      .where("organization_id", "=", actor.organizationId)
+      .where("status", "in", ["active", "provisioning"])
+      .execute();
+    if (liveBefore.some((credential) => credential.status === "active")) {
+      throw new ConflictError(
+        "This decoy already has an active key; replace it instead",
+        "credential_already_active",
+      );
+    }
+    if (
+      liveBefore.some(
+        (credential) =>
+          credential.status === "provisioning" &&
+          credential.updated_at.getTime() > Date.now() - PROVISIONING_STALE_MS,
+      )
+    ) {
+      throw new ConflictError(
+        "A key is already being generated for this decoy; try again shortly",
+        "credential_provisioning",
+      );
+    }
+
     const provider = this.providerRegistry.getCredentialProvider(
       input.providerCode,
       input.credentialType,
@@ -97,6 +125,50 @@ export class CredentialService {
             "Only active honeytokens can provision credentials",
             "honeytoken_not_active",
           );
+        }
+
+        const liveCredentials = await trx
+          .selectFrom("credentials")
+          .select(["id", "status", "updated_at"])
+          .where("honeytoken_id", "=", honeytokenId)
+          .where("organization_id", "=", actor.organizationId)
+          .where("status", "in", ["active", "provisioning"])
+          .execute();
+        if (liveCredentials.some((credential) => credential.status === "active")) {
+          throw new ConflictError(
+            "This decoy already has an active key; replace it instead",
+            "credential_already_active",
+          );
+        }
+        const staleCutoff = Date.now() - PROVISIONING_STALE_MS;
+        if (
+          liveCredentials.some(
+            (credential) =>
+              credential.status === "provisioning" &&
+              credential.updated_at.getTime() > staleCutoff,
+          )
+        ) {
+          throw new ConflictError(
+            "A key is already being generated for this decoy; try again shortly",
+            "credential_provisioning",
+          );
+        }
+        if (liveCredentials.length > 0) {
+          await trx
+            .updateTable("credentials")
+            .set({
+              status: "failed",
+              failure_reason: "provisioning timed out",
+              updated_at: new Date(),
+            })
+            .where(
+              "id",
+              "in",
+              liveCredentials.map((credential) => credential.id),
+            )
+            .where("honeytoken_id", "=", honeytokenId)
+            .where("organization_id", "=", actor.organizationId)
+            .execute();
         }
 
         const generationRow = await trx
@@ -388,6 +460,21 @@ export class CredentialService {
           throw new ConflictError("Credential is no longer active", "credential_not_active");
         }
 
+        const otherLive = await trx
+          .selectFrom("credentials")
+          .select("id")
+          .where("honeytoken_id", "=", credential.honeytoken_id)
+          .where("organization_id", "=", actor.organizationId)
+          .where("id", "!=", credentialId)
+          .where("status", "in", ["active", "provisioning"])
+          .executeTakeFirst();
+        if (otherLive) {
+          throw new ConflictError(
+            "This decoy already has an active key; replace it instead",
+            "credential_already_active",
+          );
+        }
+
         const generationRow = await trx
           .selectFrom("credentials")
           .select(trx.fn.max("generation").as("max_generation"))
@@ -477,6 +564,30 @@ export class CredentialService {
   ): Promise<CredentialAccessResult> {
     const now = new Date();
     const active = await this.db.transaction().execute(async (trx) => {
+      const honeytoken = await trx
+        .selectFrom("honeytokens")
+        .select("id")
+        .where("id", "=", credential.honeytoken_id)
+        .where("organization_id", "=", actor.organizationId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!honeytoken) {
+        throw new NotFoundError("Honeytoken not found");
+      }
+      const otherLive = await trx
+        .selectFrom("credentials")
+        .select("id")
+        .where("honeytoken_id", "=", credential.honeytoken_id)
+        .where("organization_id", "=", actor.organizationId)
+        .where("id", "!=", credential.id)
+        .where("status", "in", ["active", "provisioning"])
+        .executeTakeFirst();
+      if (otherLive) {
+        throw new ConflictError(
+          "This decoy already has an active key; replace it instead",
+          "credential_already_active",
+        );
+      }
       const updated = await trx
         .updateTable("credentials")
         .set({

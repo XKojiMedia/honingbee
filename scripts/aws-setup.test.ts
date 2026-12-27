@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "./aws-setup";
+import { annotateProfileAuthError, loadConfig } from "./aws-setup";
 
 describe("aws-setup config", () => {
   it("loads the example config and fills default account capacity", () => {
@@ -12,6 +12,28 @@ describe("aws-setup config", () => {
     expect(config.platformAccountId).toBe("222222222222");
     expect(Object.keys(config.honeytokenAccounts)).toHaveLength(4);
     expect(config.honeytokenAccounts.honeytoken_1?.capacityLimit).toBe(3750);
+  });
+
+  it("adds copy-paste aws login commands for expired profiles", () => {
+    const expired = annotateProfileAuthError(
+      new Error(
+        "Command failed: aws sts get-caller-identity\naws: [ERROR]: Your session has expired. Please reauthenticate using 'aws login'.",
+      ),
+      "xkojimedia-management-admin",
+    );
+    expect(expired.message).toContain("aws login --profile xkojimedia-management-admin");
+    expect(expired.message).toContain("pnpm aws:setup -- --yes");
+
+    const withAccount = annotateProfileAuthError(
+      new Error("Your session has expired"),
+      "xkojimedia-management-admin",
+      { accountId: "672405541018", label: "Management account" },
+    );
+    expect(withAccount.message).toContain("Expected AWS account ID: 672405541018");
+    expect(withAccount.message).toContain("Management account");
+
+    const unrelated = annotateProfileAuthError(new Error("some terraform error"), "platform");
+    expect(unrelated.message).toBe("some terraform error");
   });
 
   it("validates optional EventBridge detection ingest URL", () => {

@@ -1,9 +1,11 @@
 import { Migrator, type Kysely, type Migration, type MigrationProvider } from "kysely";
 import type { Database } from "./schema";
 import * as migration0001 from "../migrations/0001_initial";
+import * as migration0002 from "../migrations/0002_one_live_credential";
 
 const migrations: Record<string, Migration> = {
   "0001_initial": migration0001,
+  "0002_one_live_credential": migration0002,
 };
 
 const provider: MigrationProvider = {

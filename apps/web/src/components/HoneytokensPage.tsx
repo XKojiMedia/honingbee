@@ -36,6 +36,8 @@ import {
   StatusBadge,
 } from "./Common";
 
+const PROVISIONING_STALE_MS = 10 * 60 * 1000;
+
 const PLACEMENT_OPTIONS = [
   { value: "git_repository", label: "Git repository" },
   { value: "ci_cd_environment", label: "CI/CD environment" },
@@ -89,6 +91,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [initialKeyResult, setInitialKeyResult] = useState<CredentialAccessResult | null>(null);
 
   const [newName, setNewName] = useState("");
   const [newDescription, setNewDescription] = useState("");
@@ -133,7 +136,10 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
   useEffect(() => {
     setEditing(false);
     setActionError(null);
-  }, [selectedId]);
+    if (initialKeyResult && initialKeyResult.credential.honeytoken_id !== selectedId) {
+      setInitialKeyResult(null);
+    }
+  }, [selectedId, initialKeyResult]);
 
   async function createToken(event: FormEvent) {
     event.preventDefault();
@@ -154,6 +160,11 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
       setNewPlacementType("");
       setNewPlacementDescription("");
       setNewTags("");
+      try {
+        setInitialKeyResult(await api.createCredential(organizationId, token.id));
+      } catch (err) {
+        setError(`Decoy created, but generating its AWS key failed: ${errorMessage(err)}`);
+      }
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -207,8 +218,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
               New decoy
             </CardTitle>
             <CardDescription>
-              Add a decoy and note where you'll plant it. You can generate its AWS key once it's
-              saved.
+              Add a decoy and note where you'll plant it. Its AWS key is generated right away.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -490,6 +500,11 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
               organizationId={organizationId}
               honeytokenId={selected.id}
               tokenStatus={selected.status}
+              initialAccessResult={
+                initialKeyResult?.credential.honeytoken_id === selected.id
+                  ? initialKeyResult
+                  : null
+              }
             />
           </>
         ) : (
@@ -514,20 +529,31 @@ function CredentialsPanel({
   organizationId,
   honeytokenId,
   tokenStatus,
+  initialAccessResult = null,
 }: {
   organizationId: string;
   honeytokenId: string;
   tokenStatus: Honeytoken["status"];
+  initialAccessResult?: CredentialAccessResult | null;
 }) {
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [accessResult, setAccessResult] = useState<CredentialAccessResult | null>(null);
+  const [accessResult, setAccessResult] = useState<CredentialAccessResult | null>(
+    initialAccessResult,
+  );
   const [pendingAction, setPendingAction] = useState<{
     kind: "rotate" | "revoke";
     credential: Credential;
   } | null>(null);
+
+  const hasLiveCredential = credentials.some(
+    (credential) =>
+      credential.status === "active" ||
+      (credential.status === "provisioning" &&
+        Date.parse(credential.updated_at) > Date.now() - PROVISIONING_STALE_MS),
+  );
 
   async function load() {
     setLoading(true);
@@ -614,14 +640,16 @@ function CredentialsPanel({
               Access keys generated for this decoy.
             </CardDescription>
           </div>
-          <Button
-            type="button"
-            disabled={busy !== null || tokenStatus !== "active"}
-            onClick={() => void provision()}
-          >
-            {busy === "provision" && <Spinner />}
-            {busy === "provision" ? "Generating…" : "Generate AWS key"}
-          </Button>
+          {!hasLiveCredential && (
+            <Button
+              type="button"
+              disabled={busy !== null || tokenStatus !== "active"}
+              onClick={() => void provision()}
+            >
+              {busy === "provision" && <Spinner />}
+              {busy === "provision" ? "Generating…" : "Generate AWS key"}
+            </Button>
+          )}
         </div>
       </CardHeader>
       <CardContent>

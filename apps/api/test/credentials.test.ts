@@ -159,6 +159,23 @@ describe("credential provisioning lifecycle", () => {
     expect(fakeAws.users.has(created.credential.provider_resource_id)).toBe(true);
     expect(fakeAws.keys.get(created.credential.provider_resource_id)?.size).toBe(1);
 
+    const duplicateActive = await ctx.app.inject({
+      method: "POST",
+      url: `/api/honeytokens/${honeytoken.id}/credentials`,
+      headers: workspace.headers,
+      payload: {},
+    });
+    expect(duplicateActive.statusCode).toBe(409);
+    expect(duplicateActive.json().error.code).toBe("credential_already_active");
+    const accountAfterDuplicate = await ctx.db
+      .selectFrom("provider_accounts")
+      .selectAll()
+      .where("id", "=", account.id)
+      .executeTakeFirstOrThrow();
+    expect(accountAfterDuplicate.allocated_count).toBe(1);
+    expect(fakeAws.users.size).toBe(1);
+    expect(fakeAws.keys.get(created.credential.provider_resource_id)?.size).toBe(1);
+
     const listResponse = await ctx.app.inject({
       method: "GET",
       url: `/api/honeytokens/${honeytoken.id}/credentials`,
@@ -314,6 +331,73 @@ describe("credential provisioning lifecycle", () => {
       .where("action", "=", "credential.revoked")
       .execute();
     expect(audits).toHaveLength(1);
+
+    const replacement = await ctx.app.inject({
+      method: "POST",
+      url: `/api/honeytokens/${honeytoken.id}/credentials`,
+      headers: workspace.headers,
+      payload: {},
+    });
+    expect(replacement.statusCode).toBe(201);
+    expect(replacement.json().credential.generation).toBe(2);
+    const accountAfterReplacement = await ctx.db
+      .selectFrom("provider_accounts")
+      .selectAll()
+      .where("id", "=", account.id)
+      .executeTakeFirstOrThrow();
+    expect(accountAfterReplacement.allocated_count).toBe(2);
+  });
+
+  it("reclaims stale provisioning credentials but rejects fresh provisioning", async () => {
+    const workspace = await createWorkspace(ctx, "stale-provisioning");
+    const account = await createProviderAccount(ctx, { capacityLimit: 10 });
+    const honeytoken = await createHoneytoken(ctx, workspace.headers, "Stale token");
+
+    const fresh = await ctx.db
+      .insertInto("credentials")
+      .values({
+        organization_id: workspace.organization.id,
+        honeytoken_id: honeytoken.id,
+        provider_account_id: account.id,
+        credential_type: "aws_iam_access_key",
+        status: "provisioning",
+        generation: 1,
+        metadata: {},
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    const blocked = await ctx.app.inject({
+      method: "POST",
+      url: `/api/honeytokens/${honeytoken.id}/credentials`,
+      headers: workspace.headers,
+      payload: {},
+    });
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().error.code).toBe("credential_provisioning");
+
+    await ctx.db
+      .updateTable("credentials")
+      .set({ updated_at: new Date(Date.now() - 11 * 60 * 1000) })
+      .where("id", "=", fresh.id)
+      .execute();
+
+    const recovered = await ctx.app.inject({
+      method: "POST",
+      url: `/api/honeytokens/${honeytoken.id}/credentials`,
+      headers: workspace.headers,
+      payload: {},
+    });
+    expect(recovered.statusCode).toBe(201);
+    expect(recovered.json().credential.generation).toBe(2);
+
+    const old = await ctx.db
+      .selectFrom("credentials")
+      .selectAll()
+      .where("id", "=", fresh.id)
+      .executeTakeFirstOrThrow();
+    expect(old.status).toBe("failed");
+    expect(old.failure_reason).toBe("provisioning timed out");
   });
 
   it("rotates to a new credential generation and marks the old one revoked", async () => {
