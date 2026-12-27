@@ -65,8 +65,10 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
     page.getByRole("heading", { name: E2E_ORGANIZATION_NAME, level: 1 }),
   ).toBeVisible();
 
-  await page.getByPlaceholder("Docs repo AWS key").fill(E2E_HONEYTOKEN_NAME);
-  await page.getByRole("button", { name: "Create decoy" }).click();
+  await page.getByRole("button", { name: "New decoy" }).click();
+  const createDecoyDialog = page.getByRole("dialog");
+  await createDecoyDialog.getByPlaceholder("Docs repo AWS key").fill(E2E_HONEYTOKEN_NAME);
+  await createDecoyDialog.getByRole("button", { name: "Create decoy" }).click();
   await expect(
     page.getByRole("heading", { name: E2E_HONEYTOKEN_NAME, level: 2 }),
   ).toBeVisible();
