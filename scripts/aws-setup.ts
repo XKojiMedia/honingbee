@@ -30,6 +30,7 @@ interface SetupConfig {
   honeytokenAccountTags?: Record<string, string>;
   honeytokenAccounts: Record<string, HoneytokenAccountConfig>;
   detectionIngestUrl?: string;
+  alarmEmail?: string;
 }
 
 interface TerraformAccountOutput {
@@ -156,6 +157,24 @@ export function loadConfig(path: string): SetupConfig {
     for (const [key, value] of Object.entries(config.honeytokenAccountTags)) {
       if (typeof value !== "string") throw new Error(`honeytokenAccountTags.${key} must be a string`);
     }
+  }
+  if (config.alarmEmail !== undefined) {
+    if (
+      typeof config.alarmEmail !== "string" ||
+      config.alarmEmail.trim().length > 254 ||
+      !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(
+        config.alarmEmail.trim(),
+      )
+    ) {
+      throw new Error("alarmEmail must be a valid email address");
+    }
+    if (
+      typeof config.detectionIngestUrl !== "string" ||
+      config.detectionIngestUrl.trim().length === 0
+    ) {
+      throw new Error("alarmEmail requires detectionIngestUrl to enable EventBridge ingest");
+    }
+    config.alarmEmail = config.alarmEmail.trim();
   }
   if (config.detectionIngestUrl !== undefined) {
     if (typeof config.detectionIngestUrl !== "string") {
@@ -690,6 +709,7 @@ function main(): void {
               eventbridge_ingest_api_key: detectionIngestApiKey,
             }
           : {}),
+        ...(config.alarmEmail ? { alarm_email: config.alarmEmail } : {}),
         tags: config.honeytokenAccountTags ?? config.tags,
       });
       logScript(
@@ -764,7 +784,7 @@ Next manual steps:
      AWS_PROFILE=${config.platformProfile} aws iam create-access-key --user-name ${config.platformUser}
    Store the key ID/secret only in Dokploy secrets as AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY
    (and set AWS_REGION=${config.region}); use the same key for the API and worker services.
-   ${detectionIngestUrl ? `Also set DETECTION_INGEST_API_KEY on the API service to the detectionIngestApiKey value in ${outputPath} so EventBridge ingestion can authenticate.` : "To enable hybrid EventBridge low-latency ingestion later, add detectionIngestUrl to setup config and rerun setup, then set DETECTION_INGEST_API_KEY on the API service."}
+   ${detectionIngestUrl ? `Also set DETECTION_INGEST_API_KEY on the API service to the detectionIngestApiKey value in ${outputPath} so EventBridge ingestion can authenticate. EventBridge ingest failure/retry/throttling CloudWatch alarms were created per honeytoken account${config.alarmEmail ? "; confirm the SNS email subscription in each account" : "; add alarmEmail in setup config or subscribe to each account's honingbee-detection-ingest-alarms SNS topic"}.` : "To enable hybrid EventBridge low-latency ingestion later, add detectionIngestUrl to setup config and rerun setup, then set DETECTION_INGEST_API_KEY on the API service."}
 
 2. After deploying the app and bootstrapping a platform admin, register each member account via
    POST /api/admin/provider-accounts (externalIds are in ${outputPath}):

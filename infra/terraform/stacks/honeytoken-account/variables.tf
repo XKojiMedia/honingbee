@@ -72,6 +72,20 @@ variable "eventbridge_ingest_api_key" {
   }
 }
 
+variable "alarm_email" {
+  description = "Optional email address subscribed to EventBridge ingest failure/retry/throttling alarms."
+  type        = string
+  default     = null
+
+  validation {
+    condition = var.alarm_email == null || (
+      length(var.alarm_email) <= 254 &&
+      can(regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$", var.alarm_email))
+    )
+    error_message = "alarm_email must be null or a valid email address (max 254 characters)."
+  }
+}
+
 variable "tags" {
   description = "Tags applied to created resources."
   type        = map(string)

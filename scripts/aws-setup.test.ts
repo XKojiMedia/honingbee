@@ -59,6 +59,30 @@ describe("aws-setup config", () => {
     }
   });
 
+  it("validates optional alarm email", () => {
+    const dir = mkdtempSync(join(tmpdir(), "honeybee-config-alarm-"));
+    try {
+      const base = JSON.parse(
+        readFileSync(resolve(process.cwd(), "infra/terraform/setup.example.json"), "utf8"),
+      );
+      const validPath = join(dir, "valid-alarm.json");
+      writeFileSync(validPath, JSON.stringify({ ...base, alarmEmail: " ops@example.com " }));
+      expect(loadConfig(validPath).alarmEmail).toBe("ops@example.com");
+      const badPath = join(dir, "bad-alarm.json");
+      writeFileSync(badPath, JSON.stringify({ ...base, alarmEmail: "not-an-email" }));
+      expect(() => loadConfig(badPath)).toThrow("alarmEmail");
+      const { detectionIngestUrl: _omitted, ...withoutIngest } = base;
+      const noIngestPath = join(dir, "alarm-without-ingest.json");
+      writeFileSync(
+        noIngestPath,
+        JSON.stringify({ ...withoutIngest, alarmEmail: "ops@example.com" }),
+      );
+      expect(() => loadConfig(noIngestPath)).toThrow("alarmEmail requires detectionIngestUrl");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects duplicate account root emails and matching management/platform accounts", () => {
     const dir = mkdtempSync(join(tmpdir(), "honebee-config-test-"));
     try {

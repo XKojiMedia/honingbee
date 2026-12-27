@@ -199,3 +199,140 @@ resource "aws_cloudwatch_event_target" "ingest" {
     maximum_event_age_in_seconds = 3600
   }
 }
+
+# SNS topic receiving CloudWatch alarm notifications for this account's ingest
+# rule. Subscribe manually or set alarmEmail in setup.local.json.
+resource "aws_sns_topic" "ingest_alarms" {
+  count = local.ingest_enabled ? 1 : 0
+
+  name = "honingbee-detection-ingest-alarms"
+  tags = var.tags
+}
+
+# Optional email subscription for alarm notifications; AWS sends a confirmation
+# email that must be accepted before notifications are delivered.
+resource "aws_sns_topic_subscription" "ingest_alarm_email" {
+  count = local.ingest_enabled && var.alarm_email != null ? 1 : 0
+
+  topic_arn = aws_sns_topic.ingest_alarms[0].arn
+  protocol  = "email"
+  endpoint  = var.alarm_email
+}
+
+# Alarm when EventBridge permanently fails to deliver a matched CloudTrail
+# event to the platform ingest API (for example repeated HTTP failures/429s).
+resource "aws_cloudwatch_metric_alarm" "ingest_failed_invocations" {
+  count = local.ingest_enabled ? 1 : 0
+
+  alarm_name        = "honingbee-cloudtrail-ingest-failures"
+  alarm_description = "EventBridge permanently failed to deliver a CloudTrail event to the Honingbee ingest API."
+
+  namespace   = "AWS/Events"
+  metric_name = "FailedInvocations"
+  dimensions = {
+    RuleName = aws_cloudwatch_event_rule.cloudtrail_ingest[0].name
+  }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.ingest_alarms[0].arn]
+  ok_actions    = [aws_sns_topic.ingest_alarms[0].arn]
+  tags          = var.tags
+}
+
+# Alarm when EventBridge retries a target invocation (API destination rate
+# limiting when it results in 429s/retries, or transient API failures). This
+# fires well before FailedInvocations, which is only emitted after retries are
+# exhausted. Recovery OK notifications are omitted to limit alert flapping.
+resource "aws_cloudwatch_metric_alarm" "ingest_retry_attempts" {
+  count = local.ingest_enabled ? 1 : 0
+
+  alarm_name        = "honingbee-cloudtrail-ingest-retries"
+  alarm_description = "EventBridge retried a CloudTrail ingest delivery to the Honingbee ingest API."
+
+  namespace   = "AWS/Events"
+  metric_name = "RetryInvocationAttempts"
+  dimensions = {
+    RuleName = aws_cloudwatch_event_rule.cloudtrail_ingest[0].name
+  }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 2
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.ingest_alarms[0].arn]
+  tags          = var.tags
+}
+
+# Alarm for account-level EventBridge rule execution throttling (the
+# Invocations service quota, not the lower per-API-destination rate limit).
+resource "aws_cloudwatch_metric_alarm" "ingest_throttled_rule" {
+  count = local.ingest_enabled ? 1 : 0
+
+  alarm_name        = "honingbee-cloudtrail-ingest-throttled"
+  alarm_description = "EventBridge throttled rule execution for the Honingbee CloudTrail ingest rule (account-level Invocations quota)."
+
+  namespace   = "AWS/Events"
+  metric_name = "ThrottledRules"
+  dimensions = {
+    RuleName = aws_cloudwatch_event_rule.cloudtrail_ingest[0].name
+  }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.ingest_alarms[0].arn]
+  ok_actions    = [aws_sns_topic.ingest_alarms[0].arn]
+  tags          = var.tags
+}
+
+# Allow only the three ingest alarms above to publish to the alarm topic.
+data "aws_iam_policy_document" "ingest_alarm_topic" {
+  count = local.ingest_enabled ? 1 : 0
+
+  statement {
+    sid     = "AllowCloudWatchIngestAlarmsPublish"
+    effect  = "Allow"
+    actions = ["sns:Publish"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudwatch.amazonaws.com"]
+    }
+
+    resources = [aws_sns_topic.ingest_alarms[0].arn]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:SourceArn"
+      values = [
+        aws_cloudwatch_metric_alarm.ingest_failed_invocations[0].arn,
+        aws_cloudwatch_metric_alarm.ingest_retry_attempts[0].arn,
+        aws_cloudwatch_metric_alarm.ingest_throttled_rule[0].arn,
+      ]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+  }
+}
+
+# Attaches the CloudWatch publish policy to the alarm topic.
+resource "aws_sns_topic_policy" "ingest_alarms" {
+  count = local.ingest_enabled ? 1 : 0
+
+  arn    = aws_sns_topic.ingest_alarms[0].arn
+  policy = data.aws_iam_policy_document.ingest_alarm_topic[0].json
+}

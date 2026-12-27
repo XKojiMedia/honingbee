@@ -15,3 +15,13 @@ output "trail_name" {
   description = "Name of the CloudTrail trail."
   value       = aws_cloudtrail.main.name
 }
+
+output "ingest_failure_alarm_name" {
+  description = "Name of the EventBridge ingest failure alarm when hybrid ingest is enabled, otherwise null."
+  value       = try(aws_cloudwatch_metric_alarm.ingest_failed_invocations[0].alarm_name, null)
+}
+
+output "ingest_alarm_topic_arn" {
+  description = "SNS topic ARN for EventBridge ingest alarms when hybrid ingest is enabled, otherwise null."
+  value       = try(aws_sns_topic.ingest_alarms[0].arn, null)
+}

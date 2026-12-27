@@ -39,7 +39,9 @@ module "honeytoken_detection" {
   # Optional EventBridge fast-path ingest URL and shared API key.
   eventbridge_ingest_url     = var.eventbridge_ingest_url
   eventbridge_ingest_api_key = var.eventbridge_ingest_api_key
-  tags                       = var.tags
+  # Optional email subscribed to ingest failure/retry/throttling alarms.
+  alarm_email = var.alarm_email
+  tags        = var.tags
 }
 
 # Outputs consumed by setup script, provider-account registration, and docs.

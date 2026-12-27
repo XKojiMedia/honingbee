@@ -9,6 +9,7 @@
   "bootstrapRoleName": "OrganizationAccountAccessRole",
   "iamUserAccessToBilling": "DENY",
   "detectionIngestUrl": "https://honingbee-api.example.com/api/ingest/aws/cloudtrail",
+  "alarmEmail": "ops@example.com",
   "tags": {
     "Project": "Honingbee",
     "ManagedBy": "terraform"
