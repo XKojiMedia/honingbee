@@ -1,3 +1,5 @@
+# Inputs for one honeytoken AWS account's stack.
+
 variable "region" {
   description = "AWS region used by the provider for this stack."
   type        = string
@@ -10,6 +12,7 @@ variable "assume_role_arn" {
   default     = null
 
   validation {
+    # Must be null (use caller credentials directly) or a valid IAM role ARN.
     condition     = var.assume_role_arn == null || can(regex("^arn:[^:]+:iam::[0-9]{12}:role/.+$", var.assume_role_arn))
     error_message = "assume_role_arn must be null or an IAM role ARN."
   }
@@ -37,6 +40,7 @@ variable "cloudtrail_bucket_name" {
   default     = null
 
   validation {
+    # Must match the bucket naming convention created by cloudtrail-logs.
     condition     = var.cloudtrail_bucket_name == null || can(regex("^honingbee-cloudtrail-[0-9]{12}-[a-z0-9-]+$", var.cloudtrail_bucket_name))
     error_message = "cloudtrail_bucket_name must be null or match honingbee-cloudtrail-<platform-account-id>-<region>."
   }
@@ -48,6 +52,7 @@ variable "eventbridge_ingest_url" {
   default     = null
 
   validation {
+    # Restrict to the platform ingest path; EventBridge rule also requires us-east-1.
     condition     = var.eventbridge_ingest_url == null || can(regex("^https://[A-Za-z0-9.-]+/api/ingest/aws/cloudtrail$", var.eventbridge_ingest_url))
     error_message = "eventbridge_ingest_url must be null or an https://<host>/api/ingest/aws/cloudtrail URL without credentials, port, query, or fragment."
   }
@@ -57,9 +62,11 @@ variable "eventbridge_ingest_api_key" {
   description = "Shared API key sent by the EventBridge API destination in the X-Honeybee-Ingest-Key header."
   type        = string
   default     = null
-  sensitive   = true
+  # Keep the key out of normal plan/apply output; it is still present in state.
+  sensitive = true
 
   validation {
+    # Must match the API's DETECTION_INGEST_API_KEY minimum length.
     condition     = var.eventbridge_ingest_api_key == null || length(trimspace(var.eventbridge_ingest_api_key)) >= 32
     error_message = "eventbridge_ingest_api_key must be null or at least 32 non-whitespace characters."
   }
@@ -69,6 +76,7 @@ variable "tags" {
   description = "Tags applied to created resources."
   type        = map(string)
   default = {
+    # Default governance tags merged into all account resources.
     Project   = "Honingbee"
     ManagedBy = "terraform"
   }

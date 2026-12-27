@@ -1,4 +1,10 @@
-region    = "us-east-1"
+# Example variables for stacks/platform-identity.
+# Copy to terraform.tfvars (gitignored) or let `pnpm aws:setup` generate vars.
+# Apply this stack in the Honingbee platform account, not the management account.
+
+# Region for IAM resources.
+region = "us-east-1"
+# Shared IAM user used by API and worker; create its access key manually.
 user_name = "honingbee-platform"
 
 # AWS account IDs of the honeytoken accounts (for example, outputs from the
@@ -10,8 +16,13 @@ honeytoken_account_ids = [
   "444444444444",
 ]
 
+# Must match role_name created by each honeytoken-account stack.
 provisioning_role_name = "HoningbeeProvisioningRole"
 
+# Optional: central CloudTrail bucket ARN from cloudtrail-logs stack output.
+# cloudtrail_bucket_arn = "arn:aws:s3:::honingbee-cloudtrail-..."
+
+# Tags applied to the platform IAM user.
 tags = {
   Project   = "Honingbee"
   ManagedBy = "terraform"

@@ -1,25 +1,45 @@
+# Detection resources applied per honeytoken account:
+# - a multi-region CloudTrail trail delivering management events to the central
+#   platform-account S3 bucket (the all-region fallback/audit path);
+# - optional EventBridge + API destination resources for low-latency delivery to
+#   the platform ingest API (enabled when eventbridge_ingest_url is set).
+
+# Current account/partition/region used in ARNs, policy conditions, and preconditions.
 data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
 data "aws_region" "current" {}
 
 locals {
-  account_id     = data.aws_caller_identity.current.account_id
-  partition      = data.aws_partition.current.partition
-  region         = data.aws_region.current.region
+  # Honeytoken account owning the trail and EventBridge resources.
+  account_id = data.aws_caller_identity.current.account_id
+  # AWS partition (`aws`, `aws-cn`, etc.) for ARN construction.
+  partition = data.aws_partition.current.partition
+  # Region where this module is applied; EventBridge fast path currently requires us-east-1.
+  region = data.aws_region.current.region
+  # EventBridge resources are created only when an ingest URL is configured.
   ingest_enabled = var.eventbridge_ingest_url != null
 }
 
+# Multi-region trail that captures management events for decoy credentials.
 resource "aws_cloudtrail" "main" {
-  name                          = var.trail_name
-  s3_bucket_name                = var.cloudtrail_bucket_name
-  is_multi_region_trail         = true
+  # Trail name must match the name expected by the central bucket policy.
+  name = var.trail_name
+  # Platform-account bucket from the cloudtrail-logs stack.
+  s3_bucket_name = var.cloudtrail_bucket_name
+  # Include all AWS regions, not just the stack region.
+  is_multi_region_trail = true
+  # Capture IAM/global service events as well as regional management events.
   include_global_service_events = true
-  enable_logging                = true
-  enable_log_file_validation    = true
-  tags                          = var.tags
+  # Start logging as soon as the trail is created.
+  enable_logging = true
+  # Validate log integrity with digest files.
+  enable_log_file_validation = true
+  tags                       = var.tags
 
   event_selector {
-    read_write_type           = "All"
+    # Log both read and write API calls.
+    read_write_type = "All"
+    # Only management events are needed for decoy credential detection.
     include_management_events = true
   }
 }
@@ -28,31 +48,44 @@ resource "aws_cloudtrail" "main" {
 # are forwarded through EventBridge to the authenticated platform ingest API.
 # The S3 trail + poller remains the fallback/audit path for all regions.
 resource "aws_cloudwatch_event_connection" "ingest" {
+  # Optional: created only when hybrid ingest is enabled.
   count = local.ingest_enabled ? 1 : 0
 
-  name               = "honingbee-detection-ingest"
-  description        = "Honingbee detection ingest API key"
+  # Connection name shown in EventBridge and used by the API destination.
+  name        = "honingbee-detection-ingest"
+  description = "Honingbee detection ingest API key"
+  # Authenticate API destination requests with a static API key header.
   authorization_type = "API_KEY"
 
   auth_parameters {
     api_key {
-      key   = "X-Honeybee-Ingest-Key"
+      # Header expected by the platform ingest endpoint.
+      key = "X-Honeybee-Ingest-Key"
+      # Shared key generated/kept by the setup script; marked sensitive in variables.
       value = var.eventbridge_ingest_api_key
     }
   }
 }
 
+# HTTP destination representing the platform's CloudTrail ingest endpoint.
 resource "aws_cloudwatch_event_api_destination" "ingest" {
   count = local.ingest_enabled ? 1 : 0
 
-  name                             = "honingbee-detection-ingest"
-  description                      = "Honingbee CloudTrail detection ingest endpoint"
-  invocation_endpoint              = var.eventbridge_ingest_url
-  http_method                      = "POST"
-  connection_arn                   = aws_cloudwatch_event_connection.ingest[0].arn
+  # Destination name shown in EventBridge.
+  name        = "honingbee-detection-ingest"
+  description = "Honingbee CloudTrail detection ingest endpoint"
+  # Full HTTPS URL of the platform ingest API, validated by the variable.
+  invocation_endpoint = var.eventbridge_ingest_url
+  # Ingest endpoint only accepts POSTed CloudTrail envelopes.
+  http_method = "POST"
+  # Connection supplying the shared API key header.
+  connection_arn = aws_cloudwatch_event_connection.ingest[0].arn
+  # Bound delivery rate to protect the API from bursts of AWS API activity.
   invocation_rate_limit_per_second = 10
 }
 
+# Trust policy for EventBridge to assume the invoke role, restricted to this
+# account and this specific rule to prevent confused-deputy use.
 data "aws_iam_policy_document" "eventbridge_assume" {
   count = local.ingest_enabled ? 1 : 0
 
@@ -65,12 +98,14 @@ data "aws_iam_policy_document" "eventbridge_assume" {
     }
 
     condition {
+      # Only EventBridge rules in the same honeytoken account may assume the role.
       test     = "StringEquals"
       variable = "aws:SourceAccount"
       values   = [local.account_id]
     }
 
     condition {
+      # Only this specific ingest rule may assume the role.
       test     = "ArnEquals"
       variable = "aws:SourceArn"
       values   = [aws_cloudwatch_event_rule.cloudtrail_ingest[0].arn]
@@ -78,14 +113,17 @@ data "aws_iam_policy_document" "eventbridge_assume" {
   }
 }
 
+# Role that EventBridge assumes when invoking the API destination.
 resource "aws_iam_role" "eventbridge_ingest" {
   count = local.ingest_enabled ? 1 : 0
 
-  name               = "HoningbeeDetectionIngestRole"
+  name = "HoningbeeDetectionIngestRole"
+  # Trust policy restricting assume-role to the ingest rule above.
   assume_role_policy = data.aws_iam_policy_document.eventbridge_assume[0].json
   tags               = var.tags
 }
 
+# Permission for the EventBridge role to invoke only this API destination.
 data "aws_iam_policy_document" "eventbridge_invoke" {
   count = local.ingest_enabled ? 1 : 0
 
@@ -95,6 +133,7 @@ data "aws_iam_policy_document" "eventbridge_invoke" {
   }
 }
 
+# Attaches the destination-invoke policy to the EventBridge role.
 resource "aws_iam_role_policy" "eventbridge_invoke" {
   count = local.ingest_enabled ? 1 : 0
 
@@ -103,12 +142,15 @@ resource "aws_iam_role_policy" "eventbridge_invoke" {
   policy = data.aws_iam_policy_document.eventbridge_invoke[0].json
 }
 
+# Rule matching CloudTrail management API calls made by IAM users in this account.
 resource "aws_cloudwatch_event_rule" "cloudtrail_ingest" {
   count = local.ingest_enabled ? 1 : 0
 
+  # Rule name referenced by the target and IAM trust policy.
   name        = "honingbee-cloudtrail-ingest"
   description = "Forward CloudTrail management API calls to Honingbee for low-latency detection"
 
+  # Match CloudTrail API activity for IAM users (the event shape emitted by CloudTrail).
   event_pattern = jsonencode({
     "detail-type" = ["AWS API Call via CloudTrail"]
     "account"     = [local.account_id]
@@ -122,10 +164,12 @@ resource "aws_cloudwatch_event_rule" "cloudtrail_ingest" {
   tags = var.tags
 
   lifecycle {
+    # API destination auth requires a non-trivial shared ingest key.
     precondition {
       condition     = var.eventbridge_ingest_api_key != null && length(trimspace(var.eventbridge_ingest_api_key)) >= 32
       error_message = "eventbridge_ingest_api_key must be at least 32 non-whitespace characters when eventbridge_ingest_url is set."
     }
+    # Fast path is intentionally limited to the us-east-1 rule region for now.
     precondition {
       condition     = local.region == "us-east-1"
       error_message = "Hybrid EventBridge ingestion currently supports only the us-east-1 rule region."
@@ -133,15 +177,21 @@ resource "aws_cloudwatch_event_rule" "cloudtrail_ingest" {
   }
 }
 
+# Sends matching CloudTrail events to the platform ingest API destination.
 resource "aws_cloudwatch_event_target" "ingest" {
   count = local.ingest_enabled ? 1 : 0
 
-  rule      = aws_cloudwatch_event_rule.cloudtrail_ingest[0].name
+  # Rule that triggers this target.
+  rule = aws_cloudwatch_event_rule.cloudtrail_ingest[0].name
+  # Stable target ID used by EventBridge for retries/metrics.
   target_id = "honingbee-detection-ingest"
-  arn       = aws_cloudwatch_event_api_destination.ingest[0].arn
-  role_arn  = aws_iam_role.eventbridge_ingest[0].arn
+  # HTTP API destination receiving the event.
+  arn = aws_cloudwatch_event_api_destination.ingest[0].arn
+  # Role EventBridge assumes to invoke the destination.
+  role_arn = aws_iam_role.eventbridge_ingest[0].arn
 
   retry_policy {
+    # Retry transient ingest failures up to 10 times within one hour.
     maximum_retry_attempts       = 10
     maximum_event_age_in_seconds = 3600
   }

@@ -1,3 +1,5 @@
+# Inputs for the central CloudTrail log bucket stack.
+
 variable "region" {
   description = "AWS region for the central CloudTrail S3 log bucket."
   type        = string
@@ -9,6 +11,7 @@ variable "honeytoken_account_ids" {
   type        = list(string)
 
   validation {
+    # Each entry must be a 12-digit account ID; at least one account is required.
     condition     = length(var.honeytoken_account_ids) > 0 && alltrue([for id in var.honeytoken_account_ids : can(regex("^[0-9]{12}$", id))])
     error_message = "honeytoken_account_ids must be a non-empty list of 12-digit AWS account IDs."
   }

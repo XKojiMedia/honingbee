@@ -1,5 +1,11 @@
+# Example variables for stacks/cloudtrail-logs.
+# Copy to terraform.tfvars (gitignored) or let `pnpm aws:setup` generate vars.
+
+# Region where the central S3 bucket is created.
 region = "us-east-1"
 
+# Member account IDs whose CloudTrail trails are allowed to write to the bucket.
+# Replace with real honeytoken account IDs from organization-accounts output.
 honeytoken_account_ids = [
   "111111111111",
   "222222222222",
@@ -7,8 +13,10 @@ honeytoken_account_ids = [
   "444444444444",
 ]
 
+# Trail name referenced in trail ARNs; must match each honeytoken-account stack.
 trail_name = "honingbee-cloudtrail"
 
+# Tags applied to the central log bucket.
 tags = {
   Project   = "Honingbee"
   ManagedBy = "terraform"

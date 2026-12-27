@@ -1,11 +1,19 @@
+# Example variables for stacks/organization-accounts.
+# Copy to terraform.tfvars (gitignored) or let `pnpm aws:setup` generate vars.
+
+# Region for the AWS Organizations API calls.
 region = "us-east-1"
 
 # Replace with unique root email addresses you control (one per AWS account).
 # These emails cannot already be associated with an AWS account.
+# Keys become Terraform resource addresses and workspace names in setup output.
 honeytoken_accounts = {
   honeytoken_1 = {
+    # Display name shown in AWS Organizations.
     name  = "Honingbee Honeytoken 1"
+    # Globally unique account root email.
     email = "honingbee-ht-1@example.com"
+    # parent_id = "ou-xxxx-xxxxxxxx" # Optional target OU; omit for org root.
   }
   honeytoken_2 = {
     name  = "Honingbee Honeytoken 2"
@@ -21,5 +29,8 @@ honeytoken_accounts = {
   }
 }
 
-bootstrap_role_name         = "OrganizationAccountAccessRole"
+# Role created in each new member account and assumed by the management profile
+# when applying that account's honeytoken-account stack.
+bootstrap_role_name = "OrganizationAccountAccessRole"
+# Keep management-account IAM users out of member-account billing unless needed.
 iam_user_access_to_billing = "DENY"

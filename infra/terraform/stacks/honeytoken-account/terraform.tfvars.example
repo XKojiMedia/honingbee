@@ -1,4 +1,10 @@
+# Example variables for stacks/honeytoken-account.
+# One workspace/state per honeytoken account; copy to terraform.tfvars or let
+# `pnpm aws:setup` generate per-account vars automatically.
+
+# Region for IAM and CloudTrail resources in this honeytoken account.
 region                 = "us-east-1"
+# Platform IAM user ARN from platform-identity output platform_principal_arn.
 platform_principal_arn = "arn:aws:iam::123456789012:role/HoningbeePlatform"
 
 # Required per-account secret external ID; must match provider account metadata.externalId.
@@ -8,10 +14,19 @@ external_id = "replace-with-a-long-random-external-id"
 # Use the bootstrap_role_arn from the organization-accounts stack output.
 # assume_role_arn = "arn:aws:iam::<honeytoken-account-id>:role/OrganizationAccountAccessRole"
 
+# Provisioning role name; must match platform-identity provisioning_role_name.
 role_name = "HoningbeeProvisioningRole"
 
+# Optional central CloudTrail bucket from cloudtrail-logs output.
+# cloudtrail_bucket_name = "honingbee-cloudtrail-<platform-account-id>-us-east-1"
+
+# Optional hybrid EventBridge fast path (rule region must be us-east-1).
+# eventbridge_ingest_url     = "https://honingbee-api.example.com/api/ingest/aws/cloudtrail"
+# eventbridge_ingest_api_key = "replace-with-at-least-32-non-whitespace-characters"
+
+# Tags applied to created resources.
 tags = {
-  Project   = "Honingbee"
-  ManagedBy = "terraform"
+  Project     = "Honingbee"
+  ManagedBy   = "terraform"
   Environment = "honeytoken"
 }
