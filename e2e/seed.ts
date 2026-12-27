@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
-import { E2E_DATABASE_URL } from "./config";
+import {
+  createCredentialKeyring,
+  credentialComponentAad,
+  encryptCredentialComponent,
+} from "../packages/core/src";
+import { E2E_DATABASE_URL, E2E_ENCRYPTION_KEY } from "./config";
 
 export interface SeededFixture {
   organizationId: string;
@@ -68,6 +73,34 @@ export async function seedDetectionEvents(input: {
         (credential_id, provider_account_id, identifier_type, identifier_value)
        VALUES ($1, $2, 'aws_access_key_id', $3)`,
       [credentialId, providerAccountId, accessKeyId],
+    );
+
+    const componentType = "aws_secret_access_key";
+    const keyring = createCredentialKeyring({
+      currentVersion: 1,
+      keys: { 1: E2E_ENCRYPTION_KEY },
+    });
+    const encrypted = encryptCredentialComponent({
+      plaintext: "e2e-secret-access-key",
+      aad: credentialComponentAad({
+        organizationId,
+        credentialId,
+        componentType,
+      }),
+      keyring,
+    });
+    await client.query(
+      `INSERT INTO credential_components
+        (credential_id, component_type, ciphertext, nonce, encryption_algorithm, key_version)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        credentialId,
+        componentType,
+        encrypted.ciphertext,
+        encrypted.nonce,
+        encrypted.encryptionAlgorithm,
+        encrypted.keyVersion,
+      ],
     );
 
     await client.query(

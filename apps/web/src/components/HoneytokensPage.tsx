@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Edit3, Eye, Plus, RefreshCw, Trash2 } from "lucide-react";
 import {
   api,
   type Credential,
@@ -6,18 +7,36 @@ import {
   type Honeytoken,
   type UpdateHoneytokenInput,
 } from "../api";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ConfirmDialog,
   errorMessage,
   ErrorBanner,
   formatDate,
-  LoadingBlock,
-  SecretDisplay,
+  SecretDialog,
   StatusBadge,
 } from "./Common";
 
-const PLACEMENT_TYPES = [
-  { value: "", label: "Select a location…" },
+const PLACEMENT_OPTIONS = [
   { value: "git_repository", label: "Git repository" },
   { value: "ci_cd_environment", label: "CI/CD environment" },
   { value: "configuration_file", label: "Configuration file" },
@@ -35,7 +54,32 @@ function parseTags(value: string): string[] {
 }
 
 function placementLabel(value: string | null): string {
-  return PLACEMENT_TYPES.find((option) => option.value === value)?.label ?? value ?? "—";
+  return PLACEMENT_OPTIONS.find((option) => option.value === value)?.label ?? value ?? "—";
+}
+
+function LocationSelect({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select value={value || undefined} onValueChange={onChange}>
+      <SelectTrigger id={id} className="w-full">
+        <SelectValue placeholder="Select a location…" />
+      </SelectTrigger>
+      <SelectContent>
+        {PLACEMENT_OPTIONS.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }
 
 export function HoneytokensPage({ organizationId }: { organizationId: string }) {
@@ -157,234 +201,289 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
   return (
     <div className="page-grid">
       <div className="column">
-        <section className="card">
-          <h2>New decoy</h2>
-          <p className="muted">
-            Add a decoy and note where you'll plant it. You can generate its AWS key once it's
-            saved.
-          </p>
-          <form className="stack" onSubmit={(event) => void createToken(event)}>
-            <label className="field">
-              <span>Name</span>
-              <input
-                required
-                value={newName}
-                onChange={(event) => setNewName(event.target.value)}
-                placeholder="Docs repo AWS key"
-              />
-            </label>
-            <label className="field">
-              <span>Description</span>
-              <textarea
-                rows={2}
-                value={newDescription}
-                onChange={(event) => setNewDescription(event.target.value)}
-                placeholder="Optional notes"
-              />
-            </label>
-            <label className="field">
-              <span>Location</span>
-              <select
-                value={newPlacementType}
-                onChange={(event) => setNewPlacementType(event.target.value)}
-              >
-                {PLACEMENT_TYPES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Location notes</span>
-              <input
-                value={newPlacementDescription}
-                onChange={(event) => setNewPlacementDescription(event.target.value)}
-                placeholder="e.g. README in the docs repo"
-              />
-            </label>
-            <label className="field">
-              <span>Tags (comma-separated)</span>
-              <input
-                value={newTags}
-                onChange={(event) => setNewTags(event.target.value)}
-                placeholder="docs, aws"
-              />
-            </label>
-            <button className="button button-primary" type="submit" disabled={creating}>
-              {creating ? "Creating…" : "Create decoy"}
-            </button>
-          </form>
-        </section>
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              New decoy
+            </CardTitle>
+            <CardDescription>
+              Add a decoy and note where you'll plant it. You can generate its AWS key once it's
+              saved.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="flex flex-col gap-4" onSubmit={(event) => void createToken(event)}>
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-decoy-name">Name</Label>
+                <Input
+                  id="new-decoy-name"
+                  required
+                  value={newName}
+                  onChange={(event) => setNewName(event.target.value)}
+                  placeholder="Docs repo AWS key"
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-decoy-description">Description</Label>
+                <Textarea
+                  id="new-decoy-description"
+                  rows={2}
+                  value={newDescription}
+                  onChange={(event) => setNewDescription(event.target.value)}
+                  placeholder="Optional notes"
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-decoy-location">Location</Label>
+                <LocationSelect
+                  id="new-decoy-location"
+                  value={newPlacementType}
+                  onChange={setNewPlacementType}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-decoy-location-notes">Location notes</Label>
+                <Input
+                  id="new-decoy-location-notes"
+                  value={newPlacementDescription}
+                  onChange={(event) => setNewPlacementDescription(event.target.value)}
+                  placeholder="e.g. README in the docs repo"
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-decoy-tags">Tags (comma-separated)</Label>
+                <Input
+                  id="new-decoy-tags"
+                  value={newTags}
+                  onChange={(event) => setNewTags(event.target.value)}
+                  placeholder="docs, aws"
+                />
+              </div>
+              <Button className="w-full" type="submit" disabled={creating}>
+                {creating ? <Spinner /> : <Plus />}
+                {creating ? "Creating…" : "Create decoy"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
 
-        <section className="card">
-          <div className="card-header">
-            <h2>Decoys</h2>
-            <span className="muted">{tokens.length}</span>
-          </div>
-          <ErrorBanner message={error} onDismiss={() => setError(null)} />
-          {loading ? (
-            <LoadingBlock />
-          ) : tokens.length === 0 ? (
-            <p className="muted">No decoys yet.</p>
-          ) : (
-            <div className="item-list">
-              {tokens.map((token) => (
-                <button
-                  key={token.id}
-                  type="button"
-                  className={`list-item ${token.id === selectedId ? "selected" : ""}`}
-                  onClick={() => setSelectedId(token.id)}
-                >
-                  <span className="list-item-title">{token.name}</span>
-                  <StatusBadge status={token.status} />
-                  <span className="list-item-sub">
-                    {placementLabel(token.placement_type)}
-                    {token.tags.length > 0 ? ` · ${token.tags.join(", ")}` : ""}
-                  </span>
-                </button>
-              ))}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle role="heading" aria-level={2}>
+                Decoys
+              </CardTitle>
+              <span className="text-sm font-medium text-muted-foreground">{tokens.length}</span>
             </div>
-          )}
-        </section>
+          </CardHeader>
+          <CardContent>
+            <ErrorBanner message={error} onDismiss={() => setError(null)} />
+            {loading ? (
+              <div className="flex flex-col gap-2" aria-label="Loading decoys">
+                {[0, 1, 2].map((index) => (
+                  <Skeleton key={index} className="h-16 w-full rounded-xl" />
+                ))}
+              </div>
+            ) : tokens.length === 0 ? (
+              <div className="empty-card">
+                <p className="text-sm text-muted-foreground">No decoys yet.</p>
+              </div>
+            ) : (
+              <div className="item-list">
+                {tokens.map((token) => (
+                  <button
+                    key={token.id}
+                    type="button"
+                    className={`list-item ${token.id === selectedId ? "selected" : ""}`}
+                    onClick={() => setSelectedId(token.id)}
+                  >
+                    <span className="list-item-title">{token.name}</span>
+                    <StatusBadge status={token.status} />
+                    <span className="list-item-sub">
+                      {placementLabel(token.placement_type)}
+                      {token.tags.length > 0 ? ` · ${token.tags.join(", ")}` : ""}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <div className="column">
-        {selected ? (
-          <>
-            <section className="card">
-              <div className="card-header">
-                <div>
-                  <h2>{selected.name}</h2>
-                  <p className="muted">{selected.description || "No description"}</p>
-                </div>
-                <StatusBadge status={selected.status} />
-              </div>
-
-              <dl className="meta-grid">
-                <div>
-                  <dt>Location</dt>
-                  <dd>{placementLabel(selected.placement_type)}</dd>
-                </div>
-                <div>
-                  <dt>Location notes</dt>
-                  <dd>{selected.placement_description || "—"}</dd>
-                </div>
-                <div>
-                  <dt>Tags</dt>
-                  <dd>{selected.tags.length > 0 ? selected.tags.join(", ") : "—"}</dd>
-                </div>
-                <div>
-                  <dt>Created</dt>
-                  <dd>{formatDate(selected.created_at)}</dd>
-                </div>
-              </dl>
-
-              <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
-
-              {editing ? (
-                <form className="stack" onSubmit={(event) => void saveEdit(event)}>
-                  <label className="field">
-                    <span>Name</span>
-                    <input
-                      required
-                      value={editName}
-                      onChange={(event) => setEditName(event.target.value)}
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Description</span>
-                    <textarea
-                      rows={2}
-                      value={editDescription}
-                      onChange={(event) => setEditDescription(event.target.value)}
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Location</span>
-                    <select
-                      value={editPlacementType}
-                      onChange={(event) => setEditPlacementType(event.target.value)}
-                    >
-                      {PLACEMENT_TYPES.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    <span>Location notes</span>
-                    <input
-                      value={editPlacementDescription}
-                      onChange={(event) => setEditPlacementDescription(event.target.value)}
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Tags (comma-separated)</span>
-                    <input value={editTags} onChange={(event) => setEditTags(event.target.value)} />
-                  </label>
-                  <div className="button-row">
-                    <button className="button button-primary" type="submit" disabled={actionBusy}>
-                      {actionBusy ? "Saving…" : "Save changes"}
-                    </button>
-                    <button
-                      className="button button-ghost"
-                      type="button"
-                      onClick={() => setEditing(false)}
-                    >
-                      Cancel
-                    </button>
+        {loading ? (
+          <Card>
+            <CardHeader>
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-4 w-64" />
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 gap-4">
+                {[0, 1, 2, 3].map((index) => (
+                  <div className="flex flex-col gap-1.5" key={index}>
+                    <Skeleton className="h-3 w-20" />
+                    <Skeleton className="h-4 w-28" />
                   </div>
-                </form>
-              ) : (
-                <div className="button-row">
-                  {selected.status === "active" && (
-                    <button
-                      className="button"
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => void updateSelected({ status: "disabled" })}
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <Skeleton className="h-8 w-20" />
+                <Skeleton className="h-8 w-24" />
+              </div>
+            </CardContent>
+          </Card>
+        ) : selected ? (
+          <>
+            <Card>
+              <CardHeader>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <CardTitle
+                      role="heading"
+                      aria-level={2}
+                      className="text-lg font-semibold break-words"
                     >
-                      Disable
-                    </button>
-                  )}
-                  {selected.status === "disabled" && (
-                    <button
-                      className="button"
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => void updateSelected({ status: "active" })}
-                    >
-                      Activate
-                    </button>
-                  )}
-                  {selected.status === "archived" && (
-                    <button
-                      className="button"
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => void updateSelected({ status: "active" })}
-                    >
-                      Restore
-                    </button>
-                  )}
-                  {selected.status !== "archived" && (
-                    <button
-                      className="button button-danger"
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => void updateSelected({ status: "archived" })}
-                    >
-                      Archive
-                    </button>
-                  )}
-                  <button className="button button-ghost" type="button" onClick={startEditing}>
-                    Edit details
-                  </button>
+                      {selected.name}
+                    </CardTitle>
+                    <CardDescription className="mt-1">
+                      {selected.description || "No description"}
+                    </CardDescription>
+                  </div>
+                  <StatusBadge status={selected.status} />
                 </div>
-              )}
-            </section>
+              </CardHeader>
+              <CardContent>
+                <dl className="meta-grid">
+                  <div>
+                    <dt>Location</dt>
+                    <dd>{placementLabel(selected.placement_type)}</dd>
+                  </div>
+                  <div>
+                    <dt>Location notes</dt>
+                    <dd>{selected.placement_description || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Tags</dt>
+                    <dd>{selected.tags.length > 0 ? selected.tags.join(", ") : "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Created</dt>
+                    <dd>{formatDate(selected.created_at)}</dd>
+                  </div>
+                </dl>
+
+                <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
+
+                {editing ? (
+                  <form className="mt-4 flex flex-col gap-4" onSubmit={(event) => void saveEdit(event)}>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="edit-decoy-name">Name</Label>
+                      <Input
+                        id="edit-decoy-name"
+                        required
+                        value={editName}
+                        onChange={(event) => setEditName(event.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="edit-decoy-description">Description</Label>
+                      <Textarea
+                        id="edit-decoy-description"
+                        rows={2}
+                        value={editDescription}
+                        onChange={(event) => setEditDescription(event.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="edit-decoy-location">Location</Label>
+                      <LocationSelect
+                        id="edit-decoy-location"
+                        value={editPlacementType}
+                        onChange={setEditPlacementType}
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="edit-decoy-location-notes">Location notes</Label>
+                      <Input
+                        id="edit-decoy-location-notes"
+                        value={editPlacementDescription}
+                        onChange={(event) => setEditPlacementDescription(event.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="edit-decoy-tags">Tags (comma-separated)</Label>
+                      <Input
+                        id="edit-decoy-tags"
+                        value={editTags}
+                        onChange={(event) => setEditTags(event.target.value)}
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="submit" disabled={actionBusy}>
+                        {actionBusy && <Spinner />}
+                        {actionBusy ? "Saving…" : "Save changes"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        type="button"
+                        onClick={() => setEditing(false)}
+                        disabled={actionBusy}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="button-row">
+                    {selected.status === "active" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={actionBusy}
+                        onClick={() => void updateSelected({ status: "disabled" })}
+                      >
+                        Disable
+                      </Button>
+                    )}
+                    {selected.status === "disabled" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={actionBusy}
+                        onClick={() => void updateSelected({ status: "active" })}
+                      >
+                        Activate
+                      </Button>
+                    )}
+                    {selected.status === "archived" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={actionBusy}
+                        onClick={() => void updateSelected({ status: "active" })}
+                      >
+                        Restore
+                      </Button>
+                    )}
+                    {selected.status !== "archived" && (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        disabled={actionBusy}
+                        onClick={() => void updateSelected({ status: "archived" })}
+                      >
+                        Archive
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="sm" type="button" onClick={startEditing}>
+                      <Edit3 />
+                      Edit details
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
             <CredentialsPanel
               key={selected.id}
@@ -394,13 +493,17 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
             />
           </>
         ) : (
-          <section className="card empty-card">
-            <h2>Select or create a decoy</h2>
-            <p className="muted">
-              Decoys are just notes until you generate a key. Add where you'll plant it, then
-              generate an AWS key.
-            </p>
-          </section>
+          <Card className="empty-card">
+            <CardContent>
+              <CardTitle role="heading" aria-level={2} className="mb-1">
+                Select or create a decoy
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Decoys are just notes until you generate a key. Add where you'll plant it, then
+                generate an AWS key.
+              </p>
+            </CardContent>
+          </Card>
         )}
       </div>
     </div>
@@ -500,126 +603,154 @@ function CredentialsPanel({
   }
 
   return (
-    <section className="card">
-      <div className="card-header">
-        <div>
-          <h2>AWS keys</h2>
-          <p className="muted">Access keys generated for this decoy.</p>
+    <Card>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <CardTitle role="heading" aria-level={2}>
+              AWS keys
+            </CardTitle>
+            <CardDescription className="mt-1">
+              Access keys generated for this decoy.
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            disabled={busy !== null || tokenStatus !== "active"}
+            onClick={() => void provision()}
+          >
+            {busy === "provision" && <Spinner />}
+            {busy === "provision" ? "Generating…" : "Generate AWS key"}
+          </Button>
         </div>
-        <button
-          className="button button-primary"
-          type="button"
-          disabled={busy !== null || tokenStatus !== "active"}
-          onClick={() => void provision()}
-        >
-          {busy === "provision" ? "Generating…" : "Generate AWS key"}
-        </button>
-      </div>
+      </CardHeader>
+      <CardContent>
+        {tokenStatus !== "active" && (
+          <p className="mb-3 text-sm text-muted-foreground">
+            Activate the decoy to generate new keys.
+          </p>
+        )}
 
-      {tokenStatus !== "active" && (
-        <p className="muted">Activate the decoy to generate new keys.</p>
-      )}
+        <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
-      <ErrorBanner message={error} onDismiss={() => setError(null)} />
-      {accessResult && <SecretDisplay result={accessResult} onClose={() => setAccessResult(null)} />}
-
-      {loading ? (
-        <LoadingBlock />
-      ) : credentials.length === 0 ? (
-        <p className="muted">No keys generated yet.</p>
-      ) : (
-        <div className="item-list">
-          {credentials.map((credential) => (
-            <div className="credential-card" key={credential.id}>
-              <div className="card-header">
-                <div>
-                  <strong>Key {credential.generation}</strong>
-                  <div className="muted small">
-                    {credential.credential_type === "aws_iam_access_key"
-                      ? "AWS access key"
-                      : credential.credential_type.replaceAll("_", " ")}
-                  </div>
-                </div>
-                <StatusBadge status={credential.status} />
-              </div>
-              <dl className="meta-grid compact">
-                <div>
-                  <dt>Key ID</dt>
-                  <dd>
-                    <code>{credential.id}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Created</dt>
-                  <dd>{formatDate(credential.provisioned_at)}</dd>
-                </div>
-                {credential.revoked_at && (
+        {loading ? (
+          <div className="flex flex-col gap-2" aria-label="Loading AWS keys">
+            <Skeleton className="h-28 w-full rounded-xl" />
+            <Skeleton className="h-28 w-full rounded-xl" />
+          </div>
+        ) : credentials.length === 0 ? (
+          <div className="empty-card">
+            <p className="text-sm text-muted-foreground">No keys generated yet.</p>
+          </div>
+        ) : (
+          <div className="item-list">
+            {credentials.map((credential) => (
+              <div
+                className="rounded-xl border border-border bg-background p-4"
+                key={credential.id}
+              >
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <dt>Deleted</dt>
-                    <dd>{formatDate(credential.revoked_at)}</dd>
+                    <strong className="font-heading text-sm font-semibold">
+                      Key {credential.generation}
+                    </strong>
+                    <div className="text-xs text-muted-foreground">
+                      {credential.credential_type === "aws_iam_access_key"
+                        ? "AWS access key"
+                        : credential.credential_type.replaceAll("_", " ")}
+                    </div>
                   </div>
-                )}
-              </dl>
-              <div className="button-row">
-                {credential.status !== "failed" && (
-                  <button
-                    className="button button-small"
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => void reveal(credential)}
-                  >
-                    {busy === `reveal-${credential.id}` ? "Showing…" : "Show key"}
-                  </button>
-                )}
-                {credential.status === "active" && (
-                  <>
-                    <button
-                      className="button button-small"
+                  <StatusBadge status={credential.status} />
+                </div>
+                <dl className="meta-grid compact">
+                  <div>
+                    <dt>Key ID</dt>
+                    <dd>
+                      <code>{credential.id}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Created</dt>
+                    <dd>{formatDate(credential.provisioned_at)}</dd>
+                  </div>
+                  {credential.revoked_at && (
+                    <div>
+                      <dt>Deleted</dt>
+                      <dd>{formatDate(credential.revoked_at)}</dd>
+                    </div>
+                  )}
+                </dl>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {credential.status !== "failed" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
                       type="button"
                       disabled={busy !== null}
-                      onClick={() => setPendingAction({ kind: "rotate", credential })}
+                      onClick={() => void reveal(credential)}
                     >
-                      {busy === `rotate-${credential.id}` ? "Replacing…" : "Replace key"}
-                    </button>
-                    <button
-                      className="button button-small button-danger"
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() => setPendingAction({ kind: "revoke", credential })}
-                    >
-                      {busy === `revoke-${credential.id}` ? "Deleting…" : "Delete key"}
-                    </button>
-                  </>
-                )}
+                      {busy === `reveal-${credential.id}` ? <Spinner /> : <Eye />}
+                      {busy === `reveal-${credential.id}` ? "Showing…" : "Show key"}
+                    </Button>
+                  )}
+                  {credential.status === "active" && (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => setPendingAction({ kind: "rotate", credential })}
+                      >
+                        {busy === `rotate-${credential.id}` ? <Spinner /> : <RefreshCw />}
+                        {busy === `rotate-${credential.id}` ? "Replacing…" : "Replace key"}
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => setPendingAction({ kind: "revoke", credential })}
+                      >
+                        {busy === `revoke-${credential.id}` ? <Spinner /> : <Trash2 />}
+                        {busy === `revoke-${credential.id}` ? "Deleting…" : "Delete key"}
+                      </Button>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
 
-      <ConfirmDialog
-        open={pendingAction !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingAction(null);
-        }}
-        title={pendingAction?.kind === "rotate" ? "Replace this AWS key?" : "Delete this AWS key?"}
-        description={
-          pendingAction?.kind === "rotate"
-            ? `Replace key ${pendingAction.credential.generation}? We'll create a new access key and turn off the current one right away.`
-            : `Delete key ${pendingAction?.credential.generation ?? ""}? It will stop working right away. Past activity stays linked to this decoy.`
-        }
-        confirmLabel={pendingAction?.kind === "rotate" ? "Replace key" : "Delete key"}
-        busy={busy !== null}
-        danger={pendingAction?.kind === "revoke"}
-        onConfirm={() => {
-          if (!pendingAction) return;
-          if (pendingAction.kind === "rotate") {
-            void rotate(pendingAction.credential);
-          } else {
-            void revoke(pendingAction.credential);
+        <SecretDialog result={accessResult} onClose={() => setAccessResult(null)} />
+
+        <ConfirmDialog
+          open={pendingAction !== null}
+          onOpenChange={(open) => {
+            if (!open) setPendingAction(null);
+          }}
+          title={
+            pendingAction?.kind === "rotate" ? "Replace this AWS key?" : "Delete this AWS key?"
           }
-        }}
-      />
-    </section>
+          description={
+            pendingAction?.kind === "rotate"
+              ? `Replace key ${pendingAction.credential.generation}? We'll create a new access key and turn off the current one right away.`
+              : `Delete key ${pendingAction?.credential.generation ?? ""}? It will stop working right away. Past activity stays linked to this decoy.`
+          }
+          confirmLabel={pendingAction?.kind === "rotate" ? "Replace key" : "Delete key"}
+          busy={busy !== null}
+          danger={pendingAction?.kind === "revoke"}
+          onConfirm={() => {
+            if (!pendingAction) return;
+            if (pendingAction.kind === "rotate") {
+              void rotate(pendingAction.credential);
+            } else {
+              void revoke(pendingAction.credential);
+            }
+          }}
+        />
+      </CardContent>
+    </Card>
   );
 }

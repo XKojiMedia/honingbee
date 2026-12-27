@@ -49,7 +49,8 @@ describe("ProviderAccountsPage", () => {
     expect(await screen.findByText("Honeytoken account 1")).toBeTruthy();
     expect(screen.getByText("10 of 100 in use")).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText("Status"), "maintenance");
+    await user.click(screen.getByRole("combobox", { name: "Status" }));
+    await user.click(await screen.findByRole("option", { name: "Maintenance" }));
     await waitFor(() =>
       expect(apiMock.updateProviderAccount).toHaveBeenCalledWith("account-1", {
         status: "maintenance",

@@ -113,6 +113,7 @@ describe("HoneytokensPage", () => {
       expect(apiMock.rotateCredential).toHaveBeenCalledWith("org-1", "cred-1"),
     );
     expect(await screen.findByText("rotated-secret")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Done" }));
 
     await user.click(screen.getByRole("button", { name: "Delete key" }));
     expect(await screen.findByText("Delete this AWS key?")).toBeTruthy();

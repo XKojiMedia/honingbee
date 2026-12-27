@@ -46,15 +46,25 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
     honeytokenName: E2E_HONEYTOKEN_NAME,
   });
 
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Show key" }).click();
+  const keyDialog = page.getByRole("dialog");
+  await expect(keyDialog.getByText("AWS key details")).toBeVisible();
+  await expect(keyDialog.getByText(seeded.accessKeyId)).toBeVisible();
+  await expect(keyDialog.getByText("e2e-secret-access-key")).toBeVisible();
+  await keyDialog.getByRole("button", { name: "Done" }).click();
+
   await page.getByRole("tab", { name: "Activity" }).click();
   await expect(page.getByText("ListUsers · IAM")).toBeVisible();
   await expect(page.getByText("ListBuckets · S3")).toBeVisible();
   await expect(page.getByText(seeded.accessKeyId).first()).toBeVisible();
 
-  await page.getByLabel("Result").selectOption("success");
+  await page.getByRole("combobox", { name: "Result" }).click();
+  await page.getByRole("option", { name: "Succeeded" }).click();
   await expect(page.getByText("ListBuckets · S3")).toBeVisible();
   await expect(page.getByText("ListUsers · IAM")).toHaveCount(0);
-  await page.getByLabel("Result").selectOption("all");
+  await page.getByRole("combobox", { name: "Result" }).click();
+  await page.getByRole("option", { name: "All results" }).click();
 
   await page.goto("/settings/account");
   await expect(page.getByText("User profile")).toBeVisible();

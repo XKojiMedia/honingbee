@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Check, Copy, KeyRound } from "lucide-react";
+import { cn } from "cn";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,6 +11,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Spinner } from "@/components/ui/spinner";
 import type { CredentialAccessResult, DetectionIdentifier, SecretValue } from "../api";
 
 export function errorMessage(error: unknown): string {
@@ -21,9 +35,35 @@ export function formatDate(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
+const STATUS_TONES: Record<string, string> = {
+  active: "bg-[var(--hb-success-bg)] text-[var(--hb-success)]",
+  sent: "bg-[var(--hb-success-bg)] text-[var(--hb-success)]",
+  success: "bg-[var(--hb-success-bg)] text-[var(--hb-success)]",
+  disabled: "bg-[var(--hb-warn-bg)] text-[var(--hb-link)]",
+  maintenance: "bg-[var(--hb-warn-bg)] text-[var(--hb-link)]",
+  revoking: "bg-[var(--hb-warn-bg)] text-[var(--hb-link)]",
+  provisioning: "bg-[var(--hb-warn-bg)] text-[var(--hb-link)]",
+  archived: "bg-[var(--hb-danger-bg)] text-[var(--hb-danger)]",
+  revoked: "bg-[var(--hb-danger-bg)] text-[var(--hb-danger)]",
+  failed: "bg-[var(--hb-danger-bg)] text-[var(--hb-danger)]",
+  failure: "bg-[var(--hb-danger-bg)] text-[var(--hb-danger)]",
+  deleted: "bg-[var(--hb-danger-bg)] text-[var(--hb-danger)]",
+  unavailable: "bg-[var(--hb-danger-bg)] text-[var(--hb-danger)]",
+};
+
 export function StatusBadge({ status }: { status: string }) {
-  const tone = status.replace(/[^a-z_]/g, "");
-  return <span className={`badge badge-${tone}`}>{status.replace(/_/g, " ")}</span>;
+  const label = status.replace(/_/g, " ");
+  return (
+    <Badge
+      variant="secondary"
+      className={cn(
+        "shrink-0 border-transparent font-semibold capitalize",
+        STATUS_TONES[status] ?? "bg-muted text-muted-foreground",
+      )}
+    >
+      {label}
+    </Badge>
+  );
 }
 
 export function ErrorBanner({
@@ -35,14 +75,25 @@ export function ErrorBanner({
 }) {
   if (!message) return null;
   return (
-    <div className="banner banner-error" role="alert">
-      <span>{message}</span>
+    <Alert
+      variant="destructive"
+      className="mb-3 flex items-center justify-between gap-3 border-destructive/30 bg-[var(--hb-danger-bg)] py-2 text-[var(--hb-danger)]"
+    >
+      <AlertDescription className="text-sm font-medium text-[var(--hb-danger)]">
+        {message}
+      </AlertDescription>
       {onDismiss && (
-        <button type="button" className="link-button" onClick={onDismiss}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="shrink-0 text-[var(--hb-danger)] hover:bg-destructive/10"
+          onClick={onDismiss}
+        >
           Dismiss
-        </button>
+        </Button>
       )}
-    </div>
+    </Alert>
   );
 }
 
@@ -60,9 +111,16 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
   }
 
   return (
-    <button type="button" className="button button-small button-ghost" onClick={() => void copy()}>
+    <Button
+      type="button"
+      variant="outline"
+      size="xs"
+      className="shrink-0"
+      onClick={() => void copy()}
+    >
+      {copied ? <Check /> : <Copy />}
       {copied ? "Copied" : label}
-    </button>
+    </Button>
   );
 }
 
@@ -72,59 +130,89 @@ function secretLabel(type: string): string {
   return type.replaceAll("_", " ");
 }
 
-export function SecretDisplay({
+export function SecretDialog({
   result,
   onClose,
 }: {
-  result: CredentialAccessResult;
-  onClose?: () => void;
+  result: CredentialAccessResult | null;
+  onClose: () => void;
 }) {
-  const rows: Array<{ type: string; label: string; value: string }> = [
-    ...result.detectionIdentifiers.map((identifier: DetectionIdentifier) => ({
-      type: identifier.type,
-      label: secretLabel(identifier.type),
-      value: identifier.value,
-    })),
-    ...result.secrets.map((secret: SecretValue) => ({
-      type: secret.type,
-      label: secretLabel(secret.type),
-      value: secret.value,
-    })),
-  ];
+  const rows: Array<{ type: string; label: string; value: string }> = result
+    ? [
+        ...result.detectionIdentifiers.map((identifier: DetectionIdentifier) => ({
+          type: identifier.type,
+          label: secretLabel(identifier.type),
+          value: identifier.value,
+        })),
+        ...result.secrets.map((secret: SecretValue) => ({
+          type: secret.type,
+          label: secretLabel(secret.type),
+          value: secret.value,
+        })),
+      ]
+    : [];
 
   return (
-    <div className="secret-card">
-      <div className="secret-card-header">
-        <div>
-          <strong>AWS key details</strong>
-          <p className="muted">
-            Key <code>{result.credential.id}</code> · version {result.credential.generation}. Copy
-            these values and store them somewhere safe. Showing a key is recorded in the audit log.
-          </p>
-        </div>
-        {onClose && (
-          <button type="button" className="button button-small button-ghost" onClick={onClose}>
-            Close
-          </button>
-        )}
-      </div>
-      <div className="secret-rows">
-        {rows.map((row) => (
-          <div className="secret-row" key={`${row.type}-${row.value}`}>
-            <span className="secret-label">{row.label}</span>
-            <code className="secret-value">{row.value}</code>
-            <CopyButton value={row.value} />
+    <Dialog
+      open={result !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/25 text-foreground">
+              <KeyRound className="size-5" aria-hidden="true" />
+            </span>
+            <div>
+              <DialogTitle>AWS key details</DialogTitle>
+              {result && (
+                <DialogDescription className="mt-1">
+                  Key <code>{result.credential.id}</code> · version {result.credential.generation}
+                </DialogDescription>
+              )}
+            </div>
           </div>
-        ))}
-      </div>
-    </div>
+        </DialogHeader>
+        {result && (
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-muted-foreground">
+              Copy these values and store them somewhere safe. Showing a key is recorded in the
+              audit log.
+            </p>
+            {rows.map((row) => (
+              <div
+                key={`${row.type}-${row.value}`}
+                className="rounded-xl border border-[#e8c26a] bg-[var(--hb-wax)]/70 p-3"
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold tracking-wide text-[var(--hb-link)] uppercase">
+                    {row.label}
+                  </span>
+                  <CopyButton value={row.value} />
+                </div>
+                <code className="block break-all rounded-lg border border-[#e8c26a] bg-white px-3 py-2 text-sm text-foreground">
+                  {row.value}
+                </code>
+              </div>
+            ))}
+          </div>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>
+            Done
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 export function LoadingBlock({ label = "Loading…" }: { label?: string }) {
   return (
     <div className="loading-block" role="status" aria-live="polite">
-      <span className="spinner" aria-hidden="true" />
+      <Spinner className="size-4" />
       {label}
     </div>
   );
@@ -163,6 +251,7 @@ export function ConfirmDialog({
             disabled={busy}
             onClick={onConfirm}
           >
+            {busy && <Spinner className="size-3.5" />}
             {busy ? "Working…" : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -7,6 +7,9 @@ import {
   useSetActiveOrganization,
 } from "@better-auth-ui/react/plugins/organization";
 import { Shield } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "./api";
 import { Auth } from "./components/auth/auth";
 import { Organization } from "./components/auth/organization/organization";
@@ -77,6 +80,54 @@ function NotFound() {
   );
 }
 
+function WorkspaceSkeleton() {
+  return (
+    <div className="page-grid" aria-label="Loading workspace">
+      <div className="column">
+        <div className="card flex flex-col gap-4">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-4 w-64" />
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
+          <Skeleton className="h-9 w-full" />
+        </div>
+        <div className="card flex flex-col gap-3">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-16 w-full rounded-xl" />
+          <Skeleton className="h-16 w-full rounded-xl" />
+        </div>
+      </div>
+      <div className="column">
+        <div className="card flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-6 w-44" />
+              <Skeleton className="h-4 w-56" />
+            </div>
+            <Skeleton className="h-5 w-16 rounded-full" />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            {[0, 1, 2, 3].map((index) => (
+              <div key={index} className="flex flex-col gap-1.5">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-4 w-24" />
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Skeleton className="h-8 w-20" />
+            <Skeleton className="h-8 w-24" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Topbar({
   admin = false,
   pathname,
@@ -109,14 +160,19 @@ function Topbar({
             <span className="muted small">Admin</span>
           ) : null
         ) : (
-          <OrganizationSwitcher align="start" hidePersonal />
+          <OrganizationSwitcher
+            align="start"
+            sideOffset={8}
+            hidePersonal
+            className="h-9 gap-2 rounded-lg px-2.5"
+          />
         )}
       </div>
       <div className="topbar-right">
         {admin ? (
-          <AppLink href="/" className="button button-small button-ghost">
-            Workspace
-          </AppLink>
+          <Button variant="ghost" size="sm" asChild>
+            <AppLink href="/">Workspace</AppLink>
+          </Button>
         ) : (
           <nav className="topnav" aria-label="Primary">
             <AppLink
@@ -144,7 +200,12 @@ function Topbar({
             )}
           </nav>
         )}
-        <UserButton size="icon" align="end" links={adminLinks} />
+        <UserButton
+          size="icon"
+          align="end"
+          className="size-9 rounded-lg"
+          links={adminLinks}
+        />
       </div>
     </header>
   );
@@ -311,7 +372,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
       <main className="content">
         <ErrorBanner message={workspaceError} onDismiss={() => setWorkspaceError(null)} />
         {organizationsPending ? (
-          <LoadingBlock />
+          <WorkspaceSkeleton />
         ) : activeOrg ? (
           <>
             <div className="org-heading">
@@ -320,55 +381,42 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
                 <span className="muted small">Signed in as {session?.user.email}</span>
               </div>
               <div className="header-actions">
-                <AppLink href="/settings/organizations" className="button button-small button-ghost">
-                  Organizations
-                </AppLink>
-                <AppLink href="/organization/people" className="button button-small button-ghost">
-                  People &amp; invites
-                </AppLink>
+                <Button variant="outline" size="sm" asChild>
+                  <AppLink href="/settings/organizations">Organizations</AppLink>
+                </Button>
+                <Button variant="outline" size="sm" asChild>
+                  <AppLink href="/organization/people">People &amp; invites</AppLink>
+                </Button>
               </div>
             </div>
-            <div className="workspace-tabs tabs" role="tablist" aria-label="Organization workspace views">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={workspaceTab === "honeytokens"}
-                className={workspaceTab === "honeytokens" ? "active" : ""}
-                onClick={() => setWorkspaceTab("honeytokens")}
-              >
-                Decoys
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={workspaceTab === "events"}
-                className={workspaceTab === "events" ? "active" : ""}
-                onClick={() => setWorkspaceTab("events")}
-              >
-                Activity
-              </button>
-            </div>
-            {workspaceTab === "honeytokens" ? (
-              <HoneytokensPage key={activeOrg.id} organizationId={activeOrg.id} />
-            ) : (
-              <EventsPanel key={`events-${activeOrg.id}`} organizationId={activeOrg.id} />
-            )}
+            <Tabs
+              value={workspaceTab}
+              onValueChange={(value) => setWorkspaceTab(value as "honeytokens" | "events")}
+              className="gap-4"
+            >
+              <TabsList>
+                <TabsTrigger value="honeytokens">Decoys</TabsTrigger>
+                <TabsTrigger value="events">Activity</TabsTrigger>
+              </TabsList>
+              <TabsContent value="honeytokens" className="mt-0">
+                <HoneytokensPage key={activeOrg.id} organizationId={activeOrg.id} />
+              </TabsContent>
+              <TabsContent value="events" className="mt-0">
+                <EventsPanel key={`events-${activeOrg.id}`} organizationId={activeOrg.id} />
+              </TabsContent>
+            </Tabs>
           </>
         ) : (
           <>
-            <section className="card narrow-card">
+            <div className="card narrow-card">
               <h2>Create your first organization</h2>
               <p className="muted">
                 Create an organization to start planting decoys and generating AWS keys.
               </p>
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => setShowCreateOrg(true)}
-              >
+              <Button type="button" onClick={() => setShowCreateOrg(true)}>
                 Create organization
-              </button>
-            </section>
+              </Button>
+            </div>
             <CreateOrganizationDialog open={showCreateOrg} onOpenChange={setShowCreateOrg} />
           </>
         )}

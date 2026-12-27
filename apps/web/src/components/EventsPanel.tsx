@@ -1,7 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import { api, type SecurityEvent } from "../api";
-import { errorMessage, ErrorBanner, formatDate, LoadingBlock, StatusBadge } from "./Common";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { errorMessage, ErrorBanner, formatDate, StatusBadge } from "./Common";
 
 const AUTO_REFRESH_MS = 30_000;
 
@@ -77,105 +95,149 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
   }, [events, outcome, query]);
 
   return (
-    <section className="card events-panel">
-      <div className="card-header">
-        <div>
-          <h2>Activity</h2>
-          <p className="muted">
-            Recent uses of your decoy keys. Refreshes automatically every 30 seconds.
-          </p>
+    <Card>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <CardTitle role="heading" aria-level={2}>
+              Activity
+            </CardTitle>
+            <CardDescription className="mt-1">
+              Recent uses of your decoy keys. Refreshes automatically every 30 seconds.
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={refreshing}
+            onClick={() => void load({ silent: true })}
+          >
+            {refreshing ? <Spinner /> : <RefreshCw />}
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </Button>
         </div>
-        <button
-          type="button"
-          className="button button-small"
-          disabled={refreshing}
-          onClick={() => void load({ silent: true })}
-        >
-          <RefreshCw className={`icon ${refreshing ? "spin" : ""}`} aria-hidden="true" />
-          {refreshing ? "Refreshing…" : "Refresh"}
-        </button>
-      </div>
+      </CardHeader>
 
-      <div className="events-toolbar">
-        <label className="search-field">
-          <span className="sr-only">Search activity</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search action, decoy, key, IP…"
-          />
-        </label>
-        <label className="inline-field">
-          <span>Result</span>
-          <select value={outcome} onChange={(event) => setOutcome(event.target.value)}>
-            <option value="all">All results</option>
-            <option value="success">Succeeded</option>
-            <option value="failure">Failed</option>
-            <option value="unknown">Unknown</option>
-          </select>
-        </label>
-        <span className="muted small events-count">
-          {filtered.length} of {events.length}
-          {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ""}
-        </span>
-      </div>
-
-      <ErrorBanner message={error} onDismiss={() => setError(null)} />
-      {loading && events.length === 0 ? (
-        <LoadingBlock />
-      ) : events.length === 0 ? (
-        <div className="empty-card">
-          <p className="muted">No activity yet.</p>
-          <p className="muted small">
-            Once a planted key is used, activity usually appears here within 5–15 minutes.
-          </p>
+      <CardContent>
+        <div className="events-toolbar">
+          <div className="relative min-w-[220px] flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="activity-search"
+              aria-label="Search activity"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search action, decoy, key, IP…"
+              className="bg-card pl-9"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Result</span>
+            <Select value={outcome} onValueChange={setOutcome}>
+              <SelectTrigger aria-label="Result" size="sm" className="w-36">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All results</SelectItem>
+                <SelectItem value="success">Succeeded</SelectItem>
+                <SelectItem value="failure">Failed</SelectItem>
+                <SelectItem value="unknown">Unknown</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <span className="events-count text-xs text-muted-foreground">
+            {filtered.length} of {events.length}
+            {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ""}
+          </span>
         </div>
-      ) : filtered.length === 0 ? (
-        <p className="muted">No activity matches the current filters.</p>
-      ) : (
-        <div className="item-list">
-          {filtered.map((event) => {
-            const service = serviceLabel(event.service);
-            return (
-              <div className="credential-card" key={event.id}>
-                <div className="card-header">
-                  <div>
-                    <strong>
-                      {event.operation ?? "Unknown action"}
-                      {service ? ` · ${service}` : ""}
-                    </strong>
-                    <div className="muted small">
-                      {event.honeytoken_name ?? "Unknown decoy"} · {formatDate(event.occurred_at)}
-                    </div>
+
+        <ErrorBanner message={error} onDismiss={() => setError(null)} />
+        {loading && events.length === 0 ? (
+          <div className="flex flex-col gap-3" aria-label="Loading activity">
+            {[0, 1, 2].map((index) => (
+              <div key={index} className="rounded-xl border border-border bg-background p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-col gap-2">
+                    <Skeleton className="h-4 w-44" />
+                    <Skeleton className="h-3 w-56" />
                   </div>
-                  {event.outcome && <StatusBadge status={event.outcome} />}
+                  <Skeleton className="h-5 w-16 rounded-full" />
                 </div>
-                <dl className="meta-grid compact">
-                  <div>
-                    <dt>Key ID</dt>
-                    <dd>
-                      <code>{event.access_key_id ?? "—"}</code>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>IP address</dt>
-                    <dd>{event.source_ip ?? "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Region</dt>
-                    <dd>{event.region ?? "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Error</dt>
-                    <dd>{event.error_code ?? "—"}</dd>
-                  </div>
-                </dl>
+                <div className="mt-4 grid grid-cols-2 gap-4">
+                  {[0, 1, 2, 3].map((cell) => (
+                    <div key={cell} className="flex flex-col gap-1.5">
+                      <Skeleton className="h-3 w-16" />
+                      <Skeleton className="h-4 w-24" />
+                    </div>
+                  ))}
+                </div>
               </div>
-            );
-          })}
-        </div>
-      )}
-    </section>
+            ))}
+          </div>
+        ) : events.length === 0 ? (
+          <div className="empty-card">
+            <p className="text-sm font-medium">No activity yet.</p>
+            <p className="text-sm text-muted-foreground">
+              Once a planted key is used, activity usually appears here within 5–15 minutes.
+            </p>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="empty-card">
+            <p className="text-sm text-muted-foreground">No activity matches the current filters.</p>
+          </div>
+        ) : (
+          <div className="item-list">
+            {filtered.map((event) => {
+              const service = serviceLabel(event.service);
+              return (
+                <div
+                  className="rounded-xl border border-border bg-background p-4 transition-colors hover:border-[#cfc4b2]"
+                  key={event.id}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <strong className="font-heading text-sm font-semibold">
+                        {event.operation ?? "Unknown action"}
+                        {service ? ` · ${service}` : ""}
+                      </strong>
+                      <div className="text-xs text-muted-foreground">
+                        {event.honeytoken_name ?? "Unknown decoy"} ·{" "}
+                        {formatDate(event.occurred_at)}
+                      </div>
+                    </div>
+                    {event.outcome && <StatusBadge status={event.outcome} />}
+                  </div>
+                  <dl className="meta-grid compact">
+                    <div>
+                      <dt>Key ID</dt>
+                      <dd>
+                        <code>{event.access_key_id ?? "—"}</code>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>IP address</dt>
+                      <dd>{event.source_ip ?? "—"}</dd>
+                    </div>
+                    <div>
+                      <dt>Region</dt>
+                      <dd>{event.region ?? "—"}</dd>
+                    </div>
+                    <div>
+                      <dt>Error</dt>
+                      <dd>{event.error_code ?? "—"}</dd>
+                    </div>
+                  </dl>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -25,11 +25,14 @@ Keep the current custom React + Vite UI for Phase 2 testing and validation. Defe
   - `/settings/account`, `/settings/security`, `/settings/organizations` — profile, password/session security, organization list and pending user invitations.
   - `/organization/settings`, `/organization/people` — active organization profile/danger zone, members, and invitations.
   - Header organization switcher and user menu replace the previous custom controls.
-- Retained and polished custom domain screens for honeytokens, credentials, and platform-admin provider accounts:
-  - Honeytoken workspace and detection events are now separate organization tabs.
-  - Event list supports search, outcome filtering, manual refresh, and 30-second auto-refresh.
-  - Rotate/revoke actions use an accessible confirmation dialog instead of `window.confirm`.
-  - Improved loading/error/empty states, responsive layout, focus-visible styles, reduced-motion handling, and sticky application header.
+- Retained the custom domain screen layouts for honeytokens, credentials, and platform-admin provider accounts, but migrated their controls and surfaces to shadcn primitives (`Card`, `Button`, `Input`, `Textarea`, `Label`, `Select`, `Tabs`, `Dialog`, `Badge`, `Skeleton`, `Spinner`):
+  - Honeytoken workspace and detection events are now separate shadcn `Tabs` views in the organization workspace.
+  - Event list supports search, outcome filtering (`Select`), manual refresh, and 30-second auto-refresh.
+  - "Show key" / key creation results open in a shadcn `Dialog` with copy actions and a blurred overlay instead of an inline card.
+  - Rotate/revoke actions use an accessible `AlertDialog` instead of `window.confirm`.
+  - Loading states use animated `Skeleton` placeholders and `Spinner` icons in buttons/status areas; error banners use shadcn `Alert` with `Badge` status pills.
+  - Fixed header organization switcher alignment (removed conflicting global paragraph margins and standardized 36px controls) and elevated dropdown/select styling with collision padding on mobile.
+  - Improved responsive layout, focus-visible styles, reduced-motion handling, and sticky application header.
   - Rewrote customer-facing copy in plain language and sentence case: "decoy" instead of "honeytoken", "AWS keys" / "Activity" instead of credential/detection jargon, provider-neutral "cloud accounts" on the admin page (AWS remains the only supported provider today), plain action labels (Generate/Show/Replace/Delete key), and outcome/error copy that says what happened and what to do next.
 - Added frontend component tests (Vitest + jsdom + Testing Library) for auth routing, workspace/events tabs, honeytoken creation/credential reveal/rotate/revoke confirmation, event filtering, and provider-account management.
 - Kept the separate frontend/API subdomain deployment layout (`honingbee.xkoji.dev` → `honingbee-api.xkoji.dev`). The domains are same-site, so credentialed CORS and Better Auth cookie settings continue to work without change.

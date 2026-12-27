@@ -57,11 +57,13 @@ describe("EventsPanel", () => {
     expect(await screen.findByText(/ListUsers/)).toBeTruthy();
     expect(screen.getByText(/ListBuckets/)).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText("Result"), "success");
+    await user.click(screen.getByRole("combobox", { name: "Result" }));
+    await user.click(await screen.findByRole("option", { name: "Succeeded" }));
     expect(screen.queryByText(/ListUsers/)).toBeNull();
     expect(screen.getByText(/ListBuckets/)).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText("Result"), "all");
+    await user.click(screen.getByRole("combobox", { name: "Result" }));
+    await user.click(await screen.findByRole("option", { name: "All results" }));
     await user.type(screen.getByLabelText("Search activity"), "Docs token");
     expect(screen.getByText(/ListUsers/)).toBeTruthy();
     expect(screen.queryByText(/ListBuckets/)).toBeNull();
