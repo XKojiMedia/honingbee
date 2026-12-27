@@ -17,7 +17,7 @@ RUN pnpm install --frozen-lockfile
 
 COPY apps/web apps/web
 
-ARG VITE_API_URL=https://honingbee-api.xkoji.dev
+ARG VITE_API_URL=https://api.honingbee.com
 ENV VITE_API_URL=${VITE_API_URL}
 
 RUN pnpm --filter @honingbee/web build

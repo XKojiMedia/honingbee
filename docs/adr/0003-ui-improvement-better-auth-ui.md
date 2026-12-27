@@ -35,7 +35,7 @@ Keep the current custom React + Vite UI for Phase 2 testing and validation. Defe
   - Improved responsive layout, focus-visible styles, reduced-motion handling, and sticky application header.
   - Rewrote customer-facing copy in plain language and sentence case: "decoy" instead of "honeytoken", "AWS keys" / "Activity" instead of credential/detection jargon, provider-neutral "cloud accounts" on the admin page (AWS remains the only supported provider today), plain action labels (Generate/Show/Replace/Delete key), and outcome/error copy that says what happened and what to do next.
 - Added frontend component tests (Vitest + jsdom + Testing Library) for auth routing, workspace/events tabs, honeytoken creation/credential reveal/rotate/revoke confirmation, event filtering, and provider-account management.
-- Kept the separate frontend/API subdomain deployment layout (`honingbee.xkoji.dev` → `honingbee-api.xkoji.dev`). The domains are same-site, so credentialed CORS and Better Auth cookie settings continue to work without change.
+- Kept the separate frontend/API subdomain deployment layout (now `honingbee.com` → `api.honingbee.com`; originally `honingbee.xkoji.dev` → `honingbee-api.xkoji.dev`). The domains are same-site, so credentialed CORS and Better Auth cookie settings continue to work without change.
 
 ## Still deferred
 

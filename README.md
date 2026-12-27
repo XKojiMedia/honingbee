@@ -166,8 +166,8 @@ The repository includes a root `Dockerfile` for the API (runs `pnpm start:deploy
 **Frontend application**
 
 1. Create a second Dokploy application from this repository using Dockerfile path `apps/web/Dockerfile` (build context repo root), exposing port `80`. The tenant workspace is served at `/`; platform administration (provider accounts, platform admins only) is a separate view at `/admin`.
-2. Set the build argument `VITE_API_URL=https://honingbee-api.xkoji.dev` (default in the web Dockerfile; override for other environments) and assign it a frontend domain such as `https://honingbee.xkoji.dev`.
-3. Set the API's `WEB_ORIGINS` to that frontend origin (`https://honingbee.xkoji.dev`) and redeploy the API so CORS and Better Auth trusted origins allow browser sign-up/sign-in. Prefer frontend and API on subdomains of the same registrable domain (e.g. `*.xkoji.dev`) so session cookies work with `SameSite=Lax`; if they must be on different sites, adjust cookie/trusted-origin settings accordingly.
+2. Set the build argument `VITE_API_URL=https://api.honingbee.com` (default in the web Dockerfile; override for other environments) and assign a frontend domain such as `https://honingbee.com`.
+3. Set the API's `WEB_ORIGINS` to that frontend origin (`https://honingbee.com`) and redeploy the API so CORS and Better Auth trusted origins allow browser sign-up/sign-in. Prefer frontend and API on subdomains of the same registrable domain (e.g. `*.honingbee.com`) so session cookies work with `SameSite=Lax`; if they must be on different sites, adjust cookie/trusted-origin settings accordingly.
 4. Local build check: `pnpm build:web` (outputs `apps/web/dist`).
 
 **Detection worker application**
