@@ -3,6 +3,11 @@ import type { Database, Honeytoken, HoneytokenStatus, HoneytokenUpdate } from "@
 import { recordAudit } from "../audit";
 import type { OrganizationAuthorizer, TenantActor } from "../authorization";
 import { NotFoundError, ValidationError } from "../errors";
+import {
+  emitPlatformEvent,
+  noopPlatformEventSink,
+  type PlatformEventSink,
+} from "../platform-events";
 
 const HONEYTOKEN_STATUSES: readonly HoneytokenStatus[] = ["active", "disabled", "archived"];
 
@@ -27,6 +32,7 @@ export class HoneytokenService {
   constructor(
     private readonly db: Kysely<Database>,
     private readonly authorizer: OrganizationAuthorizer,
+    private readonly platformEvents: PlatformEventSink = noopPlatformEventSink,
   ) {}
 
   async create(actor: TenantActor, input: CreateHoneytokenInput): Promise<Honeytoken> {
@@ -60,6 +66,15 @@ export class HoneytokenService {
       sourceIp: actor.sourceIp,
       userAgent: actor.userAgent,
       metadata: { name },
+    });
+
+    emitPlatformEvent(this.platformEvents, {
+      type: "honeytoken.created",
+      occurredAt: new Date().toISOString(),
+      organizationId: actor.organizationId,
+      honeytokenId: honeytoken.id,
+      name: honeytoken.name,
+      actorUserId: actor.userId,
     });
 
     return honeytoken;

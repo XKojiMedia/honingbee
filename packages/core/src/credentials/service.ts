@@ -3,6 +3,11 @@ import type { Credential, Database } from "@honingbee/database";
 import { recordAudit } from "../audit";
 import type { CredentialAction, OrganizationAuthorizer, TenantActor } from "../authorization";
 import { ConflictError, NotFoundError, ProviderOperationError } from "../errors";
+import {
+  emitPlatformEvent,
+  noopPlatformEventSink,
+  type PlatformEventSink,
+} from "../platform-events";
 import type { ProviderRegistry } from "../providers/registry";
 import type {
   CredentialComponentValue,
@@ -41,6 +46,7 @@ export class CredentialService {
     private readonly authorizer: OrganizationAuthorizer,
     private readonly providerRegistry: ProviderRegistry,
     private readonly keyring: CredentialKeyring,
+    private readonly platformEvents: PlatformEventSink = noopPlatformEventSink,
   ) {}
 
   async create(
@@ -196,6 +202,16 @@ export class CredentialService {
         accountId: credential.provider_account_id,
         generation: activated.credential.generation,
       },
+    });
+
+    emitPlatformEvent(this.platformEvents, {
+      type: "credential.provisioned",
+      occurredAt: new Date().toISOString(),
+      organizationId: actor.organizationId,
+      honeytokenId,
+      credentialId: activated.credential.id,
+      credentialType: activated.credential.credential_type,
+      actorUserId: actor.userId,
     });
 
     return activated;

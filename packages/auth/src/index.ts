@@ -5,6 +5,7 @@ export {
   createAuth,
   type Auth,
   type CreateAuthOptions,
+  type CreatedUserInfo,
   type InvitationEmailData,
 } from "./auth";
 export {

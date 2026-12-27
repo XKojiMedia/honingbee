@@ -15,6 +15,7 @@ import {
   SecurityEventService,
   type CredentialKeyring,
   type PlatformAdminAuthorizer,
+  type PlatformEventSink,
 } from "@honingbee/core";
 import type { Database } from "@honingbee/database";
 import { ZodError } from "zod";
@@ -31,6 +32,7 @@ export interface AppDependencies {
   platformAdminUserIds: string[];
   credentialKeyring: CredentialKeyring;
   providerRegistry?: ProviderRegistry;
+  platformEventSink?: PlatformEventSink;
   webOrigins?: string[];
   logger?: boolean;
 }
@@ -72,12 +74,18 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   app.decorate("providerRegistry", providerRegistry);
   app.decorate(
     "honeytokenService",
-    new HoneytokenService(deps.db, organizationAuthorizer),
+    new HoneytokenService(deps.db, organizationAuthorizer, deps.platformEventSink),
   );
   app.decorate("providerAccountService", new ProviderAccountService(deps.db, platformAdminAuthorizer));
   app.decorate(
     "credentialService",
-    new CredentialService(deps.db, organizationAuthorizer, providerRegistry, deps.credentialKeyring),
+    new CredentialService(
+      deps.db,
+      organizationAuthorizer,
+      providerRegistry,
+      deps.credentialKeyring,
+      deps.platformEventSink,
+    ),
   );
   app.decorate(
     "securityEventService",

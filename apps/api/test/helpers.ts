@@ -7,8 +7,10 @@ import {
   DatabaseAccountAllocator,
   ProviderRegistry,
   createCredentialKeyring,
+  emitPlatformEvent,
   type CredentialKeyring,
   type CredentialProvider,
+  type PlatformEventSink,
 } from "@honingbee/core";
 import { createDatabase, migrateToLatest, type Database } from "@honingbee/database";
 import { AWS_PROVIDER_CODE } from "@honingbee/providers-aws";
@@ -104,6 +106,7 @@ export interface CreateTestContextOptions {
   platformAdminUserIds?: string[];
   credentialProvider?: CredentialProvider;
   credentialKeyring?: CredentialKeyring;
+  platformEventSink?: PlatformEventSink;
   accountAllocationMaxUtilization?: number;
   webOrigins?: string[];
 }
@@ -124,6 +127,15 @@ export async function createTestContext(options: CreateTestContextOptions = {}):
     secret: TEST_SECRET,
     baseURL: TEST_BASE_URL,
     trustedOrigins: webOrigins,
+    onUserCreated: (user) => {
+      emitPlatformEvent(options.platformEventSink, {
+        type: "user.signed_up",
+        occurredAt: new Date().toISOString(),
+        userId: user.id,
+        email: user.email,
+        name: user.name,
+      });
+    },
   });
 
   const providerRegistry = new ProviderRegistry();
@@ -141,6 +153,7 @@ export async function createTestContext(options: CreateTestContextOptions = {}):
     auth,
     platformAdminUserIds: options.platformAdminUserIds ?? [],
     providerRegistry,
+    platformEventSink: options.platformEventSink,
     credentialKeyring: options.credentialKeyring ?? testCredentialKeyring(),
     webOrigins,
     logger: process.env.TEST_LOG === "1",

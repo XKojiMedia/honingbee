@@ -44,12 +44,20 @@ export type InvitationEmailData = {
   inviter: { user: { name: string; email: string } };
 };
 
+export interface CreatedUserInfo {
+  id: string;
+  email: string;
+  name: string | null;
+}
+
 export interface CreateAuthOptions {
   database: Pool;
   secret: string;
   baseURL: string;
   trustedOrigins?: string[];
   sendInvitationEmail?: (data: InvitationEmailData) => Promise<void>;
+  /** Fire-and-forget hook; must not block or fail user creation. */
+  onUserCreated?: (user: CreatedUserInfo) => void;
 }
 
 export function createAuth(options: CreateAuthOptions) {
@@ -61,6 +69,28 @@ export function createAuth(options: CreateAuthOptions) {
     emailAndPassword: {
       enabled: true,
     },
+    databaseHooks: options.onUserCreated
+      ? {
+          user: {
+            create: {
+              after: async (user) => {
+                try {
+                  const result: unknown = options.onUserCreated?.({
+                    id: user.id,
+                    email: user.email,
+                    name: user.name ?? null,
+                  });
+                  if (result && typeof (result as { then?: unknown }).then === "function") {
+                    void Promise.resolve(result).catch(() => {});
+                  }
+                } catch {
+                  // Best effort: never fail user creation because of a sink callback.
+                }
+              },
+            },
+          },
+        }
+      : undefined,
     plugins: [
       organization({
         ac,

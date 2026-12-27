@@ -1,5 +1,49 @@
 import { z } from "zod";
 
+const discordWebhookUrlSchema = z
+  .string()
+  .optional()
+  .transform((value, ctx) => {
+    const trimmed = value?.trim();
+    if (!trimmed) return undefined;
+
+    let url: URL;
+    try {
+      url = new URL(trimmed);
+    } catch {
+      ctx.addIssue({
+        code: "custom",
+        message: "must be a valid https://discord.com/api/webhooks/... URL",
+      });
+      return z.NEVER;
+    }
+
+    const hostAllowed =
+      url.hostname === "discord.com" ||
+      url.hostname.endsWith(".discord.com") ||
+      url.hostname === "discordapp.com" ||
+      url.hostname.endsWith(".discordapp.com");
+    const valid =
+      url.protocol === "https:" &&
+      hostAllowed &&
+      url.username === "" &&
+      url.password === "" &&
+      url.port === "" &&
+      url.search === "" &&
+      url.hash === "" &&
+      /^\/api\/webhooks\/[^/]+\/[^/]+$/.test(url.pathname);
+
+    if (!valid) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "must be an https://discord.com/api/webhooks/... URL without credentials, port, query, or fragment",
+      });
+      return z.NEVER;
+    }
+    return trimmed;
+  });
+
 const configSchema = z.object({
   DATABASE_URL: z.string().min(1),
   BETTER_AUTH_SECRET: z.string().min(32),
@@ -26,6 +70,7 @@ const configSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   LOG_LEVEL: z.string().default("info"),
   ACCOUNT_ALLOCATION_MAX_UTILIZATION: z.coerce.number().positive().max(1).default(0.9),
+  PLATFORM_ADMIN_DISCORD_WEBHOOK_URL: discordWebhookUrlSchema,
 });
 
 export type Config = z.infer<typeof configSchema>;

@@ -1,8 +1,11 @@
 import { createAuth } from "@honingbee/auth";
 import {
   DatabaseAccountAllocator,
+  DiscordWebhookPlatformEventSink,
   ProviderRegistry,
+  emitPlatformEvent,
   loadCredentialKeyringFromEnv,
+  noopPlatformEventSink,
 } from "@honingbee/core";
 import { createDatabase } from "@honingbee/database";
 import {
@@ -15,11 +18,25 @@ import { loadConfig } from "./config";
 
 const config = loadConfig();
 const { db, pool } = createDatabase(config.DATABASE_URL);
+const platformEventSink = config.PLATFORM_ADMIN_DISCORD_WEBHOOK_URL
+  ? new DiscordWebhookPlatformEventSink({
+      webhookUrl: config.PLATFORM_ADMIN_DISCORD_WEBHOOK_URL,
+    })
+  : noopPlatformEventSink;
 const auth = createAuth({
   database: pool,
   secret: config.BETTER_AUTH_SECRET,
   baseURL: config.BETTER_AUTH_URL,
   trustedOrigins: config.WEB_ORIGINS,
+  onUserCreated: (user) => {
+    emitPlatformEvent(platformEventSink, {
+      type: "user.signed_up",
+      occurredAt: new Date().toISOString(),
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+    });
+  },
 });
 
 const providerRegistry = new ProviderRegistry();
@@ -49,6 +66,7 @@ const app = buildApp({
   platformAdminUserIds: config.PLATFORM_ADMIN_USER_IDS,
   providerRegistry,
   credentialKeyring,
+  platformEventSink,
   webOrigins: config.WEB_ORIGINS,
   logger: true,
 });

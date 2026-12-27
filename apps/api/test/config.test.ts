@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { loadConfig } from "../src/config";
+
+const baseEnv = {
+  DATABASE_URL: "postgres://localhost/honingbee",
+  BETTER_AUTH_SECRET: "0123456789abcdef0123456789abcdef",
+  BETTER_AUTH_URL: "http://localhost:3000",
+};
+
+describe("API config", () => {
+  it("accepts a valid Discord webhook URL", () => {
+    const config = loadConfig({
+      ...baseEnv,
+      PLATFORM_ADMIN_DISCORD_WEBHOOK_URL:
+        " https://discord.com/api/webhooks/123456789/secret-token ",
+    });
+    expect(config.PLATFORM_ADMIN_DISCORD_WEBHOOK_URL).toBe(
+      "https://discord.com/api/webhooks/123456789/secret-token",
+    );
+  });
+
+  it("rejects malformed webhook URLs without including the token in the error", () => {
+    const secretToken = "super-secret-webhook-token";
+    let message = "";
+    try {
+      loadConfig({
+        ...baseEnv,
+        PLATFORM_ADMIN_DISCORD_WEBHOOK_URL: `discord.com/api/webhooks/123/${secretToken}`,
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toContain("PLATFORM_ADMIN_DISCORD_WEBHOOK_URL");
+    expect(message).not.toContain(secretToken);
+  });
+
+  it("rejects webhook URLs with credentials, ports, queries, or non-Discord hosts", () => {
+    for (const value of [
+      "https://user:secret@discord.com/api/webhooks/1/2",
+      "https://discord.com:8443/api/webhooks/1/2",
+      "https://discord.com/api/webhooks/1/2?wait=true",
+      "https://evil.example/api/webhooks/1/2",
+      "http://discord.com/api/webhooks/1/2",
+    ]) {
+      expect(() =>
+        loadConfig({ ...baseEnv, PLATFORM_ADMIN_DISCORD_WEBHOOK_URL: value }),
+      ).toThrow("Invalid environment configuration");
+    }
+  });
+});

@@ -9,3 +9,4 @@ export * from "./accounts/allocator";
 export * from "./credentials/encryption";
 export * from "./credentials/service";
 export * from "./detection/service";
+export * from "./platform-events";

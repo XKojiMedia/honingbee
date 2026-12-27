@@ -42,6 +42,8 @@ Keep the current custom React + Vite UI for Phase 2 testing and validation. Defe
 - **Email delivery** (verification, password reset, invitation emails) is still not configured. The forgot-password UI is hidden while `forgotPassword: false`; invitation recipients accept pending invitations in-app under **Settings → Organizations**. Platform-admin email matching still requires `emailVerified: true`, so use user IDs until email delivery is wired.
 - Domain-screen pagination and event detail views remain future work.
 - Localization / Dutch translation is tracked separately in [ADR 0005](0005-localization-and-dutch-translation.md).
+- Pluggable notification providers are tracked separately in [ADR 0006](0006-notification-providers.md).
+- Investigations workflow is tracked separately in [ADR 0007](0007-investigations-phase.md).
 
 ## Consequences
 
