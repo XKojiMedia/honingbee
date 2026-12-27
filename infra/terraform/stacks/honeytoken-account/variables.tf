@@ -26,6 +26,7 @@ variable "platform_principal_arn" {
 variable "external_id" {
   description = "Secret external ID required in sts:AssumeRole for this honeytoken account."
   type        = string
+  sensitive   = true
 }
 
 variable "role_name" {

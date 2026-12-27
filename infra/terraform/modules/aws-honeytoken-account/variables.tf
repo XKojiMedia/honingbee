@@ -14,6 +14,7 @@ variable "platform_principal_arn" {
 variable "external_id" {
   description = "Secret external ID that the platform must supply when assuming the provisioning role."
   type        = string
+  sensitive   = true
 
   validation {
     # Keep the external ID non-trivial and free of whitespace for exact matching.

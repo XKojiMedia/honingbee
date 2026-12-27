@@ -108,7 +108,11 @@ export function registerIngestRoutes(
           .send({ error: { code: "validation_error", message: "Invalid CloudTrail event" } });
       }
       try {
-        await app.eventIngestionService.ingestRaw("aws", body);
+        // Strip responseElements (which can contain STS credentials or PII)
+        // before the event reaches the ingest/normalization path.
+        const sanitizedDetail = { ...detail };
+        delete sanitizedDetail.responseElements;
+        await app.eventIngestionService.ingestRaw("aws", { ...body, detail: sanitizedDetail });
         return reply.status(200).send({ ok: true });
       } catch (error) {
         if (error instanceof ValidationError) {

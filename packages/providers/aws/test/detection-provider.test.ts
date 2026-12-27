@@ -77,6 +77,29 @@ describe("AwsDetectionProvider", () => {
     ]);
   });
 
+  it("never reads or stores responseElements from CloudTrail detail", async () => {
+    const provider = new AwsDetectionProvider();
+    const [event] = await provider.normalizeEvent({
+      ...envelope,
+      detail: {
+        ...envelope.detail,
+        requestID: undefined,
+        responseElements: {
+          requestId: "from-response-elements",
+          credentials: {
+            accessKeyId: "ASIASECRETEXAMPLE",
+            secretAccessKey: "response-secret-do-not-store",
+            sessionToken: "response-token-do-not-store",
+          },
+        },
+      },
+    });
+    expect(event?.eventData.requestId).toBeUndefined();
+    expect(JSON.stringify(event)).not.toContain("response-secret-do-not-store");
+    expect(JSON.stringify(event)).not.toContain("response-token-do-not-store");
+    expect(JSON.stringify(event)).not.toContain("from-response-elements");
+  });
+
   it("normalizes a raw CloudTrail log record (S3 polling path)", async () => {
     const provider = new AwsDetectionProvider();
     const [event] = await provider.normalizeEvent(envelope.detail);

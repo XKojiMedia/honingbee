@@ -62,9 +62,9 @@ export class AwsDetectionProvider implements DetectionProvider {
     if (principalArn) eventData.principalArn = principalArn;
     const principalType = optionalString(userIdentity.type);
     if (principalType) eventData.principalType = principalType;
-    const requestId =
-      optionalString(detail.requestID) ??
-      (isRecord(detail.responseElements) ? optionalString(detail.responseElements.requestId) : null);
+    // Only read requestID from the documented field; never touch
+    // responseElements, which can contain temporary credentials or PII.
+    const requestId = optionalString(detail.requestID);
     if (requestId) eventData.requestId = requestId;
     if (sourceIpRaw && !isIP(sourceIpRaw)) eventData.sourceIpAddress = sourceIpRaw;
     if (errorCode) eventData.errorCode = errorCode;
