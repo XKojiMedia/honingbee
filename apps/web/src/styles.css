@@ -1,19 +1,24 @@
 :root {
-  --hb-bg: #f5f7fa;
+  --hb-bg: #fffcf5;
   --hb-surface: #ffffff;
-  --hb-border: #e2e8f0;
-  --hb-text: #172033;
-  --hb-muted: #5b6577;
-  --hb-primary: #1f6feb;
-  --hb-primary-hover: #1558c0;
-  --hb-danger: #c62828;
-  --hb-danger-bg: #fdecea;
-  --hb-success: #1b7f4b;
+  --hb-border: #e8e1d3;
+  --hb-text: #24163a;
+  --hb-muted: #625777;
+  --hb-primary: #ffb81c;
+  --hb-primary-hover: #e9a400;
+  --hb-link: #9a5b00;
+  --hb-wax: #fff0c2;
+  --hb-wing: #bfd7ff;
+  --hb-danger: #b3261e;
+  --hb-danger-bg: #fbeae8;
+  --hb-success: #1f7a4d;
   --hb-success-bg: #e6f5ec;
-  --hb-warn: #a15c00;
-  --hb-warn-bg: #fff4e0;
-  --hb-radius: 10px;
-  font-family: "Geist Variable", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --hb-warn: #9a5b00;
+  --hb-warn-bg: #fff0c2;
+  --hb-radius: 14px;
+  --hb-font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --hb-font-body: "Figtree Variable", Figtree, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--hb-font-body);
   color: var(--hb-text);
   background: var(--hb-bg);
 }
@@ -34,16 +39,18 @@ body {
   h2,
   h3 {
     margin: 0 0 0.4rem;
-    font-weight: 650;
+    font-family: var(--hb-font-display);
+    font-weight: 700;
     line-height: 1.25;
+    letter-spacing: -0.01em;
   }
 
   h1 {
-    font-size: 1.35rem;
+    font-size: 1.5rem;
   }
 
   h2 {
-    font-size: 1.05rem;
+    font-size: 1.1rem;
   }
 
   p {
@@ -54,7 +61,7 @@ body {
   code {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.85em;
-    background: #f1f5f9;
+    background: #f4eee2;
     border-radius: 4px;
     padding: 0.1rem 0.3rem;
     word-break: break-all;
@@ -94,7 +101,7 @@ body {
 .org-switcher select {
   width: 100%;
   border: 1px solid var(--hb-border);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 0.5rem 0.6rem;
   font: inherit;
   font-weight: 400;
@@ -108,10 +115,10 @@ body {
 
 .field input:focus,
 .field textarea:focus,
-.field select:focus,
-.org-switcher select:focus {
-  outline: 2px solid #93c5fd;
-  border-color: var(--hb-primary);
+.field select:focus {
+  outline: 2px solid var(--hb-text);
+  outline-offset: 2px;
+  border-color: var(--hb-text);
 }
 
 .button {
@@ -122,11 +129,11 @@ body {
   border: 1px solid var(--hb-border);
   background: var(--hb-surface);
   color: var(--hb-text);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 0.5rem 0.8rem;
   font: inherit;
   font-size: 0.88rem;
-  font-weight: 550;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   text-decoration: none;
@@ -134,8 +141,8 @@ body {
 }
 
 .button:hover:not(:disabled) {
-  border-color: #cbd5e1;
-  background: #f8fafc;
+  border-color: #cfc4b2;
+  background: #faf5ea;
 }
 
 .button:disabled {
@@ -146,7 +153,7 @@ body {
 .button-primary {
   background: var(--hb-primary);
   border-color: var(--hb-primary);
-  color: #fff;
+  color: var(--hb-text);
 }
 
 .button-primary:hover:not(:disabled) {
@@ -220,36 +227,13 @@ body {
 
 .auth-brand {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
-}
-
-.auth-brand h1 {
-  margin: 0;
-  font-size: 1.6rem;
+  gap: 0.5rem;
 }
 
 .auth-brand p {
   margin: 0;
-}
-
-.brand-mark {
-  width: 42px;
-  height: 42px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: #172033;
-  color: #fff;
-  font-weight: 700;
-  font-size: 1.1rem;
-}
-
-.brand-mark.small {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  font-size: 0.85rem;
 }
 
 .app-shell {
@@ -289,13 +273,13 @@ body {
 }
 
 .topnav-link:hover {
-  background: #eef2f7;
+  background: #f4eee2;
   color: var(--hb-text);
 }
 
 .topnav-link.active {
-  background: #e8f0fe;
-  color: var(--hb-primary);
+  background: var(--hb-wax);
+  color: var(--hb-text);
 }
 
 .header-actions {
@@ -324,6 +308,20 @@ body {
   align-items: center;
   gap: 0.5rem;
   font-weight: 700;
+  text-decoration: none;
+  color: inherit;
+}
+
+.brand-logo {
+  display: block;
+  height: 28px;
+  width: auto;
+}
+
+.brand-logo-auth {
+  display: block;
+  height: 48px;
+  width: auto;
 }
 
 .org-switcher {
@@ -386,7 +384,7 @@ body {
 }
 
 .tabs button.active {
-  color: var(--hb-primary);
+  color: var(--hb-text);
   border-bottom-color: var(--hb-primary);
   font-weight: 600;
 }
@@ -459,12 +457,12 @@ body {
 }
 
 .list-item:hover {
-  border-color: #cbd5e1;
+  border-color: #cfc4b2;
 }
 
 .list-item.selected {
-  border-color: var(--hb-primary);
-  box-shadow: 0 0 0 1px var(--hb-primary);
+  border-color: var(--hb-text);
+  background: var(--hb-wax);
 }
 
 .list-item-title {
@@ -486,8 +484,8 @@ body {
   font-size: 0.72rem;
   font-weight: 600;
   text-transform: capitalize;
-  background: #eef2f7;
-  color: #475569;
+  background: #f4eee2;
+  color: var(--hb-muted);
   white-space: nowrap;
 }
 
@@ -546,12 +544,12 @@ body {
   border: 1px solid var(--hb-border);
   border-radius: 8px;
   padding: 0.8rem;
-  background: #fbfcfe;
+  background: #fffdf8;
 }
 
 .secret-card {
-  border: 1px solid #f0c36d;
-  background: #fffaf0;
+  border: 1px solid #e8c26a;
+  background: var(--hb-wax);
   border-radius: 8px;
   padding: 0.8rem;
   margin-bottom: 0.75rem;
@@ -592,7 +590,7 @@ body {
 
 .secret-value {
   background: #fff;
-  border: 1px solid #f0d9ad;
+  border: 1px solid #e8c26a;
 }
 
 .capacity-row {
@@ -607,7 +605,7 @@ body {
 .progress {
   height: 6px;
   border-radius: 999px;
-  background: #e8edf4;
+  background: #f0e9db;
   overflow: hidden;
 }
 
@@ -650,7 +648,7 @@ body {
 .search-field input {
   width: 100%;
   border: 1px solid var(--hb-border);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 0.45rem 0.6rem;
   font: inherit;
   font-size: 0.88rem;
@@ -659,8 +657,9 @@ body {
 }
 
 .search-field input:focus {
-  outline: 2px solid #93c5fd;
-  border-color: var(--hb-primary);
+  outline: 2px solid var(--hb-text);
+  outline-offset: 2px;
+  border-color: var(--hb-text);
 }
 
 .events-count {
@@ -685,7 +684,7 @@ body {
   width: 1rem;
   height: 1rem;
   border: 2px solid var(--hb-border);
-  border-top-color: var(--hb-primary);
+  border-top-color: var(--hb-link);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -718,7 +717,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--hb-primary);
+  outline: 2px solid var(--hb-text);
   outline-offset: 2px;
 }
 
@@ -734,6 +733,10 @@ body {
 @media (max-width: 700px) {
   .topbar {
     padding: 0.65rem 0.9rem;
+  }
+
+  .topbar-right {
+    display: contents;
   }
 
   .topnav {

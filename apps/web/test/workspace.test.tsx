@@ -77,8 +77,8 @@ describe("workspace app shell", () => {
     expect(screen.getByTestId("organization-switcher")).toBeTruthy();
     await waitFor(() => expect(apiMock.listHoneytokens).toHaveBeenCalledWith("org-1"));
 
-    await user.click(screen.getByRole("tab", { name: "Detection events" }));
+    await user.click(screen.getByRole("tab", { name: "Activity" }));
     await waitFor(() => expect(apiMock.listEvents).toHaveBeenCalledWith("org-1"));
-    expect(await screen.findByText("No detection events yet.")).toBeTruthy();
+    expect(await screen.findByText("No activity yet.")).toBeTruthy();
   });
 });

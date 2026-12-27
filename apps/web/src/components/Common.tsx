@@ -67,9 +67,9 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
 }
 
 function secretLabel(type: string): string {
-  if (type === "aws_secret_access_key") return "AWS secret access key";
-  if (type === "aws_access_key_id") return "AWS access key ID";
-  return type;
+  if (type === "aws_secret_access_key") return "Secret access key";
+  if (type === "aws_access_key_id") return "Access key ID";
+  return type.replaceAll("_", " ");
 }
 
 export function SecretDisplay({
@@ -96,10 +96,10 @@ export function SecretDisplay({
     <div className="secret-card">
       <div className="secret-card-header">
         <div>
-          <strong>Credential secret material</strong>
+          <strong>AWS key details</strong>
           <p className="muted">
-            Credential <code>{result.credential.id}</code> · generation {result.credential.generation}.
-            Store these values securely. Revealing is recorded in the audit log.
+            Key <code>{result.credential.id}</code> · version {result.credential.generation}. Copy
+            these values and store them somewhere safe. Showing a key is recorded in the audit log.
           </p>
         </div>
         {onClose && (

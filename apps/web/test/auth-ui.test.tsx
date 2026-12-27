@@ -46,10 +46,11 @@ describe("Better Auth UI auth routes", () => {
     );
 
     await waitFor(() => expect(screen.getByLabelText("Email")).toBeTruthy());
-    expect(screen.getByLabelText("Password")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sign In" })).toBeTruthy();
+    expect(screen.getByText("Catch stolen cloud keys early.")).toBeTruthy();
+    expect(screen.getByLabelText("Password", { exact: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
 
-    await user.click(screen.getByRole("link", { name: "Sign Up" }));
+    await user.click(screen.getByRole("link", { name: "Sign up" }));
     await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
     expect(window.location.pathname).toBe("/auth/sign-up");
   });

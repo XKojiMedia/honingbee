@@ -1,0 +1,14 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600&display=swap');
+:root{
+  --honey:#FFB81C; --ink:#24163A; --amber:#9A5B00; --wax:#FFF0C2; --wing:#BFD7FF; --paper:#FFFCF5;
+  --bg:var(--paper); --surface:#FFFFFF; --text:var(--ink); --muted:#625777; --border:#E8E1D3;
+  --primary:var(--honey); --on-primary:var(--ink); --link:var(--amber);
+  --success:#1F7A4D; --danger:#B3261E;
+  --font-display:'Bricolage Grotesque',system-ui,sans-serif;
+  --font-body:'Figtree',system-ui,sans-serif;
+  --radius-control:8px; --radius-card:14px;
+}
+[data-theme="dark"]{
+  --bg:#1A102C; --surface:var(--ink); --text:var(--paper); --muted:#BDB3D1; --border:#3D2F59;
+  --link:var(--honey); --success:#6FD3A0; --danger:#FF9B93;
+}

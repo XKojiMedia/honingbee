@@ -17,13 +17,13 @@ import {
 } from "./Common";
 
 const PLACEMENT_TYPES = [
-  { value: "", label: "Select placement type…" },
+  { value: "", label: "Select a location…" },
   { value: "git_repository", label: "Git repository" },
   { value: "ci_cd_environment", label: "CI/CD environment" },
   { value: "configuration_file", label: "Configuration file" },
-  { value: "developer_documentation", label: "Developer documentation" },
+  { value: "developer_documentation", label: "Developer docs" },
   { value: "shared_storage", label: "Shared storage" },
-  { value: "internal_application", label: "Internal application" },
+  { value: "internal_application", label: "Internal app" },
   { value: "other", label: "Other" },
 ];
 
@@ -158,9 +158,10 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
     <div className="page-grid">
       <div className="column">
         <section className="card">
-          <h2>New honeytoken</h2>
+          <h2>New decoy</h2>
           <p className="muted">
-            Create the metadata and intended placement; then generate its AWS credential.
+            Add a decoy and note where you'll plant it. You can generate its AWS key once it's
+            saved.
           </p>
           <form className="stack" onSubmit={(event) => void createToken(event)}>
             <label className="field">
@@ -182,7 +183,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
               />
             </label>
             <label className="field">
-              <span>Placement type</span>
+              <span>Location</span>
               <select
                 value={newPlacementType}
                 onChange={(event) => setNewPlacementType(event.target.value)}
@@ -195,11 +196,11 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
               </select>
             </label>
             <label className="field">
-              <span>Placement description</span>
+              <span>Location notes</span>
               <input
                 value={newPlacementDescription}
                 onChange={(event) => setNewPlacementDescription(event.target.value)}
-                placeholder="Where will you plant this credential?"
+                placeholder="e.g. README in the docs repo"
               />
             </label>
             <label className="field">
@@ -211,21 +212,21 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
               />
             </label>
             <button className="button button-primary" type="submit" disabled={creating}>
-              {creating ? "Creating…" : "Create honeytoken"}
+              {creating ? "Creating…" : "Create decoy"}
             </button>
           </form>
         </section>
 
         <section className="card">
           <div className="card-header">
-            <h2>Honeytokens</h2>
+            <h2>Decoys</h2>
             <span className="muted">{tokens.length}</span>
           </div>
           <ErrorBanner message={error} onDismiss={() => setError(null)} />
           {loading ? (
             <LoadingBlock />
           ) : tokens.length === 0 ? (
-            <p className="muted">No honeytokens in this organization yet.</p>
+            <p className="muted">No decoys yet.</p>
           ) : (
             <div className="item-list">
               {tokens.map((token) => (
@@ -262,11 +263,11 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
 
               <dl className="meta-grid">
                 <div>
-                  <dt>Placement</dt>
+                  <dt>Location</dt>
                   <dd>{placementLabel(selected.placement_type)}</dd>
                 </div>
                 <div>
-                  <dt>Placement description</dt>
+                  <dt>Location notes</dt>
                   <dd>{selected.placement_description || "—"}</dd>
                 </div>
                 <div>
@@ -300,7 +301,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                     />
                   </label>
                   <label className="field">
-                    <span>Placement type</span>
+                    <span>Location</span>
                     <select
                       value={editPlacementType}
                       onChange={(event) => setEditPlacementType(event.target.value)}
@@ -313,7 +314,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                     </select>
                   </label>
                   <label className="field">
-                    <span>Placement description</span>
+                    <span>Location notes</span>
                     <input
                       value={editPlacementDescription}
                       onChange={(event) => setEditPlacementDescription(event.target.value)}
@@ -394,10 +395,10 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
           </>
         ) : (
           <section className="card empty-card">
-            <h2>Select or create a honeytoken</h2>
+            <h2>Select or create a decoy</h2>
             <p className="muted">
-              Honeytoken metadata stays independent of AWS; provision a credential once the
-              honeytoken exists.
+              Decoys are just notes until you generate a key. Add where you'll plant it, then
+              generate an AWS key.
             </p>
           </section>
         )}
@@ -502,8 +503,8 @@ function CredentialsPanel({
     <section className="card">
       <div className="card-header">
         <div>
-          <h2>Credentials</h2>
-          <p className="muted">AWS IAM access keys generated for this honeytoken.</p>
+          <h2>AWS keys</h2>
+          <p className="muted">Access keys generated for this decoy.</p>
         </div>
         <button
           className="button button-primary"
@@ -511,12 +512,12 @@ function CredentialsPanel({
           disabled={busy !== null || tokenStatus !== "active"}
           onClick={() => void provision()}
         >
-          {busy === "provision" ? "Provisioning…" : "Provision credential"}
+          {busy === "provision" ? "Generating…" : "Generate AWS key"}
         </button>
       </div>
 
       {tokenStatus !== "active" && (
-        <p className="muted">Activate the honeytoken to provision new credentials.</p>
+        <p className="muted">Activate the decoy to generate new keys.</p>
       )}
 
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
@@ -525,34 +526,36 @@ function CredentialsPanel({
       {loading ? (
         <LoadingBlock />
       ) : credentials.length === 0 ? (
-        <p className="muted">No credentials provisioned yet.</p>
+        <p className="muted">No keys generated yet.</p>
       ) : (
         <div className="item-list">
           {credentials.map((credential) => (
             <div className="credential-card" key={credential.id}>
               <div className="card-header">
                 <div>
-                  <strong>Generation {credential.generation}</strong>
+                  <strong>Key {credential.generation}</strong>
                   <div className="muted small">
-                    {credential.credential_type} · account {credential.provider_account_id.slice(0, 8)}…
+                    {credential.credential_type === "aws_iam_access_key"
+                      ? "AWS access key"
+                      : credential.credential_type.replaceAll("_", " ")}
                   </div>
                 </div>
                 <StatusBadge status={credential.status} />
               </div>
               <dl className="meta-grid compact">
                 <div>
-                  <dt>Credential ID</dt>
+                  <dt>Key ID</dt>
                   <dd>
                     <code>{credential.id}</code>
                   </dd>
                 </div>
                 <div>
-                  <dt>Provisioned</dt>
+                  <dt>Created</dt>
                   <dd>{formatDate(credential.provisioned_at)}</dd>
                 </div>
                 {credential.revoked_at && (
                   <div>
-                    <dt>Revoked</dt>
+                    <dt>Deleted</dt>
                     <dd>{formatDate(credential.revoked_at)}</dd>
                   </div>
                 )}
@@ -565,7 +568,7 @@ function CredentialsPanel({
                     disabled={busy !== null}
                     onClick={() => void reveal(credential)}
                   >
-                    {busy === `reveal-${credential.id}` ? "Revealing…" : "Reveal secret"}
+                    {busy === `reveal-${credential.id}` ? "Showing…" : "Show key"}
                   </button>
                 )}
                 {credential.status === "active" && (
@@ -576,7 +579,7 @@ function CredentialsPanel({
                       disabled={busy !== null}
                       onClick={() => setPendingAction({ kind: "rotate", credential })}
                     >
-                      {busy === `rotate-${credential.id}` ? "Rotating…" : "Rotate"}
+                      {busy === `rotate-${credential.id}` ? "Replacing…" : "Replace key"}
                     </button>
                     <button
                       className="button button-small button-danger"
@@ -584,7 +587,7 @@ function CredentialsPanel({
                       disabled={busy !== null}
                       onClick={() => setPendingAction({ kind: "revoke", credential })}
                     >
-                      {busy === `revoke-${credential.id}` ? "Revoking…" : "Revoke"}
+                      {busy === `revoke-${credential.id}` ? "Deleting…" : "Delete key"}
                     </button>
                   </>
                 )}
@@ -599,13 +602,13 @@ function CredentialsPanel({
         onOpenChange={(open) => {
           if (!open) setPendingAction(null);
         }}
-        title={pendingAction?.kind === "rotate" ? "Rotate credential?" : "Revoke credential?"}
+        title={pendingAction?.kind === "rotate" ? "Replace this AWS key?" : "Delete this AWS key?"}
         description={
           pendingAction?.kind === "rotate"
-            ? `Rotate generation ${pendingAction.credential.generation}? A new access key will be issued and the current one revoked immediately.`
-            : `Revoke generation ${pendingAction?.credential.generation ?? ""}? The access key will stop working, but historical events stay linked.`
+            ? `Replace key ${pendingAction.credential.generation}? We'll create a new access key and turn off the current one right away.`
+            : `Delete key ${pendingAction?.credential.generation ?? ""}? It will stop working right away. Past activity stays linked to this decoy.`
         }
-        confirmLabel={pendingAction?.kind === "rotate" ? "Rotate credential" : "Revoke credential"}
+        confirmLabel={pendingAction?.kind === "rotate" ? "Replace key" : "Delete key"}
         busy={busy !== null}
         danger={pendingAction?.kind === "revoke"}
         onConfirm={() => {

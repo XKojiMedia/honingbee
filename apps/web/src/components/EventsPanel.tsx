@@ -5,6 +5,15 @@ import { errorMessage, ErrorBanner, formatDate, LoadingBlock, StatusBadge } from
 
 const AUTO_REFRESH_MS = 30_000;
 
+function serviceLabel(service: string | null): string | null {
+  if (!service) return null;
+  if (service.endsWith(".amazonaws.com")) {
+    const name = service.slice(0, -".amazonaws.com".length).split(".")[0] ?? "";
+    return name.toUpperCase();
+  }
+  return service;
+}
+
 export function EventsPanel({ organizationId }: { organizationId: string }) {
   const [events, setEvents] = useState<SecurityEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,10 +80,9 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
     <section className="card events-panel">
       <div className="card-header">
         <div>
-          <h2>Detection events</h2>
+          <h2>Activity</h2>
           <p className="muted">
-            Recent activity attributed to your honeytoken credentials. Refreshes automatically
-            every 30 seconds.
+            Recent uses of your decoy keys. Refreshes automatically every 30 seconds.
           </p>
         </div>
         <button
@@ -90,20 +98,20 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
 
       <div className="events-toolbar">
         <label className="search-field">
-          <span className="sr-only">Search detection events</span>
+          <span className="sr-only">Search activity</span>
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search operation, honeytoken, key, IP…"
+            placeholder="Search action, decoy, key, IP…"
           />
         </label>
         <label className="inline-field">
-          <span>Outcome</span>
+          <span>Result</span>
           <select value={outcome} onChange={(event) => setOutcome(event.target.value)}>
-            <option value="all">All</option>
-            <option value="success">Success</option>
-            <option value="failure">Failure</option>
+            <option value="all">All results</option>
+            <option value="success">Succeeded</option>
+            <option value="failure">Failed</option>
             <option value="unknown">Unknown</option>
           </select>
         </label>
@@ -118,52 +126,54 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
         <LoadingBlock />
       ) : events.length === 0 ? (
         <div className="empty-card">
-          <p className="muted">No detection events yet.</p>
+          <p className="muted">No activity yet.</p>
           <p className="muted small">
-            Trigger a planted honeytoken credential and events will appear here after CloudTrail
-            delivery (usually 5–15 minutes).
+            Once a planted key is used, activity usually appears here within 5–15 minutes.
           </p>
         </div>
       ) : filtered.length === 0 ? (
-        <p className="muted">No events match the current filters.</p>
+        <p className="muted">No activity matches the current filters.</p>
       ) : (
         <div className="item-list">
-          {filtered.map((event) => (
-            <div className="credential-card" key={event.id}>
-              <div className="card-header">
-                <div>
-                  <strong>
-                    {event.operation ?? "Unknown operation"}
-                    {event.service ? ` · ${event.service}` : ""}
-                  </strong>
-                  <div className="muted small">
-                    {event.honeytoken_name ?? "Unknown honeytoken"} · {formatDate(event.occurred_at)}
+          {filtered.map((event) => {
+            const service = serviceLabel(event.service);
+            return (
+              <div className="credential-card" key={event.id}>
+                <div className="card-header">
+                  <div>
+                    <strong>
+                      {event.operation ?? "Unknown action"}
+                      {service ? ` · ${service}` : ""}
+                    </strong>
+                    <div className="muted small">
+                      {event.honeytoken_name ?? "Unknown decoy"} · {formatDate(event.occurred_at)}
+                    </div>
                   </div>
+                  {event.outcome && <StatusBadge status={event.outcome} />}
                 </div>
-                {event.outcome && <StatusBadge status={event.outcome} />}
+                <dl className="meta-grid compact">
+                  <div>
+                    <dt>Key ID</dt>
+                    <dd>
+                      <code>{event.access_key_id ?? "—"}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>IP address</dt>
+                    <dd>{event.source_ip ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Region</dt>
+                    <dd>{event.region ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Error</dt>
+                    <dd>{event.error_code ?? "—"}</dd>
+                  </div>
+                </dl>
               </div>
-              <dl className="meta-grid compact">
-                <div>
-                  <dt>Access key ID</dt>
-                  <dd>
-                    <code>{event.access_key_id ?? "—"}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Source IP</dt>
-                  <dd>{event.source_ip ?? "—"}</dd>
-                </div>
-                <div>
-                  <dt>Region</dt>
-                  <dd>{event.region ?? "—"}</dd>
-                </div>
-                <div>
-                  <dt>Error</dt>
-                  <dd>{event.error_code ?? "—"}</dd>
-                </div>
-              </dl>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

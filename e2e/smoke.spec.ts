@@ -1,0 +1,91 @@
+import { expect, test } from "@playwright/test";
+import {
+  E2E_HONEYTOKEN_NAME,
+  E2E_ORGANIZATION_NAME,
+  E2E_OWNER_EMAIL,
+  E2E_OWNER_PASSWORD,
+} from "./config";
+import { seedDetectionEvents } from "./seed";
+
+test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, admin non-disclosure", async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  page.on("pageerror", (error) => consoleErrors.push(`PAGEERROR: ${error.message}`));
+
+  await page.goto("/auth/sign-in");
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+  await expect(page.getByText("Catch stolen cloud keys early.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Sign up" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("E2E Owner");
+  await page.getByLabel("Email", { exact: true }).fill(E2E_OWNER_EMAIL);
+  await page.getByLabel("Password", { exact: true }).fill(E2E_OWNER_PASSWORD);
+  await page.getByRole("button", { name: "Sign up" }).click();
+
+  await expect(page.getByRole("button", { name: "Create organization" })).toBeVisible();
+  await page.getByRole("button", { name: "Create organization" }).click();
+  const createOrgDialog = page.getByRole("dialog");
+  await createOrgDialog.getByLabel("Name", { exact: true }).fill(E2E_ORGANIZATION_NAME);
+  await createOrgDialog.getByRole("button", { name: "Create organization" }).click();
+  await expect(
+    page.getByRole("heading", { name: E2E_ORGANIZATION_NAME, level: 1 }),
+  ).toBeVisible();
+
+  await page.getByPlaceholder("Docs repo AWS key").fill(E2E_HONEYTOKEN_NAME);
+  await page.getByRole("button", { name: "Create decoy" }).click();
+  await expect(
+    page.getByRole("heading", { name: E2E_HONEYTOKEN_NAME, level: 2 }),
+  ).toBeVisible();
+
+  const seeded = await seedDetectionEvents({
+    organizationName: E2E_ORGANIZATION_NAME,
+    honeytokenName: E2E_HONEYTOKEN_NAME,
+  });
+
+  await page.getByRole("tab", { name: "Activity" }).click();
+  await expect(page.getByText("ListUsers · IAM")).toBeVisible();
+  await expect(page.getByText("ListBuckets · S3")).toBeVisible();
+  await expect(page.getByText(seeded.accessKeyId).first()).toBeVisible();
+
+  await page.getByLabel("Result").selectOption("success");
+  await expect(page.getByText("ListBuckets · S3")).toBeVisible();
+  await expect(page.getByText("ListUsers · IAM")).toHaveCount(0);
+  await page.getByLabel("Result").selectOption("all");
+
+  await page.goto("/settings/account");
+  await expect(page.getByText("User profile")).toBeVisible();
+  await page.goto("/settings/organizations");
+  await expect(page.getByText(E2E_ORGANIZATION_NAME).first()).toBeVisible();
+  await page.goto("/organization/people");
+  await expect(page.getByText("Members").first()).toBeVisible();
+  await expect(page.getByText("E2E Owner").first()).toBeVisible();
+
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByText("Admin", { exact: true })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: E2E_ORGANIZATION_NAME, level: 1 }),
+  ).toBeVisible();
+  const orgTrigger = page
+    .locator("header")
+    .getByRole("button")
+    .filter({ hasText: E2E_ORGANIZATION_NAME })
+    .first();
+  await orgTrigger.click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const box = await menu.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  await expect(menu.getByText("E2E Owner")).toHaveCount(0);
+
+  expect(consoleErrors).toEqual([]);
+});

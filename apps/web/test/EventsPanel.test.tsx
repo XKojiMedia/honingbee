@@ -57,12 +57,12 @@ describe("EventsPanel", () => {
     expect(await screen.findByText(/ListUsers/)).toBeTruthy();
     expect(screen.getByText(/ListBuckets/)).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText("Outcome"), "success");
+    await user.selectOptions(screen.getByLabelText("Result"), "success");
     expect(screen.queryByText(/ListUsers/)).toBeNull();
     expect(screen.getByText(/ListBuckets/)).toBeTruthy();
 
-    await user.selectOptions(screen.getByLabelText("Outcome"), "all");
-    await user.type(screen.getByLabelText("Search detection events"), "Docs token");
+    await user.selectOptions(screen.getByLabelText("Result"), "all");
+    await user.type(screen.getByLabelText("Search activity"), "Docs token");
     expect(screen.getByText(/ListUsers/)).toBeTruthy();
     expect(screen.queryByText(/ListBuckets/)).toBeNull();
   });
@@ -72,7 +72,7 @@ describe("EventsPanel", () => {
     listEvents.mockResolvedValueOnce([]);
     render(<EventsPanel organizationId="org-1" />);
 
-    expect(await screen.findByText("No detection events yet.")).toBeTruthy();
+    expect(await screen.findByText("No activity yet.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Refresh/ }));
     await waitFor(() => expect(listEvents).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(/ListUsers/)).toBeTruthy();

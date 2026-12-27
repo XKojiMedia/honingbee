@@ -16,12 +16,16 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "node --import tsx e2e/prepare-db.ts && playwright test",
     "db:auth:migrate": "node --env-file-if-exists=.env --import tsx packages/auth/src/migrate-cli.ts",
     "db:migrate": "node --env-file-if-exists=.env --import tsx packages/database/src/migrate-cli.ts",
     "aws:setup": "node --import tsx scripts/aws-setup.ts"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
     "vitest": "^4.0.0"

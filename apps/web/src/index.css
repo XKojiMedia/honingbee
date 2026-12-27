@@ -1,13 +1,14 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/bricolage-grotesque/index.css";
+@import "@fontsource-variable/figtree/index.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: "Geist Variable", sans-serif;
+  --font-heading: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Figtree Variable", Figtree, ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,72 +50,73 @@
 }
 
 :root {
-  --background: #f5f7fa;
-  --foreground: #172033;
+  /* Honingbee brand tokens: Paper, Ink, Honey, Wax, Wing, Amber */
+  --background: #fffcf5;
+  --foreground: #24163a;
   --card: #ffffff;
-  --card-foreground: #172033;
+  --card-foreground: #24163a;
   --popover: #ffffff;
-  --popover-foreground: #172033;
-  --primary: #1f6feb;
-  --primary-foreground: #ffffff;
-  --secondary: #eef2f7;
-  --secondary-foreground: #172033;
-  --muted: #eef2f7;
-  --muted-foreground: #5b6577;
-  --accent: #eef2f7;
-  --accent-foreground: #172033;
-  --destructive: #c62828;
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #93c5fd;
-  --chart-1: #1f6feb;
-  --chart-2: #1b7f4b;
-  --chart-3: #a15c00;
-  --chart-4: #c62828;
-  --chart-5: #5b6577;
+  --popover-foreground: #24163a;
+  --primary: #ffb81c;
+  --primary-foreground: #24163a;
+  --secondary: #fff0c2;
+  --secondary-foreground: #24163a;
+  --muted: #f4eee2;
+  --muted-foreground: #625777;
+  --accent: #fff0c2;
+  --accent-foreground: #24163a;
+  --destructive: #b3261e;
+  --border: #e8e1d3;
+  --input: #e8e1d3;
+  --ring: #24163a;
+  --chart-1: #ffb81c;
+  --chart-2: #24163a;
+  --chart-3: #9a5b00;
+  --chart-4: #bfd7ff;
+  --chart-5: #1f7a4d;
   --radius: 0.625rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #172033;
-  --sidebar-primary: #1f6feb;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eef2f7;
-  --sidebar-accent-foreground: #172033;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #93c5fd;
+  --sidebar-foreground: #24163a;
+  --sidebar-primary: #ffb81c;
+  --sidebar-primary-foreground: #24163a;
+  --sidebar-accent: #fff0c2;
+  --sidebar-accent-foreground: #24163a;
+  --sidebar-border: #e8e1d3;
+  --sidebar-ring: #24163a;
 }
 
 .dark {
-  --background: #0f172a;
-  --foreground: #f8fafc;
-  --card: #172033;
-  --card-foreground: #f8fafc;
-  --popover: #172033;
-  --popover-foreground: #f8fafc;
-  --primary: #60a5fa;
-  --primary-foreground: #0f172a;
-  --secondary: #1e293b;
-  --secondary-foreground: #f8fafc;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #1e293b;
-  --accent-foreground: #f8fafc;
-  --destructive: #f87171;
-  --border: #334155;
-  --input: #334155;
-  --ring: #60a5fa;
-  --chart-1: #60a5fa;
-  --chart-2: #4ade80;
-  --chart-3: #fbbf24;
-  --chart-4: #f87171;
-  --chart-5: #94a3b8;
-  --sidebar: #172033;
-  --sidebar-foreground: #f8fafc;
-  --sidebar-primary: #60a5fa;
-  --sidebar-primary-foreground: #0f172a;
-  --sidebar-accent: #1e293b;
-  --sidebar-accent-foreground: #f8fafc;
-  --sidebar-border: #334155;
-  --sidebar-ring: #60a5fa;
+  --background: #1a102c;
+  --foreground: #fffcf5;
+  --card: #24163a;
+  --card-foreground: #fffcf5;
+  --popover: #24163a;
+  --popover-foreground: #fffcf5;
+  --primary: #ffb81c;
+  --primary-foreground: #24163a;
+  --secondary: #3d2f59;
+  --secondary-foreground: #fffcf5;
+  --muted: #3d2f59;
+  --muted-foreground: #bdb3d1;
+  --accent: #3d2f59;
+  --accent-foreground: #fffcf5;
+  --destructive: #ff9b93;
+  --border: #3d2f59;
+  --input: #3d2f59;
+  --ring: #ffb81c;
+  --chart-1: #ffb81c;
+  --chart-2: #bfd7ff;
+  --chart-3: #9a5b00;
+  --chart-4: #6fd3a0;
+  --chart-5: #bdb3d1;
+  --sidebar: #24163a;
+  --sidebar-foreground: #fffcf5;
+  --sidebar-primary: #ffb81c;
+  --sidebar-primary-foreground: #24163a;
+  --sidebar-accent: #3d2f59;
+  --sidebar-accent-foreground: #fffcf5;
+  --sidebar-border: #3d2f59;
+  --sidebar-ring: #ffb81c;
 }
 
 @layer base {

@@ -11,8 +11,10 @@
   "include": [
     "apps/**/*.ts",
     "apps/**/*.tsx",
+    "e2e/**/*.ts",
     "packages/**/*.ts",
     "scripts/**/*.ts",
+    "playwright.config.ts",
     "vitest.config.ts"
   ],
   "exclude": ["**/node_modules", "**/dist"]

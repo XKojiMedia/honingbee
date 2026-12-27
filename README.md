@@ -15,7 +15,7 @@ Implemented:
 - Browser UI (`apps/web`, React + Vite + Tailwind/shadcn + Better Auth UI): Better Auth UI auth screens (sign in/up, account/security settings, organization switcher, members/invitations), plus custom honeytokens with placement metadata, credential provisioning/reveal/rotate/revoke with confirmation dialogs, filterable/auto-refreshing detection events, and platform-admin provider account management. Deployed as a separate frontend app; the API enables CORS/trusted origins for configured `WEB_ORIGINS`.
 - Phase 3 detection pipeline: Terraform-managed per-honeytoken-account multi-region CloudTrail trails delivering logs to a central platform-account S3 bucket; `apps/worker` uses **BullMQ + Redis** (self-hosted) to run a scheduled CloudTrail S3 poller, downloads new `.json.gz` logs, normalizes/redacts events, and persists them with idempotent `(provider_account_id, provider_event_id)` deduplication and credential/detection-identifier resolution. No SQS/EventBridge platform infrastructure.
 
-Not yet implemented: event detail view/pagination, email delivery (verification/password reset/invitation emails), notifications and investigations. The UI improvement phase and Better Auth UI adoption are recorded in [`docs/adr/0003-ui-improvement-better-auth-ui.md`](docs/adr/0003-ui-improvement-better-auth-ui.md). The S3-polling vs EventBridge API-destination decision and revisit triggers are in [`docs/adr/0004-detection-delivery-s3-polling.md`](docs/adr/0004-detection-delivery-s3-polling.md). Security disclosure rules for UI/API responses are in [`docs/security-guidelines.md`](docs/security-guidelines.md).
+Not yet implemented: event detail view/pagination, email delivery (verification/password reset/invitation emails), notifications and investigations, and localization (at least Dutch, tracked as a separate phase in [`docs/adr/0005-localization-and-dutch-translation.md`](docs/adr/0005-localization-and-dutch-translation.md)). The UI improvement phase and Better Auth UI adoption are recorded in [`docs/adr/0003-ui-improvement-better-auth-ui.md`](docs/adr/0003-ui-improvement-better-auth-ui.md). The S3-polling vs EventBridge API-destination decision and revisit triggers are in [`docs/adr/0004-detection-delivery-s3-polling.md`](docs/adr/0004-detection-delivery-s3-polling.md). Security disclosure rules for UI/API responses are in [`docs/security-guidelines.md`](docs/security-guidelines.md).
 
 ## Domain model and provider flow
 
@@ -125,6 +125,18 @@ pnpm test
 ```
 
 Tests use `TEST_DATABASE_URL` (default: `postgres://honingbee:honingbee@localhost:5432/honingbee_test`). The integration helper creates the test database if missing and applies both Better Auth and application migrations. AWS adapter and credential lifecycle tests use an in-memory fake IAM client and make no AWS calls; they cover encryption, capacity allocation/failure release, rotation/revocation, tenant/role isolation and audit logging. Frontend tests under `apps/web/test` use Vitest + jsdom + Testing Library and cover auth routing, workspace tabs/events, honeytoken/credential flows, and provider-account management.
+
+### Browser E2E smoke tests
+
+```bash
+# Requires local PostgreSQL reachable via E2E_DATABASE_URL
+# (default: postgres://honingbee:honingbee@localhost:5432/honingbee_e2e)
+# and Chrome installed (or set PLAYWRIGHT_CHANNEL=chromium after
+# `pnpm exec playwright install chromium`, or PLAYWRIGHT_EXECUTABLE_PATH).
+pnpm test:e2e
+```
+
+`pnpm test:e2e` runs `e2e/prepare-db.ts` first, which drops/recreates and migrates a dedicated `honingbee_e2e` database so every run starts clean. Playwright then boots the API on `:4200` and the web app on `:4173` with deterministic auth/encryption secrets, signs up the fixed E2E owner through the UI, creates the organization and honeytoken through the UI, and uses `e2e/seed.ts` to insert a provider account, credential, detection identifier, and failure/success events for that tenant. The spec asserts auth, workspace/events/filtering, settings/organization pages, admin non-disclosure, mobile organization-menu bounds, and zero browser console errors. Artifacts (`test-results/`, `playwright-report/`) are gitignored.
 
 ## Database migrations
 

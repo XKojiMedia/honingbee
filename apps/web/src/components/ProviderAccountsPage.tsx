@@ -99,10 +99,10 @@ export function ProviderAccountsPage() {
     <div className="page-grid">
       <div className="column">
         <section className="card">
-          <h2>Register AWS provider account</h2>
+          <h2>Add a cloud account</h2>
           <p className="muted">
-            One record per platform-owned honeytoken AWS account. The platform assumes its
-            provisioning role to create IAM users/access keys.
+            Add one record for each cloud account that hosts decoys. Honingbee uses its
+            provisioning role to manage decoy credentials.
           </p>
           <form className="stack" onSubmit={(event) => void register(event)}>
             <label className="field">
@@ -120,11 +120,11 @@ export function ProviderAccountsPage() {
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Honeytoken account 1"
+                placeholder="Decoy account 1"
               />
             </label>
             <label className="field">
-              <span>Capacity limit (IAM users)</span>
+              <span>Decoy capacity</span>
               <input
                 required
                 type="number"
@@ -135,15 +135,15 @@ export function ProviderAccountsPage() {
               />
             </label>
             <label className="field">
-              <span>Assume role ARN</span>
+              <span>Provisioning role ARN</span>
               <input
                 value={roleArn}
                 onChange={(event) => setRoleArn(event.target.value)}
-                placeholder="arn:aws:iam::123456789012:role/HoneytokenProvisioningRole"
+                placeholder="arn:aws:iam::123456789012:role/ProvisioningRole"
               />
             </label>
             <label className="field">
-              <span>Assume role External ID</span>
+              <span>External ID</span>
               <input
                 value={assumeExternalId}
                 onChange={(event) => setAssumeExternalId(event.target.value)}
@@ -155,7 +155,7 @@ export function ProviderAccountsPage() {
               <input value={region} onChange={(event) => setRegion(event.target.value)} />
             </label>
             <button className="button button-primary" type="submit" disabled={busy !== null}>
-              {busy === "register" ? "Registering…" : "Register account"}
+              {busy === "register" ? "Adding…" : "Add account"}
             </button>
           </form>
         </section>
@@ -164,14 +164,14 @@ export function ProviderAccountsPage() {
       <div className="column">
         <section className="card">
           <div className="card-header">
-            <h2>Provider accounts</h2>
+            <h2>Cloud accounts</h2>
             <span className="muted">{accounts.length}</span>
           </div>
           <ErrorBanner message={error} onDismiss={() => setError(null)} />
           {loading ? (
             <LoadingBlock />
           ) : accounts.length === 0 ? (
-            <p className="muted">No provider accounts registered yet.</p>
+            <p className="muted">No cloud accounts added yet.</p>
           ) : (
             <div className="item-list">
               {accounts.map((account) => {
@@ -186,14 +186,15 @@ export function ProviderAccountsPage() {
                       <div>
                         <strong>{account.name || account.external_id}</strong>
                         <div className="muted small">
-                          {account.provider_code} · account {account.external_id}
+                          {account.provider_name ?? account.provider_code.toUpperCase()} ·{" "}
+                          {account.external_id}
                         </div>
                       </div>
                       <StatusBadge status={account.status} />
                     </div>
                     <div className="capacity-row">
                       <span>
-                        {account.allocated_count} / {account.capacity_limit} allocated
+                        {account.allocated_count} of {account.capacity_limit} in use
                       </span>
                       <div className="progress">
                         <div className="progress-bar" style={{ width: `${pct}%` }} />

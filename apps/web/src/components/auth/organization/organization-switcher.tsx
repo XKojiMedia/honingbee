@@ -144,7 +144,8 @@ export function OrganizationSwitcher({
           {...(align !== undefined && { align })}
           {...(side !== undefined && { side })}
           {...(sideOffset !== undefined && { sideOffset })}
-          className="min-w-64 max-w-svw"
+          collisionPadding={8}
+          className="min-w-64 max-w-[calc(100vw-1rem)]"
         >
           {activeOrganization ? (
             <div className="flex items-center justify-between gap-4 p-2">

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "./setup-ui";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HoneytokensPage } from "../src/components/HoneytokensPage";
@@ -80,10 +80,10 @@ describe("HoneytokensPage", () => {
     render(<HoneytokensPage organizationId="org-1" />);
 
     expect((await screen.findAllByText("Token One")).length).toBeGreaterThan(0);
-    expect(await screen.findByText("Generation 1")).toBeTruthy();
+    expect(await screen.findByText("Key 1")).toBeTruthy();
 
     await user.type(screen.getByPlaceholderText("Docs repo AWS key"), "New token");
-    await user.click(screen.getByRole("button", { name: "Create honeytoken" }));
+    await user.click(screen.getByRole("button", { name: "Create decoy" }));
     await waitFor(() =>
       expect(apiMock.createHoneytoken).toHaveBeenCalledWith("org-1", {
         name: "New token",
@@ -94,7 +94,7 @@ describe("HoneytokensPage", () => {
       }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Reveal secret" }));
+    await user.click(screen.getByRole("button", { name: "Show key" }));
     expect(await screen.findByText("revealed-secret")).toBeTruthy();
     expect(apiMock.revealCredential).toHaveBeenCalledWith("org-1", "cred-1");
   });
@@ -102,19 +102,23 @@ describe("HoneytokensPage", () => {
   it("confirms before rotating or revoking a credential", async () => {
     const user = userEvent.setup();
     render(<HoneytokensPage organizationId="org-1" />);
-    await screen.findByText("Generation 1");
+    await screen.findByText("Key 1");
 
-    await user.click(screen.getByRole("button", { name: "Rotate" }));
-    expect(await screen.findByText("Rotate credential?")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Rotate credential" }));
+    await user.click(screen.getByRole("button", { name: "Replace key" }));
+    expect(await screen.findByText("Replace this AWS key?")).toBeTruthy();
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Replace key" }),
+    );
     await waitFor(() =>
       expect(apiMock.rotateCredential).toHaveBeenCalledWith("org-1", "cred-1"),
     );
     expect(await screen.findByText("rotated-secret")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Revoke" }));
-    expect(await screen.findByText("Revoke credential?")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Revoke credential" }));
+    await user.click(screen.getByRole("button", { name: "Delete key" }));
+    expect(await screen.findByText("Delete this AWS key?")).toBeTruthy();
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete key" }),
+    );
     await waitFor(() =>
       expect(apiMock.revokeCredential).toHaveBeenCalledWith("org-1", "cred-1"),
     );

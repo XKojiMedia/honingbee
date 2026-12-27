@@ -47,7 +47,7 @@ describe("ProviderAccountsPage", () => {
     render(<ProviderAccountsPage />);
 
     expect(await screen.findByText("Honeytoken account 1")).toBeTruthy();
-    expect(screen.getByText("10 / 100 allocated")).toBeTruthy();
+    expect(screen.getByText("10 of 100 in use")).toBeTruthy();
 
     await user.selectOptions(screen.getByLabelText("Status"), "maintenance");
     await waitFor(() =>
@@ -57,8 +57,8 @@ describe("ProviderAccountsPage", () => {
     );
 
     await user.type(screen.getByPlaceholderText("123456789012"), "444455556666");
-    await user.type(screen.getByPlaceholderText("Honeytoken account 1"), "Second account");
-    await user.click(screen.getByRole("button", { name: "Register account" }));
+    await user.type(screen.getByPlaceholderText("Decoy account 1"), "Second account");
+    await user.click(screen.getByRole("button", { name: "Add account" }));
     await waitFor(() =>
       expect(apiMock.registerProviderAccount).toHaveBeenCalledWith(
         expect.objectContaining({

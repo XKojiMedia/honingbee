@@ -18,7 +18,7 @@ Keep the current custom React + Vite UI for Phase 2 testing and validation. Defe
 ## Implementation (2026-12-27)
 
 - Adopted **Better Auth UI shadcn/Tailwind variant** (`radix-nova`) in `apps/web`:
-  - Tailwind CSS v4 with `@tailwindcss/vite`, shadcn/ui primitives, and shared design tokens aligned with the existing Honingbee palette.
+  - Tailwind CSS v4 with `@tailwindcss/vite`, shadcn/ui primitives, and shared design tokens aligned with the Honingbee brand palette (Paper, Ink, Honey, Wax, Wing, Amber), Bricolage Grotesque/Figtree fonts, and logo/favicon assets from `brand-assets/` (runtime copies in `apps/web/public/brand/`).
   - `better-auth` React client with the organization client plugin, `AuthProvider`, TanStack Query, sonner toaster, and the copied Better Auth UI components under `apps/web/src/components/auth`.
 - Migrated authentication and account/organization screens to Better Auth UI:
   - `/auth/*` — sign-in, sign-up, verify-email, auth callback/error, sign-out, and organization invitation acceptance.
@@ -30,6 +30,7 @@ Keep the current custom React + Vite UI for Phase 2 testing and validation. Defe
   - Event list supports search, outcome filtering, manual refresh, and 30-second auto-refresh.
   - Rotate/revoke actions use an accessible confirmation dialog instead of `window.confirm`.
   - Improved loading/error/empty states, responsive layout, focus-visible styles, reduced-motion handling, and sticky application header.
+  - Rewrote customer-facing copy in plain language and sentence case: "decoy" instead of "honeytoken", "AWS keys" / "Activity" instead of credential/detection jargon, provider-neutral "cloud accounts" on the admin page (AWS remains the only supported provider today), plain action labels (Generate/Show/Replace/Delete key), and outcome/error copy that says what happened and what to do next.
 - Added frontend component tests (Vitest + jsdom + Testing Library) for auth routing, workspace/events tabs, honeytoken creation/credential reveal/rotate/revoke confirmation, event filtering, and provider-account management.
 - Kept the separate frontend/API subdomain deployment layout (`honingbee.xkoji.dev` → `honingbee-api.xkoji.dev`). The domains are same-site, so credentialed CORS and Better Auth cookie settings continue to work without change.
 
@@ -37,6 +38,7 @@ Keep the current custom React + Vite UI for Phase 2 testing and validation. Defe
 
 - **Email delivery** (verification, password reset, invitation emails) is still not configured. The forgot-password UI is hidden while `forgotPassword: false`; invitation recipients accept pending invitations in-app under **Settings → Organizations**. Platform-admin email matching still requires `emailVerified: true`, so use user IDs until email delivery is wired.
 - Domain-screen pagination and event detail views remain future work.
+- Localization / Dutch translation is tracked separately in [ADR 0005](0005-localization-and-dutch-translation.md).
 
 ## Consequences
 

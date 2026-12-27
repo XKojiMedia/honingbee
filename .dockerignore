@@ -11,6 +11,8 @@ apps/api/.env
 dist
 **/dist
 coverage
+playwright-report
+test-results
 *.log
 **/.terraform
 **/*.tfstate

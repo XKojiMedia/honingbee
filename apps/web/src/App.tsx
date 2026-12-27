@@ -60,11 +60,8 @@ function AuthPage({ segment }: { segment: string }) {
   return (
     <div className="auth-page">
       <div className="auth-brand">
-        <div className="brand-mark">H</div>
-        <div>
-          <h1>Honingbee</h1>
-          <p className="muted">Honeytoken management platform</p>
-        </div>
+        <img src="/brand/logo-horizontal.svg" alt="Honingbee" className="brand-logo-auth" />
+        <p className="muted">Catch stolen cloud keys early.</p>
       </div>
       <Auth path={segment} />
     </div>
@@ -94,7 +91,7 @@ function Topbar({
   const adminLinks = isPlatformAdmin
     ? [
         {
-          label: "Platform admin",
+          label: "Admin",
           href: "/admin",
           icon: <Shield className="size-4" />,
         },
@@ -104,16 +101,15 @@ function Topbar({
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <AppLink href="/" className="brand">
-          <span className="brand-mark small">H</span>
-          <span>Honingbee</span>
+        <AppLink href="/" className="brand" aria-label="Honingbee home">
+          <img src="/brand/logo-horizontal.svg" alt="Honingbee" className="brand-logo" />
         </AppLink>
         {admin ? (
           isPlatformAdmin ? (
-            <span className="muted small">Platform administration</span>
+            <span className="muted small">Admin</span>
           ) : null
         ) : (
-          <OrganizationSwitcher align="start" />
+          <OrganizationSwitcher align="start" hidePersonal />
         )}
       </div>
       <div className="topbar-right">
@@ -260,7 +256,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
           {isPlatformAdmin ? (
             <>
               <div className="org-heading">
-                <h1>Provider accounts</h1>
+                <h1>Cloud accounts</h1>
               </div>
               <ProviderAccountsPage />
             </>
@@ -328,7 +324,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
                   Organizations
                 </AppLink>
                 <AppLink href="/organization/people" className="button button-small button-ghost">
-                  Members &amp; invitations
+                  People &amp; invites
                 </AppLink>
               </div>
             </div>
@@ -340,7 +336,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
                 className={workspaceTab === "honeytokens" ? "active" : ""}
                 onClick={() => setWorkspaceTab("honeytokens")}
               >
-                Honeytokens
+                Decoys
               </button>
               <button
                 type="button"
@@ -349,7 +345,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
                 className={workspaceTab === "events" ? "active" : ""}
                 onClick={() => setWorkspaceTab("events")}
               >
-                Detection events
+                Activity
               </button>
             </div>
             {workspaceTab === "honeytokens" ? (
@@ -363,7 +359,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
             <section className="card narrow-card">
               <h2>Create your first organization</h2>
               <p className="muted">
-                Honeytokens and credentials belong to an organization; create one to get started.
+                Create an organization to start planting decoys and generating AWS keys.
               </p>
               <button
                 type="button"
@@ -390,11 +386,8 @@ export function App() {
     return (
       <div className="auth-page">
         <div className="auth-brand">
-          <div className="brand-mark">H</div>
-          <div>
-            <h1>Honingbee</h1>
-            <p className="muted">Loading your workspace…</p>
-          </div>
+          <img src="/brand/logo-horizontal.svg" alt="Honingbee" className="brand-logo-auth" />
+          <p className="muted">Loading your workspace…</p>
         </div>
         <LoadingBlock />
       </div>
