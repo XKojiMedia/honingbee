@@ -12,10 +12,10 @@ Implemented:
 - Provider interfaces, provider registry, and an AWS IAM access-key credential adapter with mock-based tests.
 - Platform-admin registry for AWS provider accounts and capacity.
 - Phase 2 credential provisioning: AES-256-GCM encryption with versioned keys and record-bound AAD, transactional account capacity allocation/distribution, credential create/list/reveal/revoke/rotate, failure cleanup/capacity release, and audit logging. AWS IAM clients are resolved per provider account (optional role assumption via provider account metadata).
-- Browser UI (`apps/web`, React + Vite): sign-up/sign-in, organization creation/switching, honeytokens with placement metadata, credential provisioning/reveal/rotate/revoke, and platform-admin provider account management. Deployed as a separate frontend app; the API enables CORS/trusted origins for configured `WEB_ORIGINS`.
+- Browser UI (`apps/web`, React + Vite): sign-up/sign-in, organization creation/switching, honeytokens with placement metadata, credential provisioning/reveal/rotate/revoke, recent detection events, and platform-admin provider account management. Deployed as a separate frontend app; the API enables CORS/trusted origins for configured `WEB_ORIGINS`.
 - Phase 3 detection pipeline: Terraform-managed per-honeytoken-account multi-region CloudTrail trails delivering logs to a central platform-account S3 bucket; `apps/worker` uses **BullMQ + Redis** (self-hosted) to run a scheduled CloudTrail S3 poller, downloads new `.json.gz` logs, normalizes/redacts events, and persists them with idempotent `(provider_account_id, provider_event_id)` deduplication and credential/detection-identifier resolution. No SQS/EventBridge platform infrastructure.
 
-Not yet implemented: event history/dashboard UI, notifications and investigations. UI polish / Better Auth UI adoption is tracked as a deferred improvement phase in [`docs/adr/0003-ui-improvement-better-auth-ui.md`](docs/adr/0003-ui-improvement-better-auth-ui.md). The S3-polling vs EventBridge API-destination decision and revisit triggers are in [`docs/adr/0004-detection-delivery-s3-polling.md`](docs/adr/0004-detection-delivery-s3-polling.md). Security disclosure rules for UI/API responses are in [`docs/security-guidelines.md`](docs/security-guidelines.md).
+Not yet implemented: event filtering/detail views, notifications and investigations. UI polish / Better Auth UI adoption is tracked as a deferred improvement phase in [`docs/adr/0003-ui-improvement-better-auth-ui.md`](docs/adr/0003-ui-improvement-better-auth-ui.md). The S3-polling vs EventBridge API-destination decision and revisit triggers are in [`docs/adr/0004-detection-delivery-s3-polling.md`](docs/adr/0004-detection-delivery-s3-polling.md). Security disclosure rules for UI/API responses are in [`docs/security-guidelines.md`](docs/security-guidelines.md).
 
 ## Domain model and provider flow
 
@@ -102,6 +102,10 @@ Credentials (authenticated organization member; owner/admin for lifecycle action
 - `POST /api/credentials/:id/reveal` — retrieve stored secret material (owner/admin only; audited as `credential.revealed`, `Cache-Control: no-store`).
 - `POST /api/credentials/:id/revoke` — delete the provider access key (idempotent; IAM user remains allocated).
 - `POST /api/credentials/:id/rotate` — issue a new key/credential generation and revoke the previous generation.
+
+Detection events (authenticated organization member):
+
+- `GET /api/events` — list the 50 most recent detection events in the organization with safe summary fields (operation, service, outcome, source IP, region, access key ID, error code, honeytoken name).
 
 Platform administration (authenticated user whose Better Auth user ID or **verified** email address is listed in `PLATFORM_ADMIN_USER_IDS`; emails match case-insensitively and require `emailVerified`, so prefer user IDs until email verification is configured). All `/api/admin/*` routes are guarded by one prefix-level preHandler that returns generic `404` to unauthenticated/non-admin callers:
 

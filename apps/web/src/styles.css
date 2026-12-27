@@ -483,6 +483,7 @@ code {
 .badge-archived,
 .badge-revoked,
 .badge-failed,
+.badge-failure,
 .badge-deleted,
 .badge-unavailable {
   background: var(--danger-bg);
@@ -602,6 +603,10 @@ code {
   width: auto;
   padding: 0.3rem 0.45rem;
   font-size: 0.82rem;
+}
+
+.events-panel {
+  margin-top: 1rem;
 }
 
 .loading-block {

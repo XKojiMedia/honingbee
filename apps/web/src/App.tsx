@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, type AuthSession, type Organization } from "./api";
 import { AuthScreen } from "./components/AuthScreen";
 import { errorMessage, ErrorBanner, LoadingBlock } from "./components/Common";
+import { EventsPanel } from "./components/EventsPanel";
 import { HoneytokensPage } from "./components/HoneytokensPage";
 import { ProviderAccountsPage } from "./components/ProviderAccountsPage";
 
@@ -336,6 +337,7 @@ export function App() {
               <span className="muted">Signed in as {session.user.email}</span>
             </div>
             <HoneytokensPage key={activeOrgId} organizationId={activeOrgId} />
+            <EventsPanel key={`events-${activeOrgId}`} organizationId={activeOrgId} />
           </>
         ) : (
           <section className="card narrow-card">

@@ -149,6 +149,21 @@ export interface ProviderAccount {
   updated_at: string;
 }
 
+export interface SecurityEvent {
+  id: string;
+  occurred_at: string;
+  received_at: string;
+  service: string | null;
+  operation: string | null;
+  outcome: string | null;
+  source_ip: string | null;
+  region: string | null;
+  access_key_id: string | null;
+  error_code: string | null;
+  credential_id: string | null;
+  honeytoken_name: string | null;
+}
+
 export interface CreateHoneytokenInput {
   name: string;
   description?: string | null;
@@ -234,6 +249,9 @@ export const api = {
       method: "POST",
       organizationId,
     }),
+
+  listEvents: (organizationId: string) =>
+    request<SecurityEvent[]>("/api/events", { organizationId }),
 
   listProviderAccounts: () => request<ProviderAccount[]>("/api/admin/provider-accounts"),
   registerProviderAccount: (input: RegisterProviderAccountInput) =>

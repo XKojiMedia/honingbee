@@ -172,6 +172,58 @@ describe("event ingestion", () => {
     expect(await ctx.db.selectFrom("events").selectAll().execute()).toHaveLength(1);
   });
 
+  it("lists recent events for the organization with only safe summary fields", async () => {
+    const seed = await seedCredential();
+    await ingestion.ingestRaw(
+      AWS_PROVIDER_CODE,
+      cloudTrailEnvelope({
+        accountId: seed.accountId,
+        eventId: "event-list",
+        accessKeyId: seed.accessKeyId,
+      }),
+    );
+
+    const response = await ctx.app.inject({
+      method: "GET",
+      url: "/api/events",
+      headers: seed.headers,
+    });
+    expect(response.statusCode).toBe(200);
+    const events = response.json();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      operation: "ListBuckets",
+      service: "s3.amazonaws.com",
+      outcome: "success",
+      source_ip: "203.0.113.10",
+      region: "us-east-1",
+      access_key_id: seed.accessKeyId,
+      error_code: null,
+      credential_id: seed.credential.id,
+      honeytoken_name: "Detection token",
+    });
+    const serialized = JSON.stringify(events);
+    expect(serialized).not.toContain(seed.accountId);
+    expect(serialized).not.toContain("principalArn");
+    expect(serialized).not.toContain("requestParameters");
+
+    const other = await signUpViaHttp(ctx.app, {
+      name: "Other User",
+      email: `detection-other-${++sequence}@example.com`,
+    });
+    const otherOrg = await createOrganizationViaHttp(ctx.app, other.cookie, "Other Org");
+    const otherResponse = await ctx.app.inject({
+      method: "GET",
+      url: "/api/events",
+      headers: { cookie: other.cookie, "x-organization-id": otherOrg.id },
+    });
+    expect(otherResponse.statusCode).toBe(200);
+    expect(otherResponse.json()).toEqual([]);
+
+    const anonymous = await ctx.app.inject({ method: "GET", url: "/api/events" });
+    expect(anonymous.statusCode).toBe(401);
+  });
+
   it("still records events for revoked credentials and rejects unknown accounts", async () => {
     const seed = await seedCredential();
     const revoke = await ctx.app.inject({

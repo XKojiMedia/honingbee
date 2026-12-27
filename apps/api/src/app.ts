@@ -12,6 +12,7 @@ import {
   ProviderAccountService,
   HoneytokenService,
   ProviderRegistry,
+  SecurityEventService,
   type CredentialKeyring,
   type PlatformAdminAuthorizer,
 } from "@honingbee/core";
@@ -21,6 +22,7 @@ import { registerAuthRoutes } from "./routes/auth";
 import { registerCredentialRoutes } from "./routes/credentials";
 import { registerProviderAccountRoutes } from "./routes/provider-accounts";
 import { registerHoneytokenRoutes } from "./routes/honeytokens";
+import { registerEventRoutes } from "./routes/events";
 import { requireSession } from "./request-context";
 
 export interface AppDependencies {
@@ -40,6 +42,7 @@ declare module "fastify" {
     honeytokenService: HoneytokenService;
     providerAccountService: ProviderAccountService;
     credentialService: CredentialService;
+    securityEventService: SecurityEventService;
     platformAdminAuthorizer: PlatformAdminAuthorizer;
     providerRegistry: ProviderRegistry;
   }
@@ -75,6 +78,10 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   app.decorate(
     "credentialService",
     new CredentialService(deps.db, organizationAuthorizer, providerRegistry, deps.credentialKeyring),
+  );
+  app.decorate(
+    "securityEventService",
+    new SecurityEventService(deps.db, organizationAuthorizer),
   );
 
   app.addContentTypeParser(
@@ -132,6 +139,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   registerAuthRoutes(app);
   registerHoneytokenRoutes(app);
   registerCredentialRoutes(app);
+  registerEventRoutes(app);
   registerProviderAccountRoutes(app);
 
   return app;

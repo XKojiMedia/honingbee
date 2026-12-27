@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import type { Kysely } from "kysely";
 import type { Database, JsonObject } from "@honingbee/database";
+import type { OrganizationAuthorizer, TenantActor } from "../authorization";
 import type { ProviderRegistry } from "../providers/registry";
 import type { DetectionProvider, NormalizedSecurityEvent } from "../providers/types";
 
@@ -107,6 +108,76 @@ export class EventIngestionService {
       return { status: "duplicate" };
     }
     return { status: "ingested", eventId: inserted.id };
+  }
+}
+
+export interface SecurityEventListItem {
+  id: string;
+  occurred_at: Date;
+  received_at: Date;
+  service: string | null;
+  operation: string | null;
+  outcome: string | null;
+  source_ip: string | null;
+  region: string | null;
+  access_key_id: string | null;
+  error_code: string | null;
+  credential_id: string | null;
+  honeytoken_name: string | null;
+}
+
+export class SecurityEventService {
+  constructor(
+    private readonly db: Kysely<Database>,
+    private readonly authorizer: OrganizationAuthorizer,
+  ) {}
+
+  async listRecent(actor: TenantActor, limit = 50): Promise<SecurityEventListItem[]> {
+    await this.authorizer.assertHoneytokenPermission({
+      userId: actor.userId,
+      organizationId: actor.organizationId,
+      action: "read",
+    });
+
+    const rows = await this.db
+      .selectFrom("events")
+      .leftJoin("credentials", "credentials.id", "events.credential_id")
+      .leftJoin("honeytokens", "honeytokens.id", "credentials.honeytoken_id")
+      .select([
+        "events.id",
+        "events.occurred_at",
+        "events.received_at",
+        "events.service",
+        "events.operation",
+        "events.outcome",
+        "events.source_ip",
+        "events.region",
+        "events.event_data",
+        "events.credential_id",
+        "honeytokens.name as honeytoken_name",
+      ])
+      .where("events.organization_id", "=", actor.organizationId)
+      .orderBy("events.occurred_at", "desc")
+      .limit(Math.min(Math.max(limit, 1), 200))
+      .execute();
+
+    return rows.map((row) => {
+      const data = row.event_data as Record<string, unknown>;
+      return {
+        id: row.id,
+        occurred_at: row.occurred_at,
+        received_at: row.received_at,
+        service: row.service,
+        operation: row.operation,
+        outcome: row.outcome,
+        source_ip: row.source_ip,
+        region: row.region,
+        access_key_id: typeof data.accessKeyId === "string" ? data.accessKeyId : null,
+        error_code: typeof data.errorCode === "string" ? data.errorCode : null,
+        credential_id: row.credential_id,
+        honeytoken_name: row.honeytoken_name,
+      };
+    });
   }
 }
 
