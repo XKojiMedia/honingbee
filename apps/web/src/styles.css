@@ -743,7 +743,9 @@ body {
   border: 0;
 }
 
-:focus-visible {
+.topnav-link:focus-visible,
+.brand:focus-visible,
+.list-item:focus-visible {
   outline: 2px solid var(--hb-text);
   outline-offset: 2px;
 }
