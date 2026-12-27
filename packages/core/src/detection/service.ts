@@ -82,27 +82,57 @@ export class EventIngestionService {
       return { status: "ignored_unknown_credential" };
     }
 
-    const inserted = await this.db
-      .insertInto("events")
-      .values({
-        organization_id: match.organization_id,
-        provider_account_id: providerAccount.provider_account_id,
-        credential_id: match.credential_id,
-        provider_event_id: event.providerEventId,
-        event_type: event.eventType,
-        service: event.service,
-        operation: event.operation,
-        source_ip: normalizeIp(event.sourceIp),
-        user_agent: event.userAgent,
-        region: event.region,
-        occurred_at: event.occurredAt,
-        outcome: event.outcome,
-        event_data: event.eventData as JsonObject,
-        raw_event: normalizeRawEvent(event.rawEvent),
-      })
-      .onConflict((oc) => oc.columns(["provider_account_id", "provider_event_id"]).doNothing())
-      .returning("id")
-      .executeTakeFirst();
+    const inserted = await this.db.transaction().execute(async (trx) => {
+      const row = await trx
+        .insertInto("events")
+        .values({
+          organization_id: match.organization_id,
+          provider_account_id: providerAccount.provider_account_id,
+          credential_id: match.credential_id,
+          provider_event_id: event.providerEventId,
+          event_type: event.eventType,
+          service: event.service,
+          operation: event.operation,
+          source_ip: normalizeIp(event.sourceIp),
+          user_agent: event.userAgent,
+          region: event.region,
+          occurred_at: event.occurredAt,
+          outcome: event.outcome,
+          event_data: event.eventData as JsonObject,
+          raw_event: normalizeRawEvent(event.rawEvent),
+        })
+        .onConflict((oc) => oc.columns(["provider_account_id", "provider_event_id"]).doNothing())
+        .returning("id")
+        .executeTakeFirst();
+      if (!row) return null;
+
+      const channels = await trx
+        .selectFrom("notification_channels")
+        .select(["id", "provider_code", "destination"])
+        .where("organization_id", "=", match.organization_id)
+        .where("enabled", "=", true)
+        .execute();
+      if (channels.length > 0) {
+        const now = new Date();
+        await trx
+          .insertInto("notifications")
+          .values(
+            channels.map((channel) => ({
+              organization_id: match.organization_id,
+              event_id: row.id,
+              investigation_id: null,
+              notification_channel_id: channel.id,
+              channel: channel.provider_code,
+              destination: channel.destination,
+              status: "pending" as const,
+              attempts: 0,
+              next_attempt_at: now,
+            })),
+          )
+          .execute();
+      }
+      return row;
+    });
 
     if (!inserted) {
       return { status: "duplicate" };

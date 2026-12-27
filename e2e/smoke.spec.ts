@@ -98,6 +98,17 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await page.getByRole("combobox", { name: "Result" }).click();
   await page.getByRole("option", { name: "All results" }).click();
 
+  await page.getByRole("tab", { name: "Notifications" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Notification channels", level: 2 }),
+  ).toBeVisible();
+  await page.getByLabel("Channel name").fill("E2E Slack alerts");
+  await page
+    .getByLabel("Webhook URL")
+    .fill("https://hooks.slack.com/services/T000/B000/XXXX");
+  await page.getByRole("button", { name: "Add channel" }).click();
+  await expect(page.getByText("E2E Slack alerts")).toBeVisible();
+
   await page.goto("/settings/account");
   await expect(page.getByText("User profile")).toBeVisible();
   await page.goto("/settings/organizations");

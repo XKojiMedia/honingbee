@@ -10,10 +10,13 @@ import {
   AppError,
   CredentialService,
   EventIngestionService,
+  NotificationChannelService,
+  NotificationProviderRegistry,
   ProviderAccountService,
   HoneytokenService,
   ProviderRegistry,
   SecurityEventService,
+  createDefaultNotificationProviderRegistry,
   type CredentialKeyring,
   type PlatformAdminAuthorizer,
   type PlatformEventSink,
@@ -26,6 +29,7 @@ import { registerProviderAccountRoutes } from "./routes/provider-accounts";
 import { registerHoneytokenRoutes } from "./routes/honeytokens";
 import { registerEventRoutes } from "./routes/events";
 import { registerIngestRoutes } from "./routes/ingest";
+import { registerNotificationRoutes } from "./routes/notifications";
 import { requireSession } from "./request-context";
 
 export interface AppDependencies {
@@ -34,6 +38,7 @@ export interface AppDependencies {
   platformAdminUserIds: string[];
   credentialKeyring: CredentialKeyring;
   providerRegistry?: ProviderRegistry;
+  notificationProviderRegistry?: NotificationProviderRegistry;
   platformEventSink?: PlatformEventSink;
   detectionIngestApiKey?: string;
   webOrigins?: string[];
@@ -49,6 +54,7 @@ declare module "fastify" {
     credentialService: CredentialService;
     securityEventService: SecurityEventService;
     eventIngestionService: EventIngestionService;
+    notificationChannelService: NotificationChannelService;
     platformAdminAuthorizer: PlatformAdminAuthorizer;
     providerRegistry: ProviderRegistry;
   }
@@ -70,6 +76,8 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   const organizationAuthorizer = new BetterAuthOrganizationAuthorizer(deps.db);
   const platformAdminAuthorizer = createPlatformAdminAuthorizer(deps.platformAdminUserIds);
   const providerRegistry = deps.providerRegistry ?? new ProviderRegistry();
+  const notificationProviderRegistry =
+    deps.notificationProviderRegistry ?? createDefaultNotificationProviderRegistry();
 
   app.decorateRequest("platformActor", null);
   app.decorate("db", deps.db);
@@ -96,6 +104,15 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
     new SecurityEventService(deps.db, organizationAuthorizer),
   );
   app.decorate("eventIngestionService", new EventIngestionService(deps.db, providerRegistry));
+  app.decorate(
+    "notificationChannelService",
+    new NotificationChannelService(
+      deps.db,
+      organizationAuthorizer,
+      notificationProviderRegistry,
+      deps.credentialKeyring,
+    ),
+  );
 
   app.addContentTypeParser(
     "application/x-www-form-urlencoded",
@@ -154,6 +171,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   registerCredentialRoutes(app);
   registerEventRoutes(app);
   registerIngestRoutes(app, { apiKey: deps.detectionIngestApiKey });
+  registerNotificationRoutes(app);
   registerProviderAccountRoutes(app);
 
   return app;

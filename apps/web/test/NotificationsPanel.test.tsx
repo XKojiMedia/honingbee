@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import "./setup-ui";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NotificationsPanel } from "../src/components/NotificationsPanel";
+
+const apiMock = vi.hoisted(() => ({
+  listNotificationProviders: vi.fn(),
+  getNotificationAccess: vi.fn(),
+  listNotificationChannels: vi.fn(),
+  listNotificationDeliveries: vi.fn(),
+  createNotificationChannel: vi.fn(),
+  updateNotificationChannel: vi.fn(),
+  deleteNotificationChannel: vi.fn(),
+  testNotificationChannel: vi.fn(),
+}));
+
+vi.mock("../src/api", () => ({ api: apiMock }));
+
+const channel = {
+  id: "channel-1",
+  organization_id: "org-1",
+  name: "Slack alerts",
+  provider_code: "slack",
+  destination: "Slack webhook",
+  enabled: true,
+  created_at: "2026-12-26T10:00:00.000Z",
+  updated_at: "2026-12-26T10:00:00.000Z",
+};
+
+describe("NotificationsPanel", () => {
+  beforeEach(() => {
+    Object.values(apiMock).forEach((fn) => fn.mockReset());
+    apiMock.getNotificationAccess.mockResolvedValue({ canManage: true });
+    apiMock.listNotificationProviders.mockResolvedValue([
+      {
+        providerCode: "slack",
+        displayName: "Slack",
+        helpText: "Incoming webhook from your Slack app settings.",
+      },
+      {
+        providerCode: "discord",
+        displayName: "Discord",
+        helpText: "Incoming webhook from your Discord channel settings.",
+      },
+    ]);
+    apiMock.listNotificationChannels.mockResolvedValue([channel]);
+    apiMock.listNotificationDeliveries.mockResolvedValue([
+      {
+        id: "delivery-1",
+        event_id: "event-1",
+        notification_channel_id: "channel-1",
+        channel_name: "Slack alerts",
+        channel: "slack",
+        destination: "Slack webhook",
+        status: "sent",
+        attempts: 1,
+        last_error: null,
+        next_attempt_at: "2026-12-26T10:00:00.000Z",
+        last_attempt_at: "2026-12-26T10:00:00.000Z",
+        sent_at: "2026-12-26T10:00:00.000Z",
+        created_at: "2026-12-26T10:00:00.000Z",
+        updated_at: "2026-12-26T10:00:00.000Z",
+      },
+    ]);
+    apiMock.createNotificationChannel.mockResolvedValue({
+      ...channel,
+      id: "channel-2",
+      name: "New alerts",
+    });
+    apiMock.testNotificationChannel.mockResolvedValue({ ok: true });
+    apiMock.updateNotificationChannel.mockResolvedValue({ ...channel, enabled: false });
+    apiMock.deleteNotificationChannel.mockResolvedValue(undefined);
+  });
+
+  it("lists channels/deliveries and allows creating, testing, and deleting a channel", async () => {
+    const user = userEvent.setup();
+    render(<NotificationsPanel organizationId="org-1" />);
+    expect((await screen.findAllByText("Slack alerts")).length).toBeGreaterThan(0);
+    expect(screen.getByText("Recent deliveries")).toBeTruthy();
+
+    await user.type(screen.getByLabelText("Channel name"), "New alerts");
+    await user.type(
+      screen.getByLabelText("Webhook URL"),
+      "https://hooks.slack.com/services/T000/B000/XXXX",
+    );
+    await user.click(screen.getByRole("button", { name: "Add channel" }));
+    await waitFor(() =>
+      expect(apiMock.createNotificationChannel).toHaveBeenCalledWith("org-1", {
+        name: "New alerts",
+        providerCode: "slack",
+        webhookUrl: "https://hooks.slack.com/services/T000/B000/XXXX",
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Send test" }));
+    await waitFor(() =>
+      expect(apiMock.testNotificationChannel).toHaveBeenCalledWith("org-1", "channel-1"),
+    );
+    expect(await screen.findByText("Test notification sent to Slack alerts.")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Delete this notification channel?")).toBeTruthy();
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete channel" }),
+    );
+    await waitFor(() =>
+      expect(apiMock.deleteNotificationChannel).toHaveBeenCalledWith("org-1", "channel-1"),
+    );
+  });
+
+  it("hides channel management controls for read-only members", async () => {
+    apiMock.getNotificationAccess.mockResolvedValue({ canManage: false });
+    render(<NotificationsPanel organizationId="org-1" />);
+    expect((await screen.findAllByText("Slack alerts")).length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText("Channel name")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send test" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  });
+});

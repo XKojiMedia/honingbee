@@ -164,6 +164,40 @@ export interface SecurityEvent {
   honeytoken_name: string | null;
 }
 
+export interface NotificationProviderInfo {
+  providerCode: string;
+  displayName: string;
+  helpText: string;
+}
+
+export interface NotificationChannel {
+  id: string;
+  organization_id: string;
+  name: string;
+  provider_code: string;
+  destination: string;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotificationDelivery {
+  id: string;
+  event_id: string | null;
+  notification_channel_id: string | null;
+  channel_name: string | null;
+  channel: string;
+  destination: string;
+  status: string;
+  attempts: number;
+  last_error: string | null;
+  next_attempt_at: string;
+  last_attempt_at: string | null;
+  sent_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface CreateHoneytokenInput {
   name: string;
   description?: string | null;
@@ -252,6 +286,44 @@ export const api = {
 
   listEvents: (organizationId: string) =>
     request<SecurityEvent[]>("/api/events", { organizationId }),
+
+  listNotificationProviders: (organizationId: string) =>
+    request<NotificationProviderInfo[]>("/api/notifications/providers", { organizationId }),
+  getNotificationAccess: (organizationId: string) =>
+    request<{ canManage: boolean }>("/api/notifications/access", { organizationId }),
+  listNotificationChannels: (organizationId: string) =>
+    request<NotificationChannel[]>("/api/notifications/channels", { organizationId }),
+  createNotificationChannel: (
+    organizationId: string,
+    input: { name: string; providerCode: string; webhookUrl: string },
+  ) =>
+    request<NotificationChannel>("/api/notifications/channels", {
+      method: "POST",
+      body: input,
+      organizationId,
+    }),
+  updateNotificationChannel: (
+    organizationId: string,
+    id: string,
+    patch: { name?: string; enabled?: boolean; webhookUrl?: string },
+  ) =>
+    request<NotificationChannel>(`/api/notifications/channels/${id}`, {
+      method: "PATCH",
+      body: patch,
+      organizationId,
+    }),
+  deleteNotificationChannel: (organizationId: string, id: string) =>
+    request<void>(`/api/notifications/channels/${id}`, {
+      method: "DELETE",
+      organizationId,
+    }),
+  testNotificationChannel: (organizationId: string, id: string) =>
+    request<{ ok: true }>(`/api/notifications/channels/${id}/test`, {
+      method: "POST",
+      organizationId,
+    }),
+  listNotificationDeliveries: (organizationId: string) =>
+    request<NotificationDelivery[]>("/api/notifications/deliveries", { organizationId }),
 
   listProviderAccounts: () => request<ProviderAccount[]>("/api/admin/provider-accounts"),
   registerProviderAccount: (input: RegisterProviderAccountInput) =>

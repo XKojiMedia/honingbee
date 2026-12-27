@@ -4,8 +4,11 @@ import { Queue, Worker, type Job } from "bullmq";
 import IORedis from "ioredis";
 import {
   EventIngestionService,
+  NotificationDeliveryService,
   ProviderRegistry,
   ValidationError,
+  createDefaultNotificationProviderRegistry,
+  loadCredentialKeyringFromEnv,
 } from "@honingbee/core";
 import { createDatabase } from "@honingbee/database";
 import { AwsDetectionProvider } from "@honingbee/providers-aws";
@@ -22,6 +25,12 @@ const { db } = createDatabase(config.DATABASE_URL);
 const providerRegistry = new ProviderRegistry();
 providerRegistry.registerDetectionProvider(new AwsDetectionProvider());
 const ingestion = new EventIngestionService(db, providerRegistry);
+const credentialKeyring = loadCredentialKeyringFromEnv();
+const notificationDelivery = new NotificationDeliveryService(
+  db,
+  createDefaultNotificationProviderRegistry(),
+  credentialKeyring,
+);
 const s3 = new S3Client({ region: config.AWS_REGION });
 const redis = new IORedis(config.REDIS_URL, { maxRetriesPerRequest: null });
 const commandRedis = new IORedis(config.REDIS_URL);
@@ -34,6 +43,7 @@ const queue = new Queue<DetectionJob>(QUEUE_NAME, { connection: redis });
 
 let running = true;
 let pollInFlight = false;
+let notificationPollInFlight = false;
 let shutdownTimer: NodeJS.Timeout | undefined;
 
 function requestShutdown(signal: string): void {
@@ -194,6 +204,33 @@ async function pollCloudTrailBucket(): Promise<void> {
   }
 }
 
+async function pollPendingNotifications(): Promise<void> {
+  if (notificationPollInFlight || !running) return;
+  notificationPollInFlight = true;
+  try {
+    const result = await notificationDelivery.deliverPending();
+    if (result.delivered > 0 || result.failed > 0 || result.retried > 0) {
+      console.log(
+        JSON.stringify({
+          level: "info",
+          message: "processed pending notifications",
+          ...result,
+        }),
+      );
+    }
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        message: "failed to process pending notifications",
+        error: errorIdentifier(error),
+      }),
+    );
+  } finally {
+    notificationPollInFlight = false;
+  }
+}
+
 async function processJob(job: Job<DetectionJob>): Promise<{
   records: number;
   malformed: number;
@@ -272,6 +309,10 @@ async function run(): Promise<void> {
   const pollTimer = setInterval(() => {
     void pollCloudTrailBucket();
   }, config.WORKER_POLL_INTERVAL_SECONDS * 1000);
+  await pollPendingNotifications();
+  const notificationPollTimer = setInterval(() => {
+    void pollPendingNotifications();
+  }, config.NOTIFICATION_POLL_INTERVAL_SECONDS * 1000);
 
   await new Promise<void>((resolve) => {
     const check = () => {
@@ -285,6 +326,7 @@ async function run(): Promise<void> {
   });
 
   clearInterval(pollTimer);
+  clearInterval(notificationPollTimer);
   if (shutdownTimer) clearTimeout(shutdownTimer);
   await worker.close();
   await queue.close();

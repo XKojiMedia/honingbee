@@ -1,6 +1,6 @@
 # ADR 0006: Pluggable notification providers phase
 
-**Status:** Planned / Deferred
+**Status:** Implemented (initial Slack and Discord webhook adapters)
 **Date:** 2026-12-27
 
 ## Context
@@ -23,6 +23,12 @@ Treat notification providers as a dedicated phase with a provider-agnostic abstr
 - **Security:** validate outbound webhook URLs (HTTPS, allow public destinations only / block link-local and private IP ranges to prevent SSRF, bounded response/timeouts), keep provider secrets encrypted at rest, redact secrets and headers in logs/errors, rate-limit sends, and record audit entries for channel changes and test sends.
 - **UI:** notification channels/settings screen in the tenant workspace (and platform-level configuration only where needed), with loading/error/empty states matching the shadcn UI.
 - **Testing:** provider contract tests with mock adapters, delivery/retry/idempotency integration tests, API tenant-isolation tests, and Playwright coverage for configuring a channel and sending a test notification.
+
+## Implementation notes
+
+- Initial adapters are provider-specific **Slack** and **Discord** incoming webhooks (no generic webhook provider).
+- Webhook URLs are encrypted at rest with the shared versioned AES-256-GCM keyring using the `notification_channel` AAD namespace. Accepted residual risk: one keyring compromise affects both AWS decoy secrets and webhook URLs, and rotating `CREDENTIAL_ENCRYPTION_KEY_CURRENT` requires retaining old key versions (or adding a re-encryption job) to decrypt existing channels.
+- Synchronous test sends are limited to 5 per organization per minute with one in-flight send per channel; the limiter is per API process (use a shared Redis limiter if scaling API replicas is needed). Delivery is asynchronous through the worker with exponential backoff, 5 attempts, and a 5-minute stale-sending lease.
 
 ## Out of scope for this phase
 

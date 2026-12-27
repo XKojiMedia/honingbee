@@ -13,6 +13,7 @@ export const appStatements = {
   ...defaultStatements,
   honeytoken: ["create", "read", "update"],
   credential: ["create", "read", "reveal", "revoke", "rotate"],
+  notification: ["read", "manage"],
 } as const;
 
 export const ac = createAccessControl(appStatements);
@@ -22,16 +23,19 @@ export const appRoles = {
     ...ownerAc.statements,
     honeytoken: ["create", "read", "update"],
     credential: ["create", "read", "reveal", "revoke", "rotate"],
+    notification: ["read", "manage"],
   }),
   admin: ac.newRole({
     ...adminAc.statements,
     honeytoken: ["create", "read", "update"],
     credential: ["create", "read", "reveal", "revoke", "rotate"],
+    notification: ["read", "manage"],
   }),
   member: ac.newRole({
     ...memberAc.statements,
     honeytoken: ["read"],
     credential: ["read"],
+    notification: ["read"],
   }),
 };
 

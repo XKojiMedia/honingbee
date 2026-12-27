@@ -15,8 +15,8 @@ export type CredentialStatus =
 export type InvestigationStatus = "open" | "investigating" | "resolved" | "dismissed";
 export type Severity = "low" | "medium" | "high" | "critical";
 export type Confidence = "low" | "medium" | "high";
-export type NotificationChannel = "email" | "slack" | "webhook";
-export type NotificationStatus = "pending" | "sent" | "failed";
+export type NotificationChannel = "email" | "slack" | "discord" | "webhook";
+export type NotificationStatus = "pending" | "sending" | "sent" | "failed";
 export type ActorType = "user" | "system" | "administrator";
 export type EventOutcome = "success" | "failure" | "unknown";
 
@@ -136,16 +136,43 @@ export interface InvestigationEventsTable {
   created_at: Generated<Date>;
 }
 
+export interface NotificationChannelsTable {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  provider_code: "slack" | "discord";
+  destination: string;
+  enabled: Generated<boolean>;
+  created_by_user_id: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface NotificationChannelComponentsTable {
+  id: Generated<string>;
+  channel_id: string;
+  component_type: string;
+  ciphertext: Buffer;
+  nonce: Buffer;
+  encryption_algorithm: Generated<string>;
+  key_version: number;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
 export interface NotificationsTable {
   id: Generated<string>;
   organization_id: string;
   event_id: string | null;
   investigation_id: string | null;
+  notification_channel_id: string | null;
   channel: NotificationChannel;
   destination: string;
   status: Generated<NotificationStatus>;
   attempts: Generated<number>;
   last_error: string | null;
+  next_attempt_at: Generated<Date>;
+  last_attempt_at: Date | null;
   sent_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
@@ -214,6 +241,8 @@ export interface Database {
   events: EventsTable;
   investigations: InvestigationsTable;
   investigation_events: InvestigationEventsTable;
+  notification_channels: NotificationChannelsTable;
+  notification_channel_components: NotificationChannelComponentsTable;
   notifications: NotificationsTable;
   audit_logs: AuditLogsTable;
   user: BetterAuthUserTable;
@@ -228,6 +257,8 @@ export type HoneytokenUpdate = Updateable<HoneytokensTable>;
 export type Credential = Selectable<CredentialsTable>;
 export type CredentialComponent = Selectable<CredentialComponentsTable>;
 export type DetectionIdentifier = Selectable<DetectionIdentifiersTable>;
+export type NotificationChannelRecord = Selectable<NotificationChannelsTable>;
+export type Notification = Selectable<NotificationsTable>;
 export type ProviderAccount = Selectable<ProviderAccountsTable>;
 export type NewProviderAccount = Insertable<ProviderAccountsTable>;
 export type ProviderAccountUpdate = Updateable<ProviderAccountsTable>;

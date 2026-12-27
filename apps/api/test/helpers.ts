@@ -10,6 +10,7 @@ import {
   emitPlatformEvent,
   type CredentialKeyring,
   type CredentialProvider,
+  type NotificationProviderRegistry,
   type PlatformEventSink,
 } from "@honingbee/core";
 import { createDatabase, migrateToLatest, type Database } from "@honingbee/database";
@@ -74,6 +75,8 @@ export async function resetTestData(db: Kysely<Database>): Promise<void> {
       `TRUNCATE TABLE
         audit_logs,
         notifications,
+        notification_channel_components,
+        notification_channels,
         investigation_events,
         investigations,
         events,
@@ -106,6 +109,7 @@ export interface CreateTestContextOptions {
   platformAdminUserIds?: string[];
   credentialProvider?: CredentialProvider;
   credentialKeyring?: CredentialKeyring;
+  notificationProviderRegistry?: NotificationProviderRegistry;
   platformEventSink?: PlatformEventSink;
   detectionIngestApiKey?: string;
   accountAllocationMaxUtilization?: number;
@@ -155,6 +159,7 @@ export async function createTestContext(options: CreateTestContextOptions = {}):
     auth,
     platformAdminUserIds: options.platformAdminUserIds ?? [],
     providerRegistry,
+    notificationProviderRegistry: options.notificationProviderRegistry,
     platformEventSink: options.platformEventSink,
     detectionIngestApiKey: options.detectionIngestApiKey,
     credentialKeyring: options.credentialKeyring ?? testCredentialKeyring(),

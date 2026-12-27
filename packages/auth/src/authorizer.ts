@@ -5,6 +5,7 @@ import {
   NotFoundError,
   type CredentialAction,
   type HoneytokenAction,
+  type NotificationAction,
   type OrganizationAuthorizer,
   type PlatformAdminAuthorizer,
 } from "@honingbee/core";
@@ -41,10 +42,23 @@ export class BetterAuthOrganizationAuthorizer implements OrganizationAuthorizer 
     );
   }
 
+  async assertNotificationPermission(input: {
+    userId: string;
+    organizationId: string;
+    action: NotificationAction;
+  }): Promise<void> {
+    await this.assertPermission(
+      input.userId,
+      input.organizationId,
+      "notification",
+      input.action,
+    );
+  }
+
   private async assertPermission(
     userId: string,
     organizationId: string,
-    resource: "honeytoken" | "credential",
+    resource: "honeytoken" | "credential" | "notification",
     action: string,
   ): Promise<void> {
     const member = await this.db
@@ -66,16 +80,17 @@ export class BetterAuthOrganizationAuthorizer implements OrganizationAuthorizer 
     const allowed = roleNames.some((roleName) => {
       const role = appRoles[roleName as keyof typeof appRoles] as AppRole | undefined;
       if (!role) return false;
-      return resource === "honeytoken"
-        ? role.authorize({ honeytoken: [action as HoneytokenAction] }).success === true
-        : role.authorize({ credential: [action as CredentialAction] }).success === true;
+      if (resource === "honeytoken") {
+        return role.authorize({ honeytoken: [action as HoneytokenAction] }).success === true;
+      }
+      if (resource === "credential") {
+        return role.authorize({ credential: [action as CredentialAction] }).success === true;
+      }
+      return role.authorize({ notification: [action as NotificationAction] }).success === true;
     });
 
     if (!allowed) {
-      throw new ForbiddenError(
-        `Permission denied: ${resource}.${action}`,
-        "permission_denied",
-      );
+      throw new ForbiddenError("Permission denied", "permission_denied");
     }
   }
 }

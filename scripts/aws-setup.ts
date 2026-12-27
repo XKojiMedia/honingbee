@@ -793,7 +793,8 @@ ${JSON.stringify(redactedPayloads, null, 2)}
 3. Deploy the detection worker service (Dockerfile path: apps/worker/Dockerfile) with:
    DATABASE_URL, REDIS_URL=<self-hosted Redis URL with password/TLS>, CLOUDTRAIL_BUCKET=${cloudtrailBucketName},
    CLOUDTRAIL_PREFIX=AWSLogs/, AWS_REGION=${config.region}, WORKER_POLL_INTERVAL_SECONDS=60,
-   and the same platform AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY used by the API.
+   NOTIFICATION_POLL_INTERVAL_SECONDS=10, the same platform AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY used by the API,
+   and the same credential encryption keyring (CREDENTIAL_ENCRYPTION_KEY_V1/CREDENTIAL_ENCRYPTION_KEY_CURRENT) used by the API.
 `);
   } finally {
     rmSync(tempDir, { recursive: true, force: true });

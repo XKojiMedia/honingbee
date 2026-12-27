@@ -84,9 +84,10 @@ describe("HoneytokensPage", () => {
     render(<HoneytokensPage organizationId="org-1" />);
 
     expect((await screen.findAllByText("Token One")).length).toBeGreaterThan(0);
-    expect(await screen.findByText("Key 1")).toBeTruthy();
+    expect(await screen.findByText(/Version 1/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Generate AWS key" })).toBeNull();
 
+    await user.click(screen.getByRole("button", { name: "New decoy" }));
     await user.type(screen.getByPlaceholderText("Docs repo AWS key"), "New token");
     await user.click(screen.getByRole("button", { name: "Create decoy" }));
     await waitFor(() =>
@@ -112,7 +113,7 @@ describe("HoneytokensPage", () => {
   it("confirms before rotating or revoking a credential", async () => {
     const user = userEvent.setup();
     render(<HoneytokensPage organizationId="org-1" />);
-    await screen.findByText("Key 1");
+    await screen.findByText(/Version 1/);
 
     await user.click(screen.getByRole("button", { name: "Replace key" }));
     expect(await screen.findByText("Replace this AWS key?")).toBeTruthy();

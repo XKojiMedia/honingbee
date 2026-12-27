@@ -22,6 +22,7 @@ const workerConfigSchema = z.object({
   PROVIDER_CODE: z.string().min(1).default("aws"),
   WORKER_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(10).max(3600).default(60),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(2),
+  NOTIFICATION_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(300).default(10),
 });
 
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;

@@ -10,4 +10,7 @@ export * from "./credentials/encryption";
 export * from "./credentials/service";
 export * from "./credentials/orphaned-cleanup";
 export * from "./detection/service";
+export * from "./notifications/providers";
+export * from "./notifications/service";
+export * from "./text-formatting";
 export * from "./platform-events";

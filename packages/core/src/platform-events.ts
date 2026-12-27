@@ -1,3 +1,5 @@
+import { formatDiscordInlineCode } from "./text-formatting";
+
 export type PlatformEvent =
   | {
       type: "user.signed_up";
@@ -84,17 +86,7 @@ export function emitPlatformEvent(
   }
 }
 
-function truncate(value: string, max = 1000): string {
-  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
-}
-
-function discordFieldValue(value: string, max = 980): string {
-  const singleLine = value
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
-    .replace(/`/g, "'")
-    .trim();
-  return `\`${truncate(singleLine || "—", max)}\``;
-}
+const discordFieldValue = formatDiscordInlineCode;
 
 export function formatDiscordPlatformEventPayload(event: PlatformEvent): Record<string, unknown> {
   const titleByType: Record<PlatformEvent["type"], string> = {

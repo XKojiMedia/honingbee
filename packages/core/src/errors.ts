@@ -39,6 +39,13 @@ export class ConflictError extends AppError {
   }
 }
 
+export class RateLimitError extends AppError {
+  constructor(message = "Too many requests", code = "rate_limited") {
+    super(429, code, message);
+    this.name = "RateLimitError";
+  }
+}
+
 export class ProviderOperationError extends AppError {
   constructor(message = "Credential provider operation failed", cause?: unknown) {
     super(502, "provider_error", message);
