@@ -13,7 +13,7 @@ import {
   type PlatformEventSink,
 } from "@honingbee/core";
 import { createDatabase, migrateToLatest, type Database } from "@honingbee/database";
-import { AWS_PROVIDER_CODE } from "@honingbee/providers-aws";
+import { AWS_PROVIDER_CODE, AwsDetectionProvider } from "@honingbee/providers-aws";
 import { buildApp } from "../src/app";
 
 export const TEST_DATABASE_URL =
@@ -107,6 +107,7 @@ export interface CreateTestContextOptions {
   credentialProvider?: CredentialProvider;
   credentialKeyring?: CredentialKeyring;
   platformEventSink?: PlatformEventSink;
+  detectionIngestApiKey?: string;
   accountAllocationMaxUtilization?: number;
   webOrigins?: string[];
 }
@@ -139,6 +140,7 @@ export async function createTestContext(options: CreateTestContextOptions = {}):
   });
 
   const providerRegistry = new ProviderRegistry();
+  providerRegistry.registerDetectionProvider(new AwsDetectionProvider());
   if (options.credentialProvider) {
     providerRegistry.registerCredentialProvider(options.credentialProvider);
   }
@@ -154,6 +156,7 @@ export async function createTestContext(options: CreateTestContextOptions = {}):
     platformAdminUserIds: options.platformAdminUserIds ?? [],
     providerRegistry,
     platformEventSink: options.platformEventSink,
+    detectionIngestApiKey: options.detectionIngestApiKey,
     credentialKeyring: options.credentialKeyring ?? testCredentialKeyring(),
     webOrigins,
     logger: process.env.TEST_LOG === "1",

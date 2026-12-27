@@ -1,6 +1,6 @@
 # ADR 0004: Detection event delivery via CloudTrail S3 polling + BullMQ/Redis
 
-**Status:** Accepted
+**Status:** Superseded in part by ADR 0009 (hybrid EventBridge fast path)
 **Date:** 2026-12-27
 
 ## Context
@@ -17,6 +17,10 @@ Options evaluated for delivering CloudTrail events to the detection worker:
    - AWS management events into EventBridge are free; API destination invocations are $0.20/million events; API destination connection credentials are stored in AWS Secrets Manager (~$0.40/secret/month per account/connection, so ~$1–2/month for four accounts).
    - Near real-time delivery (seconds), but adds AWS EventBridge/API destination/connection resources per account, a public authenticated ingest endpoint, and Secrets Manager dependencies.
 3. EventBridge → central event bus → SQS/DLQ (rejected for now: platform AWS queue infrastructure, cross-account bus, extra IAM).
+
+## Update (2026-12-27)
+
+The 5–15 minute S3 delivery latency was found unacceptable for viable detection alerts. [ADR 0009](0009-hybrid-eventbridge-ingestion.md) adds a hybrid fast path: per-honeytoken-account EventBridge rule + API destination in `us-east-1` posts CloudTrail events to an authenticated API ingest endpoint (seconds-level delivery for global/`us-east-1` calls), while the S3 trail + BullMQ poller remains the all-region fallback and audit path.
 
 ## Decision
 

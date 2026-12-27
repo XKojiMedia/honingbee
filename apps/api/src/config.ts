@@ -44,6 +44,22 @@ const discordWebhookUrlSchema = z
     return trimmed;
   });
 
+const detectionIngestApiKeySchema = z
+  .string()
+  .optional()
+  .transform((value, ctx) => {
+    const trimmed = value?.trim();
+    if (!trimmed) return undefined;
+    if (trimmed.length < 32) {
+      ctx.addIssue({
+        code: "custom",
+        message: "must be at least 32 non-whitespace characters",
+      });
+      return z.NEVER;
+    }
+    return trimmed;
+  });
+
 const configSchema = z.object({
   DATABASE_URL: z.string().min(1),
   BETTER_AUTH_SECRET: z.string().min(32),
@@ -71,6 +87,7 @@ const configSchema = z.object({
   LOG_LEVEL: z.string().default("info"),
   ACCOUNT_ALLOCATION_MAX_UTILIZATION: z.coerce.number().positive().max(1).default(0.9),
   PLATFORM_ADMIN_DISCORD_WEBHOOK_URL: discordWebhookUrlSchema,
+  DETECTION_INGEST_API_KEY: detectionIngestApiKeySchema,
 });
 
 export type Config = z.infer<typeof configSchema>;

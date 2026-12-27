@@ -34,6 +34,24 @@ describe("API config", () => {
     expect(message).not.toContain(secretToken);
   });
 
+  it("validates DETECTION_INGEST_API_KEY with whitespace trimmed", () => {
+    expect(() =>
+      loadConfig({ ...baseEnv, DETECTION_INGEST_API_KEY: "too-short" }),
+    ).toThrow("DETECTION_INGEST_API_KEY");
+    expect(() =>
+      loadConfig({
+        ...baseEnv,
+        DETECTION_INGEST_API_KEY: `${" ".repeat(27)}abcde`,
+      }),
+    ).toThrow("DETECTION_INGEST_API_KEY");
+    const key = "0123456789abcdef0123456789abcdef";
+    const config = loadConfig({
+      ...baseEnv,
+      DETECTION_INGEST_API_KEY: ` ${key} `,
+    });
+    expect(config.DETECTION_INGEST_API_KEY).toBe(key);
+  });
+
   it("rejects webhook URLs with credentials, ports, queries, or non-Discord hosts", () => {
     for (const value of [
       "https://user:secret@discord.com/api/webhooks/1/2",

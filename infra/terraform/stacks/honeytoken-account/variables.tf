@@ -42,6 +42,29 @@ variable "cloudtrail_bucket_name" {
   }
 }
 
+variable "eventbridge_ingest_url" {
+  description = "Optional HTTPS ingest endpoint for hybrid low-latency EventBridge delivery (us-east-1 rule; global/regional us-east-1 CloudTrail management events)."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.eventbridge_ingest_url == null || can(regex("^https://[A-Za-z0-9.-]+/api/ingest/aws/cloudtrail$", var.eventbridge_ingest_url))
+    error_message = "eventbridge_ingest_url must be null or an https://<host>/api/ingest/aws/cloudtrail URL without credentials, port, query, or fragment."
+  }
+}
+
+variable "eventbridge_ingest_api_key" {
+  description = "Shared API key sent by the EventBridge API destination in the X-Honeybee-Ingest-Key header."
+  type        = string
+  default     = null
+  sensitive   = true
+
+  validation {
+    condition     = var.eventbridge_ingest_api_key == null || length(trimspace(var.eventbridge_ingest_api_key)) >= 32
+    error_message = "eventbridge_ingest_api_key must be null or at least 32 non-whitespace characters."
+  }
+}
+
 variable "tags" {
   description = "Tags applied to created resources."
   type        = map(string)

@@ -14,6 +14,29 @@ describe("aws-setup config", () => {
     expect(config.honeytokenAccounts.honeytoken_1?.capacityLimit).toBe(3750);
   });
 
+  it("validates optional EventBridge detection ingest URL", () => {
+    const dir = mkdtempSync(join(tmpdir(), "honeybee-config-ingest-"));
+    try {
+      const base = JSON.parse(
+        readFileSync(resolve(process.cwd(), "infra/terraform/setup.example.json"), "utf8"),
+      );
+
+      for (const badUrl of [
+        "http://honingbee-api.example.com/api/ingest/aws/cloudtrail",
+        "https://user:pass@honingbee-api.example.com/api/ingest/aws/cloudtrail",
+        "https://honingbee-api.example.com:8443/api/ingest/aws/cloudtrail",
+        "https://honingbee-api.example.com/api/ingest/aws/cloudtrail?wait=true",
+        "https://honingbee-api.example.com/other",
+      ]) {
+        const path = join(dir, "bad-url.json");
+        writeFileSync(path, JSON.stringify({ ...base, detectionIngestUrl: badUrl }));
+        expect(() => loadConfig(path)).toThrow("detectionIngestUrl");
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects duplicate account root emails and matching management/platform accounts", () => {
     const dir = mkdtempSync(join(tmpdir(), "honebee-config-test-"));
     try {

@@ -1,5 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,7 @@ interface SetupConfig {
   tags: Record<string, string>;
   honeytokenAccountTags?: Record<string, string>;
   honeytokenAccounts: Record<string, HoneytokenAccountConfig>;
+  detectionIngestUrl?: string;
 }
 
 interface TerraformAccountOutput {
@@ -138,6 +140,35 @@ export function loadConfig(path: string): SetupConfig {
     }
     for (const [key, value] of Object.entries(config.honeytokenAccountTags)) {
       if (typeof value !== "string") throw new Error(`honeytokenAccountTags.${key} must be a string`);
+    }
+  }
+  if (config.detectionIngestUrl !== undefined) {
+    if (typeof config.detectionIngestUrl !== "string") {
+      throw new Error(
+        "detectionIngestUrl must be an https://<host>/api/ingest/aws/cloudtrail URL",
+      );
+    }
+    const trimmed = config.detectionIngestUrl.trim();
+    let url: URL | null = null;
+    try {
+      url = new URL(trimmed);
+    } catch {
+      url = null;
+    }
+    if (
+      !url ||
+      url.protocol !== "https:" ||
+      url.username !== "" ||
+      url.password !== "" ||
+      url.port !== "" ||
+      url.search !== "" ||
+      url.hash !== "" ||
+      url.pathname !== "/api/ingest/aws/cloudtrail" ||
+      !/^[A-Za-z0-9.-]+$/.test(url.hostname)
+    ) {
+      throw new Error(
+        "detectionIngestUrl must be an https://<host>/api/ingest/aws/cloudtrail URL without credentials, port, query, or fragment",
+      );
     }
   }
   if (
@@ -317,6 +348,33 @@ function main(): void {
   const configPath = configPathFromArgs(args);
   const config = loadConfig(configPath);
   console.log(`Loaded config: ${configPath}`);
+
+  const outputPath = join(repoRoot, "infra/terraform/setup.local.outputs.json");
+  const detectionIngestUrl = config.detectionIngestUrl?.trim() || null;
+  if (detectionIngestUrl && config.region !== "us-east-1") {
+    throw new Error(
+      "detectionIngestUrl (hybrid EventBridge) currently requires region us-east-1",
+    );
+  }
+  let existingIngestKey: string | null = null;
+  if (existsSync(outputPath)) {
+    try {
+      const existing = JSON.parse(readFileSync(outputPath, "utf8")) as {
+        detectionIngestApiKey?: unknown;
+      };
+      if (
+        typeof existing.detectionIngestApiKey === "string" &&
+        existing.detectionIngestApiKey.trim().length >= 32
+      ) {
+        existingIngestKey = existing.detectionIngestApiKey.trim();
+      }
+    } catch {
+      existingIngestKey = null;
+    }
+  }
+  const detectionIngestApiKey = detectionIngestUrl
+    ? (existingIngestKey ?? randomBytes(32).toString("base64url"))
+    : null;
 
   run("terraform", ["version"], { cwd: repoRoot });
   run("aws", ["--version"], { cwd: repoRoot });
@@ -518,6 +576,12 @@ function main(): void {
         role_name: config.provisioningRoleName,
         assume_role_arn: account.bootstrap_role_arn,
         cloudtrail_bucket_name: cloudtrailBucketName,
+        ...(detectionIngestUrl
+          ? {
+              eventbridge_ingest_url: detectionIngestUrl,
+              eventbridge_ingest_api_key: detectionIngestApiKey,
+            }
+          : {}),
         tags: config.honeytokenAccountTags ?? config.tags,
       });
       console.log(
@@ -548,13 +612,18 @@ function main(): void {
         region: config.region,
       },
     }));
-    const outputPath = join(repoRoot, "infra/terraform/setup.local.outputs.json");
     writeFileSync(
       outputPath,
       JSON.stringify(
         {
           cloudtrailBucketName,
           platformPrincipalArn,
+          ...(detectionIngestUrl
+            ? {
+                detectionIngestUrl,
+                detectionIngestApiKey,
+              }
+            : {}),
           registrationPayloads,
         },
         null,
@@ -562,6 +631,7 @@ function main(): void {
       ),
       { mode: 0o600 },
     );
+    chmodSync(outputPath, 0o600);
     const redactedPayloads = registrationPayloads.map((payload) => ({
       ...payload,
       metadata: { ...payload.metadata, externalId: "<redacted; see setup.local.outputs.json>" },
@@ -578,7 +648,7 @@ function main(): void {
     }
 
     console.log(`
-Outputs (including per-account externalIds) were written with mode 0600 to:
+Outputs (including per-account externalIds${detectionIngestUrl ? " and detection ingest API key" : ""}) were written with mode 0600 to:
   ${outputPath}
 
 Next manual steps:
@@ -586,6 +656,7 @@ Next manual steps:
      AWS_PROFILE=${config.platformProfile} aws iam create-access-key --user-name ${config.platformUser}
    Store the key ID/secret only in Dokploy secrets as AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY
    (and set AWS_REGION=${config.region}); use the same key for the API and worker services.
+   ${detectionIngestUrl ? `Also set DETECTION_INGEST_API_KEY on the API service to the detectionIngestApiKey value in ${outputPath} so EventBridge ingestion can authenticate.` : "To enable hybrid EventBridge low-latency ingestion later, add detectionIngestUrl to setup config and rerun setup, then set DETECTION_INGEST_API_KEY on the API service."}
 
 2. After deploying the app and bootstrapping a platform admin, register each member account via
    POST /api/admin/provider-accounts (externalIds are in ${outputPath}):

@@ -10,6 +10,7 @@ import {
 import { createDatabase } from "@honingbee/database";
 import {
   AWS_PROVIDER_CODE,
+  AwsDetectionProvider,
   AwsIamCredentialProvider,
   createAwsIamClientResolver,
 } from "@honingbee/providers-aws";
@@ -43,6 +44,7 @@ const providerRegistry = new ProviderRegistry();
 providerRegistry.registerCredentialProvider(
   new AwsIamCredentialProvider(createAwsIamClientResolver()),
 );
+providerRegistry.registerDetectionProvider(new AwsDetectionProvider());
 providerRegistry.registerAccountAllocator(
   new DatabaseAccountAllocator(db, AWS_PROVIDER_CODE, {
     maxUtilization: config.ACCOUNT_ALLOCATION_MAX_UTILIZATION,
@@ -67,6 +69,7 @@ const app = buildApp({
   providerRegistry,
   credentialKeyring,
   platformEventSink,
+  detectionIngestApiKey: config.DETECTION_INGEST_API_KEY,
   webOrigins: config.WEB_ORIGINS,
   logger: true,
 });

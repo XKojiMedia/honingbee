@@ -9,6 +9,7 @@ import {
 import {
   AppError,
   CredentialService,
+  EventIngestionService,
   ProviderAccountService,
   HoneytokenService,
   ProviderRegistry,
@@ -24,6 +25,7 @@ import { registerCredentialRoutes } from "./routes/credentials";
 import { registerProviderAccountRoutes } from "./routes/provider-accounts";
 import { registerHoneytokenRoutes } from "./routes/honeytokens";
 import { registerEventRoutes } from "./routes/events";
+import { registerIngestRoutes } from "./routes/ingest";
 import { requireSession } from "./request-context";
 
 export interface AppDependencies {
@@ -33,6 +35,7 @@ export interface AppDependencies {
   credentialKeyring: CredentialKeyring;
   providerRegistry?: ProviderRegistry;
   platformEventSink?: PlatformEventSink;
+  detectionIngestApiKey?: string;
   webOrigins?: string[];
   logger?: boolean;
 }
@@ -45,6 +48,7 @@ declare module "fastify" {
     providerAccountService: ProviderAccountService;
     credentialService: CredentialService;
     securityEventService: SecurityEventService;
+    eventIngestionService: EventIngestionService;
     platformAdminAuthorizer: PlatformAdminAuthorizer;
     providerRegistry: ProviderRegistry;
   }
@@ -91,6 +95,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
     "securityEventService",
     new SecurityEventService(deps.db, organizationAuthorizer),
   );
+  app.decorate("eventIngestionService", new EventIngestionService(deps.db, providerRegistry));
 
   app.addContentTypeParser(
     "application/x-www-form-urlencoded",
@@ -117,7 +122,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
       return reply.status(statusCode).send({
         error: {
           code: "bad_request",
-          message: error instanceof Error ? error.message : "Invalid request",
+          message: "Invalid request",
         },
       });
     }
@@ -148,6 +153,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   registerHoneytokenRoutes(app);
   registerCredentialRoutes(app);
   registerEventRoutes(app);
+  registerIngestRoutes(app, { apiKey: deps.detectionIngestApiKey });
   registerProviderAccountRoutes(app);
 
   return app;

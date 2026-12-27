@@ -8,6 +8,7 @@
   "provisioningRoleName": "HoneytokenProvisioningRole",
   "bootstrapRoleName": "OrganizationAccountAccessRole",
   "iamUserAccessToBilling": "DENY",
+  "detectionIngestUrl": "https://honingbee-api.example.com/api/ingest/aws/cloudtrail",
   "tags": {
     "Project": "Honingbee",
     "ManagedBy": "terraform"

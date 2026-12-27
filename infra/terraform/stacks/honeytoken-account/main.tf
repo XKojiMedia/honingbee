@@ -18,10 +18,12 @@ module "honeytoken_account" {
 }
 
 module "honeytoken_detection" {
-  count                  = var.cloudtrail_bucket_name == null ? 0 : 1
-  source                 = "../../modules/aws-honeytoken-detection"
-  cloudtrail_bucket_name = var.cloudtrail_bucket_name
-  tags                   = var.tags
+  count                      = var.cloudtrail_bucket_name == null ? 0 : 1
+  source                     = "../../modules/aws-honeytoken-detection"
+  cloudtrail_bucket_name     = var.cloudtrail_bucket_name
+  eventbridge_ingest_url     = var.eventbridge_ingest_url
+  eventbridge_ingest_api_key = var.eventbridge_ingest_api_key
+  tags                       = var.tags
 }
 
 output "account_id" {
