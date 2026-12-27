@@ -40,7 +40,7 @@ export function registerCredentialRoutes(app: FastifyInstance): void {
     return result;
   });
 
-  // Revoke the provider-side key for a credential; idempotent and does not release IAM user capacity (owner/admin).
+  // Revoke a credential: deletes its IAM user/keys and releases one capacity slot; idempotent (owner/admin).
   app.post("/api/credentials/:id/revoke", async (request) => {
     const actor = await requireTenantActor(app, request);
     const { id } = paramsSchema.parse(request.params);

@@ -88,6 +88,12 @@ const configSchema = z.object({
   ACCOUNT_ALLOCATION_MAX_UTILIZATION: z.coerce.number().positive().max(1).default(0.9),
   PLATFORM_ADMIN_DISCORD_WEBHOOK_URL: discordWebhookUrlSchema,
   DETECTION_INGEST_API_KEY: detectionIngestApiKeySchema,
+  STARTUP_CLEANUP_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
+  STARTUP_CLEANUP_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  STARTUP_CLEANUP_SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(5_000),
 });
 
 export type Config = z.infer<typeof configSchema>;

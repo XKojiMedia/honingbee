@@ -3,7 +3,9 @@ import {
   DatabaseAccountAllocator,
   DiscordWebhookPlatformEventSink,
   ProviderRegistry,
+  cleanupOrphanedCredentials,
   emitPlatformEvent,
+  errorIdentifier,
   loadCredentialKeyringFromEnv,
   noopPlatformEventSink,
 } from "@honingbee/core";
@@ -74,9 +76,25 @@ const app = buildApp({
   logger: true,
 });
 
+const cleanupAbort = new AbortController();
+let cleanupPromise: Promise<void> | null = null;
+
 async function shutdown(signal: string) {
   app.log.info({ signal }, "Shutting down");
   await app.close();
+  cleanupAbort.abort();
+  if (cleanupPromise) {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        app.log.warn("orphaned credential cleanup did not stop before shutdown timeout");
+        resolve();
+      }, config.STARTUP_CLEANUP_SHUTDOWN_TIMEOUT_MS);
+      timer.unref?.();
+    });
+    await Promise.race([cleanupPromise, timeout]);
+    if (timer) clearTimeout(timer);
+  }
   await db.destroy();
   process.exit(0);
 }
@@ -87,6 +105,36 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"));
 try {
   app.log.info(`Starting server at ttp://${config.HOST}:${config.PORT}`);
   await app.listen({ host: config.HOST, port: config.PORT });
+  // Best-effort startup cleanup for revoked/failed credentials whose IAM
+  // users/access keys were left behind (runs in the background).
+  if (config.STARTUP_CLEANUP_ENABLED) {
+    const timeout = setTimeout(
+      () => cleanupAbort.abort(),
+      config.STARTUP_CLEANUP_TIMEOUT_MS,
+    );
+    timeout.unref?.();
+    cleanupPromise = cleanupOrphanedCredentials(db, providerRegistry, {
+      apply: true,
+      signal: cleanupAbort.signal,
+      log: (entry) => {
+        if (Number(entry.scanned ?? 0) > 0) {
+          app.log.info(entry, "orphaned credential cleanup");
+        }
+      },
+    })
+      .then(() => undefined)
+      .catch((error) => {
+        if (error instanceof Error && error.name === "AbortError" && cleanupAbort.signal.aborted) {
+          app.log.info("orphaned credential cleanup aborted");
+          return;
+        }
+        app.log.error(
+          { error: errorIdentifier(error) },
+          "orphaned credential cleanup failed",
+        );
+      })
+      .finally(() => clearTimeout(timeout));
+  }
 } catch (error) {
   app.log.error(error);
   await db.destroy();

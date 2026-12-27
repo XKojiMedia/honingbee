@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import type { Credential, Database } from "@honingbee/database";
 import { recordAudit } from "../audit";
 import type { CredentialAction, OrganizationAuthorizer, TenantActor } from "../authorization";
@@ -107,6 +107,7 @@ export class CredentialService {
     const allocator = this.providerRegistry.getAccountAllocator(input.providerCode);
     const reservation = await allocator.allocate({ providerCode: input.providerCode });
 
+    const staleReclaimMismatches: Array<{ credentialId: string; providerAccountId: string }> = [];
     let credential: Credential;
     try {
       credential = await this.db.transaction().execute(async (trx) => {
@@ -129,7 +130,7 @@ export class CredentialService {
 
         const liveCredentials = await trx
           .selectFrom("credentials")
-          .select(["id", "status", "updated_at"])
+          .select(["id", "status", "updated_at", "provider_account_id", "metadata"])
           .where("honeytoken_id", "=", honeytokenId)
           .where("organization_id", "=", actor.organizationId)
           .where("status", "in", ["active", "provisioning"])
@@ -154,21 +155,50 @@ export class CredentialService {
           );
         }
         if (liveCredentials.length > 0) {
-          await trx
-            .updateTable("credentials")
-            .set({
-              status: "failed",
-              failure_reason: "provisioning timed out",
-              updated_at: new Date(),
-            })
-            .where(
-              "id",
-              "in",
-              liveCredentials.map((credential) => credential.id),
-            )
-            .where("honeytoken_id", "=", honeytokenId)
-            .where("organization_id", "=", actor.organizationId)
-            .execute();
+          const reclaimedAt = new Date();
+          const stale = [...liveCredentials].sort((left, right) =>
+            left.provider_account_id.localeCompare(right.provider_account_id),
+          );
+          for (const staleCredential of stale) {
+            const metadata =
+              staleCredential.metadata && typeof staleCredential.metadata === "object"
+                ? (staleCredential.metadata as Record<string, unknown>)
+                : {};
+            const reservationHeld = metadata.capacityReservation !== "released";
+            let reservationMarker = "released";
+            if (reservationHeld) {
+              const release = await trx
+                .updateTable("provider_accounts")
+                .set({
+                  allocated_count: sql<number>`allocated_count - 1`,
+                  updated_at: reclaimedAt,
+                })
+                .where("id", "=", staleCredential.provider_account_id)
+                .where("allocated_count", ">", 0)
+                .executeTakeFirst();
+              if (Number(release.numUpdatedRows) === 0) {
+                reservationMarker = "mismatch";
+                staleReclaimMismatches.push({
+                  credentialId: staleCredential.id,
+                  providerAccountId: staleCredential.provider_account_id,
+                });
+              }
+            }
+            await trx
+              .updateTable("credentials")
+              .set({
+                status: "failed",
+                failure_reason: "provisioning timed out",
+                updated_at: reclaimedAt,
+                metadata: sql`coalesce(metadata, '{}'::jsonb) || ${JSON.stringify({
+                  capacityReservation: reservationMarker,
+                })}::jsonb`,
+              })
+              .where("id", "=", staleCredential.id)
+              .where("honeytoken_id", "=", honeytokenId)
+              .where("organization_id", "=", actor.organizationId)
+              .execute();
+          }
         }
 
         const generationRow = await trx
@@ -188,7 +218,7 @@ export class CredentialService {
             provider_resource_id: null,
             status: "provisioning",
             generation,
-            metadata: {},
+            metadata: { capacityReservation: "held" },
           })
           .returningAll()
           .executeTakeFirstOrThrow();
@@ -196,6 +226,18 @@ export class CredentialService {
     } catch (error) {
       await allocator.releaseReservation(reservation.accountId);
       throw error;
+    }
+    for (const mismatch of staleReclaimMismatches) {
+      console.warn(
+        JSON.stringify({
+          level: "warn",
+          message: "stale provisioning reclaim capacity accounting mismatch",
+          credentialId: mismatch.credentialId,
+          organizationId: actor.organizationId,
+          providerCode: input.providerCode,
+          providerAccountId: mismatch.providerAccountId,
+        }),
+      );
     }
 
     const account = await this.getProviderAccountContext(reservation.accountId);
@@ -214,7 +256,12 @@ export class CredentialService {
       try {
         await this.db
           .updateTable("credentials")
-          .set({ status: "failed", failure_reason: reason, updated_at: new Date() })
+          .set({
+            status: "failed",
+            failure_reason: reason,
+            updated_at: new Date(),
+            metadata: sql`coalesce(metadata, '{}'::jsonb) || '{"capacityReservation":"released"}'::jsonb`,
+          })
           .where("id", "=", credential.id)
           .where("organization_id", "=", actor.organizationId)
           .execute();
@@ -364,11 +411,37 @@ export class CredentialService {
 
   async revoke(actor: TenantActor, credentialId: string): Promise<Credential> {
     await this.assertPermission(actor, "revoke");
-    const credential = await this.loadCredential(credentialId, actor.organizationId);
+    let credential = await this.loadCredential(credentialId, actor.organizationId);
     if (credential.status === "revoked") {
       return credential;
     }
-    if (credential.status !== "active") {
+    if (credential.status === "active") {
+      const claimStartedAt = new Date().toISOString();
+      const claimed = await this.db
+        .updateTable("credentials")
+        .set({
+          status: "revoking",
+          updated_at: new Date(),
+          metadata: sql`coalesce(metadata, '{}'::jsonb) || ${JSON.stringify({
+            providerResourceCleanup: "pending",
+            providerResourceCleanupStartedAt: claimStartedAt,
+          })}::jsonb`,
+        })
+        .where("id", "=", credentialId)
+        .where("organization_id", "=", actor.organizationId)
+        .where("status", "=", "active")
+        .returningAll()
+        .executeTakeFirst();
+      if (claimed) {
+        credential = claimed;
+      } else {
+        credential = await this.loadCredential(credentialId, actor.organizationId);
+        if (credential.status === "revoked") return credential;
+        if (credential.status !== "revoking") {
+          throw new ConflictError("Credential is no longer active", "credential_not_active");
+        }
+      }
+    } else if (credential.status !== "revoking") {
       throw new ConflictError("Only active credentials can be revoked", "credential_not_active");
     }
 
@@ -379,35 +452,104 @@ export class CredentialService {
     );
     const ref = buildCredentialRef(credential, account);
     try {
-      await provider.revoke(ref);
+      await provider.delete(ref);
     } catch (error) {
+      // Keep the revoking claim so cleanup or a retry can finish the deletion.
       throw new ProviderOperationError("Credential provider failed during revocation", error);
     }
 
     const now = new Date();
-    const updated = await this.db
-      .updateTable("credentials")
-      .set({ status: "revoked", revoked_at: now, updated_at: now })
-      .where("id", "=", credentialId)
-      .where("organization_id", "=", actor.organizationId)
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    const revoked = await this.db.transaction().execute(async (trx) => {
+      const locked = await trx
+        .selectFrom("credentials")
+        .selectAll()
+        .where("id", "=", credentialId)
+        .where("organization_id", "=", actor.organizationId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!locked) {
+        throw new NotFoundError("Credential not found");
+      }
+      if (locked.status === "revoked") {
+        return locked;
+      }
+      if (locked.status !== "revoking") {
+        throw new ConflictError("Credential is no longer active", "credential_not_active");
+      }
 
-    await recordAudit(this.db, {
-      organizationId: actor.organizationId,
-      actorUserId: actor.userId,
-      action: "credential.revoked",
-      resourceType: "credential",
-      resourceId: credentialId,
-      sourceIp: actor.sourceIp,
-      userAgent: actor.userAgent,
-      metadata: {
-        providerCode: account.providerCode,
-        credentialType: credential.credential_type,
-      },
+      const metadata =
+        locked.metadata && typeof locked.metadata === "object"
+          ? (locked.metadata as Record<string, unknown>)
+          : {};
+      const reservationHeld = metadata.capacityReservation !== "released";
+      let capacityReleased: boolean | null = null;
+      if (reservationHeld) {
+        const release = await trx
+          .updateTable("provider_accounts")
+          .set({
+            allocated_count: sql<number>`allocated_count - 1`,
+            updated_at: now,
+          })
+          .where("id", "=", locked.provider_account_id)
+          .where("allocated_count", ">", 0)
+          .executeTakeFirst();
+        capacityReleased = Number(release.numUpdatedRows) > 0;
+      }
+
+      const reservationMarker =
+        reservationHeld && capacityReleased === false ? "mismatch" : "released";
+      const updated = await trx
+        .updateTable("credentials")
+        .set({
+          status: "revoked",
+          revoked_at: locked.revoked_at ?? now,
+          updated_at: now,
+          metadata: sql`coalesce(metadata, '{}'::jsonb) || ${JSON.stringify({
+            providerResourceCleaned: true,
+            providerResourceCleanup: "done",
+            capacityReservation: reservationMarker,
+          })}::jsonb`,
+        })
+        .where("id", "=", credentialId)
+        .where("status", "=", "revoking")
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      await recordAudit(trx, {
+        organizationId: actor.organizationId,
+        actorUserId: actor.userId,
+        action: "credential.revoked",
+        resourceType: "credential",
+        resourceId: credentialId,
+        sourceIp: actor.sourceIp,
+        userAgent: actor.userAgent,
+        metadata: {
+          providerCode: account.providerCode,
+          credentialType: credential.credential_type,
+          capacityReservationHeld: reservationHeld,
+          capacityReleased,
+        },
+      });
+
+      return updated;
     });
-
-    return updated;
+    const revokedMetadata =
+      revoked.metadata && typeof revoked.metadata === "object"
+        ? (revoked.metadata as Record<string, unknown>)
+        : {};
+    if (revokedMetadata.capacityReservation === "mismatch") {
+      console.warn(
+        JSON.stringify({
+          level: "warn",
+          message: "credential revoke capacity accounting mismatch",
+          credentialId,
+          organizationId: actor.organizationId,
+          providerCode: account.providerCode,
+          providerAccountId: credential.provider_account_id,
+        }),
+      );
+    }
+    return revoked;
   }
 
   async rotate(actor: TenantActor, credentialId: string): Promise<CredentialAccessResult> {
@@ -484,7 +626,12 @@ export class CredentialService {
 
         await trx
           .updateTable("credentials")
-          .set({ status: "revoked", revoked_at: now, updated_at: now })
+          .set({
+            status: "revoked",
+            revoked_at: now,
+            updated_at: now,
+            metadata: sql`coalesce(metadata, '{}'::jsonb) || '{"capacityReservation":"released"}'::jsonb`,
+          })
           .where("id", "=", credentialId)
           .execute();
 
@@ -499,7 +646,7 @@ export class CredentialService {
             status: "active",
             generation,
             provisioned_at: now,
-            metadata: provisioned.metadata,
+            metadata: { ...provisioned.metadata, capacityReservation: "held" },
           })
           .returningAll()
           .executeTakeFirstOrThrow();
@@ -594,7 +741,7 @@ export class CredentialService {
           status: "active",
           provider_resource_id: provisioned.providerResourceId,
           provisioned_at: now,
-          metadata: provisioned.metadata,
+          metadata: { ...provisioned.metadata, capacityReservation: "held" },
           failure_reason: null,
           updated_at: now,
         })
@@ -653,6 +800,7 @@ export class CredentialService {
             status: "failed",
             failure_reason: `Persistence failed after provisioning: ${reason}`,
             updated_at: new Date(),
+            metadata: sql`coalesce(metadata, '{}'::jsonb) || '{"capacityReservation":"released"}'::jsonb`,
           })
           .where("id", "=", credential.id)
           .where("organization_id", "=", actor.organizationId)

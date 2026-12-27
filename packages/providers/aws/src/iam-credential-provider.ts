@@ -12,10 +12,11 @@ import {
   provisionedCredentialSchema,
   type CreateCredentialInput,
   type CredentialProvider,
+  type ProviderAccountContext,
   type ProviderCapabilities,
   type ProviderCredentialRef,
   type ProviderCredentialStatus,
-  type ProviderAccountContext,
+  type ProviderOperationOptions,
   type ProvisionedCredential,
 } from "@honingbee/core";
 
@@ -30,6 +31,7 @@ const IAM_USER_NAME_PATTERN = /[^\w+=,.@-]/g;
 
 export type AwsIamClientResolver = (
   account: ProviderAccountContext,
+  options?: ProviderOperationOptions,
 ) => Promise<IAMClient> | IAMClient;
 
 export class AwsIamCredentialProvider implements CredentialProvider {
@@ -102,15 +104,16 @@ export class AwsIamCredentialProvider implements CredentialProvider {
     return provisioned;
   }
 
-  async delete(ref: ProviderCredentialRef): Promise<void> {
-    const client = await resolveClient(this.clientSource, ref.account);
+  async delete(ref: ProviderCredentialRef, options: ProviderOperationOptions = {}): Promise<void> {
+    const client = await resolveClient(this.clientSource, ref.account, options);
     const userName = ref.providerResourceId;
+    const sendOptions = { abortSignal: options.signal };
 
     try {
-      const listed = await client.send(new ListAccessKeysCommand({ UserName: userName }));
+      const listed = await client.send(new ListAccessKeysCommand({ UserName: userName }), sendOptions);
       for (const metadata of listed.AccessKeyMetadata ?? []) {
         if (metadata.AccessKeyId) {
-          await this.deleteKeyBestEffort(client, userName, metadata.AccessKeyId);
+          await this.deleteKeyBestEffort(client, userName, metadata.AccessKeyId, options);
         }
       }
     } catch (error) {
@@ -119,16 +122,20 @@ export class AwsIamCredentialProvider implements CredentialProvider {
     }
 
     try {
-      await client.send(new DeleteUserCommand({ UserName: userName }));
+      await client.send(new DeleteUserCommand({ UserName: userName }), sendOptions);
     } catch (error) {
       if (!isNoSuchEntity(error)) throw error;
     }
   }
 
-  async getStatus(ref: ProviderCredentialRef): Promise<ProviderCredentialStatus> {
-    const client = await resolveClient(this.clientSource, ref.account);
+  async getStatus(
+    ref: ProviderCredentialRef,
+    options: ProviderOperationOptions = {},
+  ): Promise<ProviderCredentialStatus> {
+    const client = await resolveClient(this.clientSource, ref.account, options);
+    const sendOptions = { abortSignal: options.signal };
     try {
-      await client.send(new GetUserCommand({ UserName: ref.providerResourceId }));
+      await client.send(new GetUserCommand({ UserName: ref.providerResourceId }), sendOptions);
     } catch (error) {
       if (isNoSuchEntity(error)) return "deleted";
       throw error;
@@ -139,6 +146,7 @@ export class AwsIamCredentialProvider implements CredentialProvider {
 
     const listed = await client.send(
       new ListAccessKeysCommand({ UserName: ref.providerResourceId }),
+      sendOptions,
     );
     const key = (listed.AccessKeyMetadata ?? []).find(
       (metadata) => metadata.AccessKeyId === accessKeyId,
@@ -174,10 +182,12 @@ export class AwsIamCredentialProvider implements CredentialProvider {
     client: IAMClient,
     userName: string,
     accessKeyId: string,
+    options: ProviderOperationOptions = {},
   ): Promise<void> {
     try {
       await client.send(
         new DeleteAccessKeyCommand({ UserName: userName, AccessKeyId: accessKeyId }),
+        { abortSignal: options.signal },
       );
     } catch (error) {
       if (!isNoSuchEntity(error)) throw error;
@@ -201,8 +211,11 @@ export function iamUserName(credentialId: string): string {
 async function resolveClient(
   clientSource: IAMClient | AwsIamClientResolver,
   account: ProviderAccountContext,
+  options: ProviderOperationOptions = {},
 ): Promise<IAMClient> {
-  return typeof clientSource === "function" ? await clientSource(account) : clientSource;
+  return typeof clientSource === "function"
+    ? await clientSource(account, options)
+    : clientSource;
 }
 
 function optionalAccessKeyIdFromRef(ref: ProviderCredentialRef): string | null {

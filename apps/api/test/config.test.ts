@@ -52,6 +52,22 @@ describe("API config", () => {
     expect(config.DETECTION_INGEST_API_KEY).toBe(key);
   });
 
+  it("configures startup cleanup with a bounded timeout and optional disable switch", () => {
+    const defaults = loadConfig(baseEnv);
+    expect(defaults.STARTUP_CLEANUP_ENABLED).toBe(true);
+    expect(defaults.STARTUP_CLEANUP_TIMEOUT_MS).toBe(30_000);
+    expect(defaults.STARTUP_CLEANUP_SHUTDOWN_TIMEOUT_MS).toBe(5_000);
+    expect(loadConfig({ ...baseEnv, STARTUP_CLEANUP_ENABLED: "false" }).STARTUP_CLEANUP_ENABLED).toBe(
+      false,
+    );
+    expect(() => loadConfig({ ...baseEnv, STARTUP_CLEANUP_TIMEOUT_MS: "0" })).toThrow(
+      "STARTUP_CLEANUP_TIMEOUT_MS",
+    );
+    expect(() => loadConfig({ ...baseEnv, STARTUP_CLEANUP_SHUTDOWN_TIMEOUT_MS: "0" })).toThrow(
+      "STARTUP_CLEANUP_SHUTDOWN_TIMEOUT_MS",
+    );
+  });
+
   it("rejects webhook URLs with credentials, ports, queries, or non-Discord hosts", () => {
     for (const value of [
       "https://user:secret@discord.com/api/webhooks/1/2",

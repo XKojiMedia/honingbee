@@ -111,6 +111,10 @@ export const providerCredentialStatusSchema = z.enum([
 
 export type ProviderCredentialStatus = z.infer<typeof providerCredentialStatusSchema>;
 
+export interface ProviderOperationOptions {
+  signal?: AbortSignal;
+}
+
 /**
  * Adapter responsible for creating and managing credentials with one provider
  * and credential type. Implementations must honour their declared capabilities
@@ -124,8 +128,11 @@ export interface CredentialProvider {
   create(input: CreateCredentialInput): Promise<ProvisionedCredential>;
   revoke(ref: ProviderCredentialRef): Promise<void>;
   rotate(ref: ProviderCredentialRef): Promise<ProvisionedCredential>;
-  delete(ref: ProviderCredentialRef): Promise<void>;
-  getStatus(ref: ProviderCredentialRef): Promise<ProviderCredentialStatus>;
+  delete(ref: ProviderCredentialRef, options?: ProviderOperationOptions): Promise<void>;
+  getStatus(
+    ref: ProviderCredentialRef,
+    options?: ProviderOperationOptions,
+  ): Promise<ProviderCredentialStatus>;
 }
 
 /**

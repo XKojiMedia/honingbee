@@ -1,6 +1,6 @@
 import { IAMClient } from "@aws-sdk/client-iam";
 import { AssumeRoleCommand, STSClient } from "@aws-sdk/client-sts";
-import type { ProviderAccountContext } from "@honingbee/core";
+import type { ProviderAccountContext, ProviderOperationOptions } from "@honingbee/core";
 import type { AwsIamClientResolver } from "./iam-credential-provider";
 
 /**
@@ -12,7 +12,7 @@ import type { AwsIamClientResolver } from "./iam-credential-provider";
 export function createAwsIamClientResolver(
   env: Record<string, string | undefined> = process.env,
 ): AwsIamClientResolver {
-  return async (account: ProviderAccountContext) => {
+  return async (account: ProviderAccountContext, options?: ProviderOperationOptions) => {
     const region = metadataString(account, "region") ?? env.AWS_REGION ?? "us-east-1";
     const roleArn = metadataString(account, "roleArn");
     if (!roleArn) {
@@ -33,6 +33,7 @@ export function createAwsIamClientResolver(
           RoleSessionName: roleSessionName(account.externalId),
           ExternalId: externalId,
         }),
+        { abortSignal: options?.signal },
       );
       const credentials = response.Credentials;
       if (

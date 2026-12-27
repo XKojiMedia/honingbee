@@ -1,9 +1,13 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { sql } from "kysely";
 import {
   AWS_PROVIDER_CODE,
   AwsIamCredentialProvider,
 } from "@honingbee/providers-aws";
-import { createFakeAwsClient } from "../../../packages/providers/aws/test/fake-iam-client";
+import {
+  createFakeAwsClient,
+  type FakeAwsClientOptions,
+} from "../../../packages/providers/aws/test/fake-iam-client";
 import {
   acceptInvitationViaHttp,
   createOrganizationViaHttp,
@@ -284,7 +288,7 @@ describe("credential provisioning lifecycle", () => {
     expect(spoofedOrg.statusCode).toBe(403);
   });
 
-  it("revokes idempotently without freeing IAM user capacity", async () => {
+  it("revokes idempotently and removes the IAM user and capacity slot", async () => {
     const workspace = await createWorkspace(ctx, "revoke");
     const account = await createProviderAccount(ctx, { capacityLimit: 10 });
     const honeytoken = await createHoneytoken(ctx, workspace.headers, "Revoke token");
@@ -306,15 +310,15 @@ describe("credential provisioning lifecycle", () => {
     expect(revokeResponse.statusCode).toBe(200);
     expect(revokeResponse.json().status).toBe("revoked");
     expect(revokeResponse.json().revoked_at).toBeTruthy();
-    expect(fakeAws.keys.get(resourceId)?.size).toBe(0);
-    expect(fakeAws.users.has(resourceId)).toBe(true);
+    expect(fakeAws.keys.get(resourceId)?.size ?? 0).toBe(0);
+    expect(fakeAws.users.has(resourceId)).toBe(false);
 
     const accountAfter = await ctx.db
       .selectFrom("provider_accounts")
       .selectAll()
       .where("id", "=", account.id)
       .executeTakeFirstOrThrow();
-    expect(accountAfter.allocated_count).toBe(1);
+    expect(accountAfter.allocated_count).toBe(0);
 
     const secondRevoke = await ctx.app.inject({
       method: "POST",
@@ -323,6 +327,12 @@ describe("credential provisioning lifecycle", () => {
     });
     expect(secondRevoke.statusCode).toBe(200);
     expect(secondRevoke.json().status).toBe("revoked");
+    const accountAfterSecondRevoke = await ctx.db
+      .selectFrom("provider_accounts")
+      .selectAll()
+      .where("id", "=", account.id)
+      .executeTakeFirstOrThrow();
+    expect(accountAfterSecondRevoke.allocated_count).toBe(0);
 
     const audits = await ctx.db
       .selectFrom("audit_logs")
@@ -331,6 +341,7 @@ describe("credential provisioning lifecycle", () => {
       .where("action", "=", "credential.revoked")
       .execute();
     expect(audits).toHaveLength(1);
+    expect(audits[0]?.metadata).toMatchObject({ capacityReleased: true });
 
     const replacement = await ctx.app.inject({
       method: "POST",
@@ -345,7 +356,215 @@ describe("credential provisioning lifecycle", () => {
       .selectAll()
       .where("id", "=", account.id)
       .executeTakeFirstOrThrow();
-    expect(accountAfterReplacement.allocated_count).toBe(2);
+    expect(accountAfterReplacement.allocated_count).toBe(1);
+  });
+
+  it("keeps a revoking claim when provider deletion fails and recovers on retry", async () => {
+    const fakeOptions: FakeAwsClientOptions = {};
+    const failingFake = createFakeAwsClient(fakeOptions);
+    const failingCtx = await createTestContext({
+      credentialProvider: new AwsIamCredentialProvider(failingFake.client),
+    });
+    try {
+      const workspace = await createWorkspace(failingCtx, "revoke-failure");
+      const account = await createProviderAccount(failingCtx, { capacityLimit: 10 });
+      const honeytoken = await createHoneytoken(
+        failingCtx,
+        workspace.headers,
+        "Revoke failure token",
+      );
+      const created = (
+        await failingCtx.app.inject({
+          method: "POST",
+          url: `/api/honeytokens/${honeytoken.id}/credentials`,
+          headers: workspace.headers,
+          payload: {},
+        })
+      ).json();
+      fakeOptions.failDeleteAccessKeyId = created.detectionIdentifiers[0].value;
+
+      const failed = await failingCtx.app.inject({
+        method: "POST",
+        url: `/api/credentials/${created.credential.id}/revoke`,
+        headers: workspace.headers,
+      });
+      expect(failed.statusCode).toBe(502);
+
+      const afterFailure = await failingCtx.db
+        .selectFrom("credentials")
+        .selectAll()
+        .where("id", "=", created.credential.id)
+        .executeTakeFirstOrThrow();
+      expect(afterFailure.status).toBe("revoking");
+      expect(afterFailure.metadata).toMatchObject({
+        providerResourceCleanup: "pending",
+        providerResourceCleanupStartedAt: expect.any(String),
+      });
+      const accountAfterFailure = await failingCtx.db
+        .selectFrom("provider_accounts")
+        .selectAll()
+        .where("id", "=", account.id)
+        .executeTakeFirstOrThrow();
+      expect(accountAfterFailure.allocated_count).toBe(1);
+      expect(failingFake.users.has(created.credential.provider_resource_id)).toBe(true);
+
+      fakeOptions.failDeleteAccessKeyId = undefined;
+      const retried = await failingCtx.app.inject({
+        method: "POST",
+        url: `/api/credentials/${created.credential.id}/revoke`,
+        headers: workspace.headers,
+      });
+      expect(retried.statusCode).toBe(200);
+      expect(retried.json().status).toBe("revoked");
+      expect(failingFake.users.has(created.credential.provider_resource_id)).toBe(false);
+      const accountAfterRetry = await failingCtx.db
+        .selectFrom("provider_accounts")
+        .selectAll()
+        .where("id", "=", account.id)
+        .executeTakeFirstOrThrow();
+      expect(accountAfterRetry.allocated_count).toBe(0);
+      const audits = await failingCtx.db
+        .selectFrom("audit_logs")
+        .selectAll()
+        .where("resource_id", "=", created.credential.id)
+        .where("action", "=", "credential.revoked")
+        .execute();
+      expect(audits).toHaveLength(1);
+    } finally {
+      await failingCtx.close();
+    }
+  });
+
+  it("rolls back revoke status and capacity release when the audit insert fails", async () => {
+    const workspace = await createWorkspace(ctx, "revoke-audit-failure");
+    const account = await createProviderAccount(ctx, { capacityLimit: 10 });
+    const honeytoken = await createHoneytoken(ctx, workspace.headers, "Audit failure token");
+    const created = (
+      await ctx.app.inject({
+        method: "POST",
+        url: `/api/honeytokens/${honeytoken.id}/credentials`,
+        headers: workspace.headers,
+        payload: {},
+      })
+    ).json();
+
+    await sql
+      .raw(
+        `CREATE OR REPLACE FUNCTION test_fail_revoke_audit() RETURNS trigger AS $$
+         BEGIN
+           IF NEW.action = 'credential.revoked' THEN
+             RAISE EXCEPTION 'audit insert denied';
+           END IF;
+           RETURN NEW;
+         END;
+         $$ LANGUAGE plpgsql`,
+      )
+      .execute(ctx.db);
+    await sql
+      .raw(
+        `CREATE TRIGGER test_fail_revoke_audit_trigger
+         BEFORE INSERT ON audit_logs
+         FOR EACH ROW EXECUTE FUNCTION test_fail_revoke_audit()`,
+      )
+      .execute(ctx.db);
+    try {
+      const failed = await ctx.app.inject({
+        method: "POST",
+        url: `/api/credentials/${created.credential.id}/revoke`,
+        headers: workspace.headers,
+      });
+      expect(failed.statusCode).toBe(500);
+
+      const afterFailure = await ctx.db
+        .selectFrom("credentials")
+        .selectAll()
+        .where("id", "=", created.credential.id)
+        .executeTakeFirstOrThrow();
+      expect(afterFailure.status).toBe("revoking");
+      expect(afterFailure.metadata.providerResourceCleaned).toBeUndefined();
+      const accountAfterFailure = await ctx.db
+        .selectFrom("provider_accounts")
+        .selectAll()
+        .where("id", "=", account.id)
+        .executeTakeFirstOrThrow();
+      expect(accountAfterFailure.allocated_count).toBe(1);
+      expect(fakeAws.users.has(created.credential.provider_resource_id)).toBe(false);
+      const auditsAfterFailure = await ctx.db
+        .selectFrom("audit_logs")
+        .selectAll()
+        .where("resource_id", "=", created.credential.id)
+        .where("action", "=", "credential.revoked")
+        .execute();
+      expect(auditsAfterFailure).toHaveLength(0);
+    } finally {
+      await sql.raw(`DROP TRIGGER IF EXISTS test_fail_revoke_audit_trigger ON audit_logs`).execute(ctx.db);
+      await sql.raw(`DROP FUNCTION IF EXISTS test_fail_revoke_audit()`).execute(ctx.db);
+    }
+
+    const retried = await ctx.app.inject({
+      method: "POST",
+      url: `/api/credentials/${created.credential.id}/revoke`,
+      headers: workspace.headers,
+    });
+    expect(retried.statusCode).toBe(200);
+    expect(retried.json().status).toBe("revoked");
+    const accountAfterRetry = await ctx.db
+      .selectFrom("provider_accounts")
+      .selectAll()
+      .where("id", "=", account.id)
+      .executeTakeFirstOrThrow();
+    expect(accountAfterRetry.allocated_count).toBe(0);
+    const auditsAfterRetry = await ctx.db
+      .selectFrom("audit_logs")
+      .selectAll()
+      .where("resource_id", "=", created.credential.id)
+      .where("action", "=", "credential.revoked")
+      .execute();
+    expect(auditsAfterRetry).toHaveLength(1);
+  });
+
+  it("records a mismatch marker and warning when revoke releases no capacity row", async () => {
+    const workspace = await createWorkspace(ctx, "revoke-mismatch");
+    const account = await createProviderAccount(ctx, { capacityLimit: 10 });
+    const honeytoken = await createHoneytoken(ctx, workspace.headers, "Mismatch revoke token");
+    const created = (
+      await ctx.app.inject({
+        method: "POST",
+        url: `/api/honeytokens/${honeytoken.id}/credentials`,
+        headers: workspace.headers,
+        payload: {},
+      })
+    ).json();
+    await ctx.db
+      .updateTable("provider_accounts")
+      .set({ allocated_count: 0 })
+      .where("id", "=", account.id)
+      .execute();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const response = await ctx.app.inject({
+        method: "POST",
+        url: `/api/credentials/${created.credential.id}/revoke`,
+        headers: workspace.headers,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json().metadata).toMatchObject({ capacityReservation: "mismatch" });
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("credential revoke capacity accounting mismatch"),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+    const audit = await ctx.db
+      .selectFrom("audit_logs")
+      .selectAll()
+      .where("resource_id", "=", created.credential.id)
+      .where("action", "=", "credential.revoked")
+      .executeTakeFirstOrThrow();
+    expect(audit.metadata).toMatchObject({
+      capacityReservationHeld: true,
+      capacityReleased: false,
+    });
   });
 
   it("reclaims stale provisioning credentials but rejects fresh provisioning", async () => {
@@ -362,10 +581,15 @@ describe("credential provisioning lifecycle", () => {
         credential_type: "aws_iam_access_key",
         status: "provisioning",
         generation: 1,
-        metadata: {},
+        metadata: { capacityReservation: "held" },
       })
       .returningAll()
       .executeTakeFirstOrThrow();
+    await ctx.db
+      .updateTable("provider_accounts")
+      .set({ allocated_count: 1 })
+      .where("id", "=", account.id)
+      .execute();
 
     const blocked = await ctx.app.inject({
       method: "POST",
@@ -398,6 +622,62 @@ describe("credential provisioning lifecycle", () => {
       .executeTakeFirstOrThrow();
     expect(old.status).toBe("failed");
     expect(old.failure_reason).toBe("provisioning timed out");
+    expect(old.metadata).toMatchObject({ capacityReservation: "released" });
+    const accountAfterRecovery = await ctx.db
+      .selectFrom("provider_accounts")
+      .selectAll()
+      .where("id", "=", account.id)
+      .executeTakeFirstOrThrow();
+    expect(accountAfterRecovery.allocated_count).toBe(1);
+  });
+
+  it("warns when stale provisioning reclaim cannot release capacity", async () => {
+    const workspace = await createWorkspace(ctx, "stale-mismatch");
+    const disabledAccount = await createProviderAccount(ctx, { capacityLimit: 10 });
+    await ctx.db
+      .updateTable("provider_accounts")
+      .set({ status: "disabled" })
+      .where("id", "=", disabledAccount.id)
+      .execute();
+    const activeAccount = await createProviderAccount(ctx, { capacityLimit: 10 });
+    const honeytoken = await createHoneytoken(ctx, workspace.headers, "Stale mismatch token");
+    const stale = await ctx.db
+      .insertInto("credentials")
+      .values({
+        organization_id: workspace.organization.id,
+        honeytoken_id: honeytoken.id,
+        provider_account_id: disabledAccount.id,
+        credential_type: "aws_iam_access_key",
+        status: "provisioning",
+        generation: 1,
+        metadata: { capacityReservation: "held" },
+        updated_at: new Date(Date.now() - 11 * 60 * 1000),
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const response = await ctx.app.inject({
+        method: "POST",
+        url: `/api/honeytokens/${honeytoken.id}/credentials`,
+        headers: workspace.headers,
+        payload: {},
+      });
+      expect(response.statusCode).toBe(201);
+      expect(response.json().credential.provider_account_id).toBe(activeAccount.id);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("stale provisioning reclaim capacity accounting mismatch"),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+    const old = await ctx.db
+      .selectFrom("credentials")
+      .selectAll()
+      .where("id", "=", stale.id)
+      .executeTakeFirstOrThrow();
+    expect(old.status).toBe("failed");
+    expect(old.metadata).toMatchObject({ capacityReservation: "mismatch" });
   });
 
   it("rotates to a new credential generation and marks the old one revoked", async () => {
@@ -443,6 +723,8 @@ describe("credential provisioning lifecycle", () => {
       .executeTakeFirstOrThrow();
     expect(oldCredential.status).toBe("revoked");
     expect(oldCredential.revoked_at).toBeTruthy();
+    expect(oldCredential.metadata).toMatchObject({ capacityReservation: "released" });
+    expect(rotated.credential.metadata).toMatchObject({ capacityReservation: "held" });
 
     const allCredentials = await ctx.db
       .selectFrom("credentials")
