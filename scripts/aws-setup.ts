@@ -53,9 +53,24 @@ interface CommandResult {
 }
 
 const args = process.argv.slice(2);
+const SCRIPT_PREFIX = "[honingbee]";
+
+function logScript(message = ""): void {
+  for (const line of message.split("\n")) {
+    console.log(line ? `${SCRIPT_PREFIX} ${line}` : SCRIPT_PREFIX);
+  }
+}
+
+function logScriptError(message: string): void {
+  const lines = message.split("\n");
+  console.error(`${SCRIPT_PREFIX} ERROR: ${lines[0] ?? ""}`);
+  for (const line of lines.slice(1)) {
+    console.error(`${SCRIPT_PREFIX}   ${line}`);
+  }
+}
 
 function printUsage(): void {
-  console.log(`Usage: pnpm aws:setup -- --yes [--config <path>]
+  logScript(`Usage: pnpm aws:setup -- --yes [--config <path>]
 
 Runs the Terraform stacks in order:
   1. organization-accounts (management account profile)
@@ -227,10 +242,15 @@ function run(
     inheritEnv?: boolean;
     inherit?: boolean;
     allowFailure?: boolean;
+    label?: string;
   } = {
     cwd: repoRoot,
   },
 ): CommandResult {
+  const label = options.label ?? [command, ...commandArgs].join(" ");
+  if (options.inherit) {
+    logScript(`┌─ ${label} — subcommand output starts below ─`);
+  }
   const result = spawnSync(command, commandArgs, {
     cwd: options.cwd,
     env:
@@ -240,6 +260,10 @@ function run(
     encoding: "utf8",
     stdio: options.inherit ? "inherit" : ["ignore", "pipe", "pipe"],
   });
+  if (options.inherit) {
+    const outcome = result.error ? "spawn error" : `exit ${result.status ?? 1}`;
+    logScript(`└─ ${label} finished (${outcome})`);
+  }
   if (result.error) {
     if (options.allowFailure) {
       return { status: 1, stdout: "", stderr: result.error.message };
@@ -315,6 +339,7 @@ function terraform(
       cwd: join(stacksRoot, stackName),
       env: profileEnv(profile),
       inheritEnv: false,
+      label: `terraform ${tfArgs[0] ?? ""} (${stackName})`,
       ...options,
     });
   } catch (error) {
@@ -345,7 +370,7 @@ function verifyProfile(profile: string, expectedAccountId: string, label: string
       `${label} profile "${profile}" is signed in to account ${identity.Account ?? "unknown"} (${identity.Arn ?? "unknown ARN"}), expected ${expectedAccountId}.`,
     );
   }
-  console.log(`✓ ${label} profile "${profile}" → ${identity.Account} (${identity.Arn})`);
+  logScript(`✓ ${label} profile "${profile}" → ${identity.Account} (${identity.Arn})`);
 }
 
 function writeVars(tempDir: string, name: string, vars: Record<string, unknown>): string {
@@ -361,7 +386,7 @@ function ensureWorkspace(stackName: string, workspace: string, profile: string):
     .map((line) => line.replace(/^\*?\s*/, "").trim())
     .filter(Boolean);
   if (!workspaces.includes(workspace)) {
-    console.log(`Creating Terraform workspace ${workspace} in ${stackName}...`);
+    logScript(`Creating Terraform workspace ${workspace} in ${stackName}...`);
     terraform(stackName, ["workspace", "new", workspace], profile);
   }
   terraform(stackName, ["workspace", "select", workspace], profile);
@@ -393,7 +418,7 @@ function main(): void {
   }
   const configPath = configPathFromArgs(args);
   const config = loadConfig(configPath);
-  console.log(`Loaded config: ${configPath}`);
+  logScript(`Loaded config: ${configPath}`);
 
   const outputPath = join(repoRoot, "infra/terraform/setup.local.outputs.json");
   const detectionIngestUrl = config.detectionIngestUrl?.trim() || null;
@@ -469,7 +494,7 @@ function main(): void {
   try {
     const cloudtrailTrailName = "honingbee-cloudtrail";
 
-    console.log("\n[1/4] Initializing Terraform stacks...");
+    logScript("\n[1/4] Initializing Terraform stacks...");
     const initProfiles: Record<string, string> = {
       "organization-accounts": config.managementProfile,
       "cloudtrail-logs": config.platformProfile,
@@ -477,11 +502,11 @@ function main(): void {
       "honeytoken-account": config.managementProfile,
     };
     for (const [stack, profile] of Object.entries(initProfiles)) {
-      console.log(`  init ${stack}`);
+      logScript(`  init ${stack}`);
       terraform(stack, ["init", "-input=false"], profile);
     }
 
-    console.log("\n[2/4] Creating/discovering honeytoken member accounts...");
+    logScript("\n[2/4] Creating/discovering honeytoken member accounts...");
     const orgVars = writeVars(tempDir, "organization-accounts", {
       region: config.region,
       honeytoken_accounts: Object.fromEntries(
@@ -542,7 +567,7 @@ function main(): void {
         if (managedAddresses.has(targetAddress)) {
           throw new Error(`Cannot move ${address} to ${targetAddress}: target address is already managed.`);
         }
-        console.log(`  Moving Terraform state for ${orgAccount.Email} from "${stateKey}" to "${targetKey}"...`);
+        logScript(`  Moving Terraform state for ${orgAccount.Email} from "${stateKey}" to "${targetKey}"...`);
         terraform("organization-accounts", ["state", "mv", address, targetAddress], config.managementProfile);
         managedAddresses.delete(address);
         managedAddresses.add(targetAddress);
@@ -562,7 +587,7 @@ function main(): void {
             `Existing AWS account ${existing.Email} (${existing.Id}) is not ACTIVE (status: ${existing.Status}); refusing to import/mutate.`,
           );
         }
-        console.log(
+        logScript(
           `  Found existing AWS account ${existing.Email} (${existing.Id}); importing into Terraform state...`,
         );
         terraform(
@@ -574,7 +599,7 @@ function main(): void {
       }
     }
 
-    console.log("  Applying organization-accounts (existing accounts are no-ops)...");
+    logScript("  Applying organization-accounts (existing accounts are no-ops)...");
     terraform(
       "organization-accounts",
       ["apply", "-input=false", "-auto-approve", `-var-file=${orgVars}`],
@@ -590,7 +615,7 @@ function main(): void {
     }
     const accountIds = Object.values(createdAccounts).map((account) => account.account_id);
 
-    console.log("\n[3/4] Configuring central CloudTrail S3 log bucket...");
+    logScript("\n[3/4] Configuring central CloudTrail S3 log bucket...");
     const cloudtrailVars = writeVars(tempDir, "cloudtrail-logs", {
       region: config.region,
       honeytoken_account_ids: accountIds,
@@ -623,7 +648,7 @@ function main(): void {
       throw new Error("cloudtrail-logs stack returned an invalid or empty bucket ARN");
     }
 
-    console.log("\n[4/4] Configuring platform identity and honeytoken account roles...");
+    logScript("\n[4/4] Configuring platform identity and honeytoken account roles...");
     const platformVars = writeVars(tempDir, "platform-identity", {
       region: config.region,
       user_name: config.platformUser,
@@ -632,7 +657,7 @@ function main(): void {
       cloudtrail_bucket_arn: cloudtrailBucketArn,
       tags: config.tags,
     });
-    console.log("  Applying platform-identity...");
+    logScript("  Applying platform-identity...");
     terraform(
       "platform-identity",
       ["apply", "-input=false", "-auto-approve", `-var-file=${platformVars}`],
@@ -667,7 +692,7 @@ function main(): void {
           : {}),
         tags: config.honeytokenAccountTags ?? config.tags,
       });
-      console.log(
+      logScript(
         `  Applying honeytoken-account for ${key} (${account.account_id}) in workspace ${workspace}...`,
       );
       terraform(
@@ -720,17 +745,17 @@ function main(): void {
       metadata: { ...payload.metadata, externalId: "<redacted; see setup.local.outputs.json>" },
     }));
 
-    console.log("\nDone. Terraform-managed setup complete.");
-    console.log(`Platform user ARN: ${platformPrincipalArn}`);
-    console.log(`Central CloudTrail S3 bucket: ${cloudtrailBucketName}`);
-    console.log("\nMember accounts:");
+    logScript("\nDone. Terraform-managed setup complete.");
+    logScript(`Platform user ARN: ${platformPrincipalArn}`);
+    logScript(`Central CloudTrail S3 bucket: ${cloudtrailBucketName}`);
+    logScript("\nMember accounts:");
     for (const [key, account] of Object.entries(createdAccounts)) {
-      console.log(
+      logScript(
         `  ${key}: account_id=${account.account_id} role_arn=${roleArns[key]} capacityLimit=${config.honeytokenAccounts[key]?.capacityLimit}`,
       );
     }
 
-    console.log(`
+    logScript(`
 Outputs (including per-account externalIds${detectionIngestUrl ? " and detection ingest API key" : ""}) were written with mode 0600 to:
   ${outputPath}
 
@@ -767,7 +792,7 @@ if (isEntrypoint) {
   try {
     main();
   } catch (error) {
-    console.error(`\nSetup failed: ${error instanceof Error ? error.message : String(error)}`);
+    logScriptError(`\nSetup failed: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   }
 }
