@@ -149,6 +149,9 @@ resource "aws_cloudwatch_event_rule" "cloudtrail_ingest" {
   # Rule name referenced by the target and IAM trust policy.
   name        = "honingbee-cloudtrail-ingest"
   description = "Forward CloudTrail management API calls to Honingbee for low-latency detection"
+  # Default ENABLED rules only match write management events; this state also
+  # forwards read-only calls such as List*, Get*, and Describe*.
+  state = "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS"
 
   # Match CloudTrail API activity for IAM users (the event shape emitted by CloudTrail).
   event_pattern = jsonencode({
