@@ -77,6 +77,7 @@ export function createAuth(options: CreateAuthOptions) {
     emailAndPassword: {
       enabled: options.emailPasswordEnabled ?? false,
     },
+    // Keep Better Auth's default account-linking gate (requires verified local email).
     socialProviders:
       options.googleClientId && options.googleClientSecret
         ? {
@@ -86,15 +87,6 @@ export function createAuth(options: CreateAuthOptions) {
             },
           }
         : undefined,
-    account: {
-      accountLinking: {
-        enabled: true,
-        // Google verifies the email address; allow legacy unverified
-        // email/password accounts with the same address to link on first
-        // Google sign-in.
-        requireLocalEmailVerified: false,
-      },
-    },
     databaseHooks: options.onUserCreated
       ? {
           user: {
