@@ -13,6 +13,7 @@ function ConfiguredAuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthProvider
       authClient={authClient}
+      baseURL={typeof window !== "undefined" ? window.location.origin : ""}
       redirectTo="/"
       navigate={({ to, replace }) => navigate(to, { replace })}
       Link={AppLink}
