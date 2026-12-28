@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { api, type SecurityEvent } from "../api";
+import { getCurrentLocaleTag, useI18n } from "../i18n";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -33,6 +34,7 @@ function serviceLabel(service: string | null): string | null {
 }
 
 export function EventsPanel({ organizationId }: { organizationId: string }) {
+  const { t } = useI18n();
   const [events, setEvents] = useState<SecurityEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -100,11 +102,9 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <CardTitle role="heading" aria-level={2}>
-              Activity
+              {t("activity.title")}
             </CardTitle>
-            <CardDescription className="mt-1">
-              Recent uses of your decoy keys. Refreshes automatically every 30 seconds.
-            </CardDescription>
+            <CardDescription className="mt-1">{t("activity.description")}</CardDescription>
           </div>
           <Button
             type="button"
@@ -114,7 +114,7 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
             onClick={() => void load({ silent: true })}
           >
             {refreshing ? <Spinner /> : <RefreshCw />}
-            {refreshing ? "Refreshing…" : "Refresh"}
+            {refreshing ? t("activity.refreshing") : t("activity.refresh")}
           </Button>
         </div>
       </CardHeader>
@@ -128,37 +128,43 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
             />
             <Input
               id="activity-search"
-              aria-label="Search activity"
+              aria-label={t("activity.searchLabel")}
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search action, decoy, key, IP…"
+              placeholder={t("activity.search")}
               className="bg-card pl-9"
             />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground">Result</span>
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("activity.result")}
+            </span>
             <Select value={outcome} onValueChange={setOutcome}>
-              <SelectTrigger aria-label="Result" size="sm" className="w-36">
+              <SelectTrigger aria-label={t("activity.result")} size="sm" className="w-36">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All results</SelectItem>
-                <SelectItem value="success">Succeeded</SelectItem>
-                <SelectItem value="failure">Failed</SelectItem>
-                <SelectItem value="unknown">Unknown</SelectItem>
+                <SelectItem value="all">{t("activity.allResults")}</SelectItem>
+                <SelectItem value="success">{t("activity.succeeded")}</SelectItem>
+                <SelectItem value="failure">{t("activity.failed")}</SelectItem>
+                <SelectItem value="unknown">{t("activity.unknown")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <span className="events-count text-xs text-muted-foreground">
-            {filtered.length} of {events.length}
-            {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ""}
+            {t("activity.count", { filtered: filtered.length, total: events.length })}
+            {lastUpdated
+              ? ` · ${t("activity.updated", {
+                  time: lastUpdated.toLocaleTimeString(getCurrentLocaleTag()),
+                })}`
+              : ""}
           </span>
         </div>
 
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
         {loading && events.length === 0 ? (
-          <div className="flex flex-col gap-3" aria-label="Loading activity">
+          <div className="flex flex-col gap-3" aria-label={t("activity.loading")}>
             {[0, 1, 2].map((index) => (
               <div key={index} className="rounded-xl border border-border bg-background p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -181,14 +187,12 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
           </div>
         ) : events.length === 0 ? (
           <div className="empty-card">
-            <p className="text-sm font-medium">No activity yet.</p>
-            <p className="text-sm text-muted-foreground">
-              Once a planted key is used, activity usually appears here within 5–15 minutes.
-            </p>
+            <p className="text-sm font-medium">{t("activity.emptyTitle")}</p>
+            <p className="text-sm text-muted-foreground">{t("activity.emptyDesc")}</p>
           </div>
         ) : filtered.length === 0 ? (
           <div className="empty-card">
-            <p className="text-sm text-muted-foreground">No activity matches the current filters.</p>
+            <p className="text-sm text-muted-foreground">{t("activity.emptyFiltered")}</p>
           </div>
         ) : (
           <div className="item-list">
@@ -202,11 +206,11 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <strong className="font-heading text-sm font-semibold">
-                        {event.operation ?? "Unknown action"}
+                        {event.operation ?? t("activity.unknownAction")}
                         {service ? ` · ${service}` : ""}
                       </strong>
                       <div className="text-xs text-muted-foreground">
-                        {event.honeytoken_name ?? "Unknown decoy"} ·{" "}
+                        {event.honeytoken_name ?? t("activity.unknownDecoy")} ·{" "}
                         {formatDate(event.occurred_at)}
                       </div>
                     </div>
@@ -214,21 +218,21 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
                   </div>
                   <dl className="meta-grid compact">
                     <div>
-                      <dt>Key ID</dt>
+                      <dt>{t("activity.keyId")}</dt>
                       <dd>
                         <code>{event.access_key_id ?? "—"}</code>
                       </dd>
                     </div>
                     <div>
-                      <dt>IP address</dt>
+                      <dt>{t("activity.ip")}</dt>
                       <dd>{event.source_ip ?? "—"}</dd>
                     </div>
                     <div>
-                      <dt>Region</dt>
+                      <dt>{t("activity.region")}</dt>
                       <dd>{event.region ?? "—"}</dd>
                     </div>
                     <div>
-                      <dt>Error</dt>
+                      <dt>{t("activity.error")}</dt>
                       <dd>{event.error_code ?? "—"}</dd>
                     </div>
                   </dl>

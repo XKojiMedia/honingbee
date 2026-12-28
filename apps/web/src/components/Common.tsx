@@ -2,6 +2,13 @@ import { useState } from "react";
 import { Check, Copy, KeyRound } from "lucide-react";
 import { cn } from "cn";
 import {
+  getCurrentLocale,
+  getCurrentLocaleTag,
+  translateError,
+  useI18n,
+  type MessageKey,
+} from "../i18n";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -26,13 +33,13 @@ import { Spinner } from "@/components/ui/spinner";
 import type { CredentialAccessResult, DetectionIdentifier, SecretValue } from "../api";
 
 export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return translateError(error, getCurrentLocale());
 }
 
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(getCurrentLocaleTag());
 }
 
 const STATUS_TONES: Record<string, string> = {
@@ -52,7 +59,8 @@ const STATUS_TONES: Record<string, string> = {
 };
 
 export function StatusBadge({ status }: { status: string }) {
-  const label = status.replace(/_/g, " ");
+  const { t } = useI18n();
+  const label = t(`status.${status}` as MessageKey);
   return (
     <Badge
       variant="secondary"
@@ -73,6 +81,7 @@ export function ErrorBanner({
   message: string | null;
   onDismiss?: () => void;
 }) {
+  const { t } = useI18n();
   if (!message) return null;
   return (
     <Alert
@@ -90,14 +99,15 @@ export function ErrorBanner({
           className="shrink-0 text-[var(--hb-danger)] hover:bg-destructive/10"
           onClick={onDismiss}
         >
-          Dismiss
+          {t("common.dismiss")}
         </Button>
       )}
     </Alert>
   );
 }
 
-export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+export function CopyButton({ value, label }: { value: string; label?: string }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -119,14 +129,14 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
       onClick={() => void copy()}
     >
       {copied ? <Check /> : <Copy />}
-      {copied ? "Copied" : label}
+      {copied ? t("common.copied") : (label ?? t("common.copy"))}
     </Button>
   );
 }
 
-function secretLabel(type: string): string {
-  if (type === "aws_secret_access_key") return "Secret access key";
-  if (type === "aws_access_key_id") return "Access key ID";
+function secretLabel(type: string, t: (key: MessageKey) => string): string {
+  if (type === "aws_secret_access_key") return t("secret.secret_access_key");
+  if (type === "aws_access_key_id") return t("secret.access_key_id");
   return type.replaceAll("_", " ");
 }
 
@@ -137,16 +147,17 @@ export function SecretDialog({
   result: CredentialAccessResult | null;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const rows: Array<{ type: string; label: string; value: string }> = result
     ? [
         ...result.detectionIdentifiers.map((identifier: DetectionIdentifier) => ({
           type: identifier.type,
-          label: secretLabel(identifier.type),
+          label: secretLabel(identifier.type, t),
           value: identifier.value,
         })),
         ...result.secrets.map((secret: SecretValue) => ({
           type: secret.type,
-          label: secretLabel(secret.type),
+          label: secretLabel(secret.type, t),
           value: secret.value,
         })),
       ]
@@ -166,10 +177,13 @@ export function SecretDialog({
               <KeyRound className="size-5" aria-hidden="true" />
             </span>
             <div>
-              <DialogTitle>AWS key details</DialogTitle>
+              <DialogTitle>{t("secret.title")}</DialogTitle>
               {result && (
                 <DialogDescription className="mt-1">
-                  Key <code>{result.credential.id}</code> · version {result.credential.generation}
+                  {t("secret.description", {
+                    id: result.credential.id,
+                    version: result.credential.generation,
+                  })}
                 </DialogDescription>
               )}
             </div>
@@ -177,10 +191,7 @@ export function SecretDialog({
         </DialogHeader>
         {result && (
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">
-              Copy these values and store them somewhere safe. Showing a key is recorded in the
-              audit log.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("secret.copyNote")}</p>
             {rows.map((row) => (
               <div
                 key={`${row.type}-${row.value}`}
@@ -201,7 +212,7 @@ export function SecretDialog({
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
-            Done
+            {t("common.done")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -209,11 +220,12 @@ export function SecretDialog({
   );
 }
 
-export function LoadingBlock({ label = "Loading…" }: { label?: string }) {
+export function LoadingBlock({ label }: { label?: string }) {
+  const { t } = useI18n();
   return (
     <div className="loading-block" role="status" aria-live="polite">
       <Spinner className="size-4" />
-      {label}
+      {label ?? t("common.loading")}
     </div>
   );
 }
@@ -237,6 +249,7 @@ export function ConfirmDialog({
   danger?: boolean;
   onConfirm: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -245,14 +258,14 @@ export function ConfirmDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant={danger ? "destructive" : "default"}
             disabled={busy}
             onClick={onConfirm}
           >
             {busy && <Spinner className="size-3.5" />}
-            {busy ? "Working…" : confirmLabel}
+            {busy ? t("common.working") : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

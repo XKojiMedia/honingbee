@@ -2,33 +2,25 @@ import type { ReactNode } from "react";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { authLocalizationOverrides, dutchAuthLocale } from "@/i18n/auth-locale";
+import { I18nProvider, useI18n } from "@/i18n";
 import { organizationPlugin } from "@/lib/auth/organization-plugin";
 import { authClient } from "@/lib/auth-client";
 import { AppLink, navigate } from "@/lib/navigation";
 
-export function AppProviders({ children }: { children: ReactNode }) {
+function ConfiguredAuthProvider({ children }: { children: ReactNode }) {
+  const { locale } = useI18n();
   return (
-    <TooltipProvider>
-      <AuthProvider
-        authClient={authClient}
-        redirectTo="/"
-        navigate={({ to, replace }) => navigate(to, { replace })}
-        Link={AppLink}
-        localization={{
-          auth: {
-            signIn: "Sign in",
-            signUp: "Sign up",
-            signOut: "Sign out",
-            forgotPassword: "Forgot password",
-            forgotPasswordLink: "Forgot password?",
-            verifyEmail: "Verify email",
-            resetPassword: "Reset password",
-            needToCreateAnAccount: "New to Honingbee?",
-            alreadyHaveAnAccount: "Already have an account?",
-            or: "or",
-          },
-        }}
-        emailAndPassword={{
+    <AuthProvider
+      authClient={authClient}
+      redirectTo="/"
+      navigate={({ to, replace }) => navigate(to, { replace })}
+      Link={AppLink}
+      locale={locale === "nl" ? dutchAuthLocale : undefined}
+      localization={{
+        auth: authLocalizationOverrides[locale],
+      }}
+      emailAndPassword={{
           enabled: true,
           forgotPassword: false,
           requireEmailVerification: false,
@@ -46,6 +38,15 @@ export function AppProviders({ children }: { children: ReactNode }) {
         {children}
         <Toaster />
       </AuthProvider>
+  );
+}
+
+export function AppProviders({ children }: { children: ReactNode }) {
+  return (
+    <TooltipProvider>
+      <I18nProvider>
+        <ConfiguredAuthProvider>{children}</ConfiguredAuthProvider>
+      </I18nProvider>
     </TooltipProvider>
   );
 }

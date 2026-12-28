@@ -140,5 +140,14 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);
   await expect(menu.getByText("E2E Owner")).toHaveCount(0);
 
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Language" }).click();
+  await expect(page.getByRole("tab", { name: "Meldingen" })).toBeVisible();
+  await page.getByRole("tab", { name: "Activiteit" }).click();
+  await expect(page.getByLabel("Activiteit zoeken")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Activiteit", level: 2 })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe("nl-NL");
+
   expect(consoleErrors).toEqual([]);
 });

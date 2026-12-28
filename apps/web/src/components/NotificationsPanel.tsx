@@ -6,6 +6,7 @@ import {
   type NotificationDelivery,
   type NotificationProviderInfo,
 } from "../api";
+import { useI18n } from "../i18n";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -28,6 +29,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDialog, errorMessage, ErrorBanner, formatDate, StatusBadge } from "./Common";
 
 export function NotificationsPanel({ organizationId }: { organizationId: string }) {
+  const { t } = useI18n();
   const [providers, setProviders] = useState<NotificationProviderInfo[]>([]);
   const [channels, setChannels] = useState<NotificationChannel[]>([]);
   const [deliveries, setDeliveries] = useState<NotificationDelivery[]>([]);
@@ -87,7 +89,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
       });
       setName("");
       setWebhookUrl("");
-      setNotice("Notification channel added.");
+      setNotice(t("notif.addedToast"));
       await load();
     } catch (err) {
       setActionError(errorMessage(err));
@@ -102,7 +104,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
     setBusy(`test-${channel.id}`);
     try {
       await api.testNotificationChannel(organizationId, channel.id);
-      setNotice(`Test notification sent to ${channel.name}.`);
+      setNotice(t("notif.testSent", { name: channel.name }));
       await load();
     } catch (err) {
       setActionError(errorMessage(err));
@@ -134,7 +136,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
     setBusy(`delete-${channel.id}`);
     try {
       await api.deleteNotificationChannel(organizationId, channel.id);
-      setNotice("Notification channel deleted.");
+      setNotice(t("notif.deletedToast"));
       await load();
     } catch (err) {
       setActionError(errorMessage(err));
@@ -150,12 +152,9 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
           <Card>
             <CardHeader>
               <CardTitle role="heading" aria-level={2}>
-                Add notification channel
+                {t("notif.addTitle")}
               </CardTitle>
-              <CardDescription>
-                Get alerted in Slack or Discord when a decoy key is used. Webhook URLs are stored
-                encrypted and never shown again.
-              </CardDescription>
+              <CardDescription>{t("notif.addDesc")}</CardDescription>
             </CardHeader>
             <CardContent>
               <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
@@ -166,27 +165,25 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
               )}
               {!loading && !canManage ? (
                 <div className="empty-card">
-                  <p className="text-sm text-muted-foreground">
-                    Only organization owners and admins can add or manage notification channels.
-                  </p>
+                  <p className="text-sm text-muted-foreground">{t("notif.manageNote")}</p>
                 </div>
               ) : (
                 <form className="flex flex-col gap-4" onSubmit={(event) => void createChannel(event)}>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="notification-name">Channel name</Label>
+                    <Label htmlFor="notification-name">{t("notif.name")}</Label>
                     <Input
                       id="notification-name"
                       required
                       value={name}
                       onChange={(event) => setName(event.target.value)}
-                      placeholder="Security alerts"
+                      placeholder={t("notif.namePlaceholder")}
                     />
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="notification-provider">Provider</Label>
+                    <Label htmlFor="notification-provider">{t("notif.provider")}</Label>
                     <Select value={providerCode} onValueChange={setProviderCode}>
                       <SelectTrigger id="notification-provider" className="w-full">
-                        <SelectValue placeholder="Select a provider" />
+                        <SelectValue placeholder={t("notif.selectProvider")} />
                       </SelectTrigger>
                       <SelectContent>
                         {providers.map((provider) => (
@@ -201,7 +198,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                     )}
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="notification-webhook">Webhook URL</Label>
+                    <Label htmlFor="notification-webhook">{t("notif.webhook")}</Label>
                     <Input
                       id="notification-webhook"
                       required
@@ -218,7 +215,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                   </div>
                   <Button className="w-full" type="submit" disabled={busy !== null || loading}>
                     {busy === "create" ? <Spinner /> : <Plus />}
-                    {busy === "create" ? "Adding…" : "Add channel"}
+                    {busy === "create" ? t("notif.adding") : t("notif.add")}
                   </Button>
                 </form>
               )}
@@ -232,11 +229,9 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <CardTitle role="heading" aria-level={2}>
-                    Notification channels
+                    {t("notif.channelsTitle")}
                   </CardTitle>
-                  <CardDescription className="mt-1">
-                    Enabled channels receive an alert whenever a decoy key is used.
-                  </CardDescription>
+                  <CardDescription className="mt-1">{t("notif.channelsDesc")}</CardDescription>
                 </div>
                 <span className="text-sm font-medium text-muted-foreground">{channels.length}</span>
               </div>
@@ -244,17 +239,15 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
             <CardContent>
               <ErrorBanner message={error} onDismiss={() => setError(null)} />
               {loading ? (
-                <div className="flex flex-col gap-2" aria-label="Loading notification channels">
+                <div className="flex flex-col gap-2" aria-label={t("notif.loadingChannels")}>
                   {[0, 1].map((index) => (
                     <Skeleton key={index} className="h-24 w-full rounded-xl" />
                   ))}
                 </div>
               ) : channels.length === 0 ? (
                 <div className="empty-card">
-                  <p className="text-sm font-medium">No notification channels yet.</p>
-                  <p className="text-sm text-muted-foreground">
-                    Add Slack or Discord to get alerted when a decoy key is used.
-                  </p>
+                  <p className="text-sm font-medium">{t("notif.emptyTitle")}</p>
+                  <p className="text-sm text-muted-foreground">{t("notif.emptyDesc")}</p>
                 </div>
               ) : (
                 <div className="item-list">
@@ -287,7 +280,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                           onClick={() => void testChannel(channel)}
                         >
                           {busy === `test-${channel.id}` ? <Spinner /> : <Send />}
-                          {busy === `test-${channel.id}` ? "Sending…" : "Send test"}
+                          {busy === `test-${channel.id}` ? t("notif.sending") : t("notif.sendTest")}
                         </Button>
                         <Button
                           variant="outline"
@@ -297,7 +290,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                           onClick={() => void toggleChannel(channel)}
                         >
                           {busy === `toggle-${channel.id}` && <Spinner />}
-                          {channel.enabled ? "Disable" : "Enable"}
+                          {channel.enabled ? t("notif.disable") : t("notif.enable")}
                         </Button>
                         <Button
                           variant="destructive"
@@ -307,7 +300,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                           onClick={() => setPendingDelete(channel)}
                         >
                           {busy === `delete-${channel.id}` ? <Spinner /> : <Trash2 />}
-                          Delete
+                          {t("notif.delete")}
                         </Button>
                       </div>
                       )}
@@ -321,18 +314,16 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
           <Card>
             <CardHeader>
               <CardTitle role="heading" aria-level={2}>
-                Recent deliveries
+                {t("notif.recentTitle")}
               </CardTitle>
-              <CardDescription className="mt-1">
-                Latest notification attempts and their status.
-              </CardDescription>
+              <CardDescription className="mt-1">{t("notif.recentDesc")}</CardDescription>
             </CardHeader>
             <CardContent>
               {loading ? (
                 <Skeleton className="h-20 w-full rounded-xl" />
               ) : deliveries.length === 0 ? (
                 <div className="empty-card">
-                  <p className="text-sm text-muted-foreground">No notifications sent yet.</p>
+                  <p className="text-sm text-muted-foreground">{t("notif.noDeliveries")}</p>
                 </div>
               ) : (
                 <div className="item-list">
@@ -346,8 +337,9 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                           {delivery.channel_name ?? delivery.destination}
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          {delivery.event_id ? "Decoy activity" : "Test notification"} ·{" "}
-                          {formatDate(delivery.created_at)} · attempts {delivery.attempts}
+                          {delivery.event_id ? t("notif.decoyActivity") : t("notif.testNotification")}{" "}
+                          · {formatDate(delivery.created_at)} ·{" "}
+                          {t("notif.attempts", { count: delivery.attempts })}
                         </div>
                         {delivery.last_error && (
                           <div className="mt-1 text-xs text-[var(--hb-danger)]">
@@ -370,13 +362,13 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null);
         }}
-        title="Delete this notification channel?"
+        title={t("notif.confirmDeleteTitle")}
         description={
           pendingDelete
-            ? `Delete ${pendingDelete.name}? Pending alerts for this channel will be removed.`
+            ? t("notif.confirmDeleteDesc", { name: pendingDelete.name })
             : ""
         }
-        confirmLabel="Delete channel"
+        confirmLabel={t("notif.confirmDelete")}
         busy={busy !== null}
         danger
         onConfirm={() => {

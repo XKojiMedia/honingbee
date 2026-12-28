@@ -6,6 +6,7 @@ import {
   type ProviderAccount,
   type ProviderAccountStatus,
 } from "../api";
+import { useI18n, type MessageKey } from "../i18n";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -28,14 +29,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { errorMessage, ErrorBanner, StatusBadge } from "./Common";
 
 const STATUSES: ProviderAccountStatus[] = ["active", "disabled", "maintenance", "unavailable"];
-const STATUS_LABELS: Record<ProviderAccountStatus, string> = {
-  active: "Active",
-  disabled: "Disabled",
-  maintenance: "Maintenance",
-  unavailable: "Unavailable",
-};
 
 export function ProviderAccountsPage() {
+  const { t } = useI18n();
+  const statusLabel = (status: ProviderAccountStatus) =>
+    t(`status.${status}` as MessageKey);
   const [accounts, setAccounts] = useState<ProviderAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +115,7 @@ export function ProviderAccountsPage() {
     return (
       <Card className="empty-card">
         <CardContent>
-          <h2 className="text-lg font-semibold">This section is unavailable.</h2>
+          <h2 className="text-lg font-semibold">{t("admin.unavailable")}</h2>
         </CardContent>
       </Card>
     );
@@ -129,17 +127,14 @@ export function ProviderAccountsPage() {
         <Card>
           <CardHeader>
             <CardTitle role="heading" aria-level={2}>
-              Add a cloud account
+              {t("admin.title")}
             </CardTitle>
-            <CardDescription>
-              Add one record for each cloud account that hosts decoys. Honingbee uses its
-              provisioning role to manage decoy credentials.
-            </CardDescription>
+            <CardDescription>{t("admin.description")}</CardDescription>
           </CardHeader>
           <CardContent>
             <form className="flex flex-col gap-4" onSubmit={(event) => void register(event)}>
               <div className="grid gap-1.5">
-                <Label htmlFor="provider-account-id">AWS account ID</Label>
+                <Label htmlFor="provider-account-id">{t("admin.accountId")}</Label>
                 <Input
                   id="provider-account-id"
                   required
@@ -150,16 +145,16 @@ export function ProviderAccountsPage() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="provider-account-name">Display name</Label>
+                <Label htmlFor="provider-account-name">{t("admin.displayName")}</Label>
                 <Input
                   id="provider-account-name"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Decoy account 1"
+                  placeholder={t("admin.displayPlaceholder")}
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="provider-account-capacity">Decoy capacity</Label>
+                <Label htmlFor="provider-account-capacity">{t("admin.capacity")}</Label>
                 <Input
                   id="provider-account-capacity"
                   required
@@ -171,7 +166,7 @@ export function ProviderAccountsPage() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="provider-account-role">Provisioning role ARN</Label>
+                <Label htmlFor="provider-account-role">{t("admin.roleArn")}</Label>
                 <Input
                   id="provider-account-role"
                   value={roleArn}
@@ -180,16 +175,16 @@ export function ProviderAccountsPage() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="provider-account-external-id">External ID</Label>
+                <Label htmlFor="provider-account-external-id">{t("admin.externalId")}</Label>
                 <Input
                   id="provider-account-external-id"
                   value={assumeExternalId}
                   onChange={(event) => setAssumeExternalId(event.target.value)}
-                  placeholder="Per-account external ID"
+                  placeholder={t("admin.externalIdPlaceholder")}
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="provider-account-region">Region</Label>
+                <Label htmlFor="provider-account-region">{t("admin.region")}</Label>
                 <Input
                   id="provider-account-region"
                   value={region}
@@ -198,7 +193,7 @@ export function ProviderAccountsPage() {
               </div>
               <Button className="w-full" type="submit" disabled={busy !== null}>
                 {busy === "register" ? <Spinner /> : <Plus />}
-                {busy === "register" ? "Adding…" : "Add account"}
+                {busy === "register" ? t("admin.adding") : t("admin.add")}
               </Button>
             </form>
           </CardContent>
@@ -210,7 +205,7 @@ export function ProviderAccountsPage() {
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle role="heading" aria-level={2}>
-                Cloud accounts
+                {t("admin.accountsTitle")}
               </CardTitle>
               <span className="text-sm font-medium text-muted-foreground">{accounts.length}</span>
             </div>
@@ -218,7 +213,7 @@ export function ProviderAccountsPage() {
           <CardContent>
             <ErrorBanner message={error} onDismiss={() => setError(null)} />
             {loading ? (
-              <div className="flex flex-col gap-3" aria-label="Loading cloud accounts">
+              <div className="flex flex-col gap-3" aria-label={t("admin.loadingCloudAccounts")}>
                 {[0, 1].map((index) => (
                   <div key={index} className="rounded-xl border border-border bg-background p-4">
                     <div className="flex items-start justify-between gap-3">
@@ -238,7 +233,7 @@ export function ProviderAccountsPage() {
               </div>
             ) : accounts.length === 0 ? (
               <div className="empty-card">
-                <p className="text-sm text-muted-foreground">No cloud accounts added yet.</p>
+                <p className="text-sm text-muted-foreground">{t("admin.empty")}</p>
               </div>
             ) : (
               <div className="item-list">
@@ -267,7 +262,10 @@ export function ProviderAccountsPage() {
                       </div>
                       <div className="capacity-row">
                         <span>
-                          {account.allocated_count} of {account.capacity_limit} in use
+                          {t("admin.inUse", {
+                            allocated: account.allocated_count,
+                            limit: account.capacity_limit,
+                          })}
                         </span>
                         <div className="progress">
                           <div className="progress-bar" style={{ width: `${pct}%` }} />
@@ -275,15 +273,15 @@ export function ProviderAccountsPage() {
                       </div>
                       <dl className="meta-grid compact">
                         <div>
-                          <dt>Role ARN</dt>
+                          <dt>{t("admin.roleArn")}</dt>
                           <dd className="break">{String(metadata.roleArn ?? "—")}</dd>
                         </div>
                         <div>
-                          <dt>Region</dt>
+                          <dt>{t("admin.region")}</dt>
                           <dd>{String(metadata.region ?? "—")}</dd>
                         </div>
                         <div>
-                          <dt>External ID</dt>
+                          <dt>{t("admin.externalIdLabel")}</dt>
                           <dd>
                             <code>
                               {typeof metadata.externalId === "string" &&
@@ -299,7 +297,7 @@ export function ProviderAccountsPage() {
                           htmlFor={`provider-account-status-${account.id}`}
                           className="text-xs font-medium text-muted-foreground"
                         >
-                          Status
+                          {t("admin.statusLabel")}
                         </Label>
                         <Select
                           value={account.status}
@@ -318,7 +316,7 @@ export function ProviderAccountsPage() {
                           <SelectContent>
                             {STATUSES.map((status) => (
                               <SelectItem key={status} value={status}>
-                                {STATUS_LABELS[status]}
+                                {statusLabel(status)}
                               </SelectItem>
                             ))}
                           </SelectContent>

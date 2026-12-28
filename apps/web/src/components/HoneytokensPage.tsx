@@ -7,6 +7,7 @@ import {
   type Honeytoken,
   type UpdateHoneytokenInput,
 } from "../api";
+import { useI18n, type MessageKey } from "../i18n";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -45,15 +46,15 @@ import {
 
 const PROVISIONING_STALE_MS = 10 * 60 * 1000;
 
-const PLACEMENT_OPTIONS = [
-  { value: "git_repository", label: "Git repository" },
-  { value: "ci_cd_environment", label: "CI/CD environment" },
-  { value: "configuration_file", label: "Configuration file" },
-  { value: "developer_documentation", label: "Developer docs" },
-  { value: "shared_storage", label: "Shared storage" },
-  { value: "internal_application", label: "Internal app" },
-  { value: "other", label: "Other" },
-];
+const PLACEMENT_VALUES = [
+  "git_repository",
+  "ci_cd_environment",
+  "configuration_file",
+  "developer_documentation",
+  "shared_storage",
+  "internal_application",
+  "other",
+] as const;
 
 function parseTags(value: string): string[] {
   return value
@@ -62,8 +63,11 @@ function parseTags(value: string): string[] {
     .filter(Boolean);
 }
 
-function placementLabel(value: string | null): string {
-  return PLACEMENT_OPTIONS.find((option) => option.value === value)?.label ?? value ?? "—";
+function placementLabel(value: string | null, t: (key: MessageKey) => string): string {
+  if (!value) return "—";
+  const key = `placement.${value}` as MessageKey;
+  const label = t(key);
+  return label === key ? value : label;
 }
 
 function isLiveCredential(credential: Credential): boolean {
@@ -84,15 +88,16 @@ function LocationSelect({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const { t } = useI18n();
   return (
     <Select value={value || undefined} onValueChange={onChange}>
       <SelectTrigger id={id} className="w-full">
-        <SelectValue placeholder="Select a location…" />
+        <SelectValue placeholder={t("decoys.locationPlaceholder")} />
       </SelectTrigger>
       <SelectContent>
-        {PLACEMENT_OPTIONS.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
+        {PLACEMENT_VALUES.map((placement) => (
+          <SelectItem key={placement} value={placement}>
+            {placementLabel(placement, t)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -101,6 +106,7 @@ function LocationSelect({
 }
 
 export function HoneytokensPage({ organizationId }: { organizationId: string }) {
+  const { t } = useI18n();
   const [tokens, setTokens] = useState<Honeytoken[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -181,7 +187,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
       try {
         setInitialKeyResult(await api.createCredential(organizationId, token.id));
       } catch (err) {
-        setError(`Decoy created, but generating its AWS key failed: ${errorMessage(err)}`);
+        setError(t("decoys.errKeyFailed", { error: errorMessage(err) }));
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -236,17 +242,15 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <CardTitle role="heading" aria-level={2}>
-                    Decoys
+                    {t("decoys.title")}
                   </CardTitle>
-                  <CardDescription className="mt-1">
-                    Select a decoy to manage its AWS key and details.
-                  </CardDescription>
+                  <CardDescription className="mt-1">{t("decoys.description")}</CardDescription>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className="text-sm font-medium text-muted-foreground">{tokens.length}</span>
                   <Button size="sm" type="button" onClick={() => setShowCreate(true)}>
                     <Plus />
-                    New decoy
+                    {t("decoys.new")}
                   </Button>
                 </div>
               </div>
@@ -254,20 +258,18 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
             <CardContent>
               <ErrorBanner message={showCreate ? null : error} onDismiss={() => setError(null)} />
               {loading ? (
-                <div className="flex flex-col gap-2" aria-label="Loading decoys">
+                <div className="flex flex-col gap-2" aria-label={t("decoys.loading")}>
                   {[0, 1, 2].map((index) => (
                     <Skeleton key={index} className="h-16 w-full rounded-xl" />
                   ))}
                 </div>
               ) : tokens.length === 0 ? (
                 <div className="empty-card">
-                  <p className="text-sm font-medium">No decoys yet.</p>
-                  <p className="mb-3 text-sm text-muted-foreground">
-                    Create a decoy and get its first AWS key right away.
-                  </p>
+                  <p className="text-sm font-medium">{t("decoys.emptyTitle")}</p>
+                  <p className="mb-3 text-sm text-muted-foreground">{t("decoys.emptyDesc")}</p>
                   <Button type="button" size="sm" onClick={() => setShowCreate(true)}>
                     <Plus />
-                    Create your first decoy
+                    {t("decoys.emptyCta")}
                   </Button>
                 </div>
               ) : (
@@ -282,7 +284,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                       <span className="list-item-title">{token.name}</span>
                       <StatusBadge status={token.status} />
                       <span className="list-item-sub">
-                        {placementLabel(token.placement_type)}
+                        {placementLabel(token.placement_type, t)}
                         {token.tags.length > 0 ? ` · ${token.tags.join(", ")}` : ""}
                       </span>
                     </button>
@@ -329,7 +331,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                         {selected.name}
                       </CardTitle>
                       <CardDescription className="mt-1">
-                        {selected.description || "No description"}
+                        {selected.description || t("decoys.noDesc")}
                       </CardDescription>
                     </div>
                     <StatusBadge status={selected.status} />
@@ -338,19 +340,19 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                 <CardContent>
                   <dl className="meta-grid">
                     <div>
-                      <dt>Location</dt>
-                      <dd>{placementLabel(selected.placement_type)}</dd>
+                      <dt>{t("decoys.location")}</dt>
+                      <dd>{placementLabel(selected.placement_type, t)}</dd>
                     </div>
                     <div>
-                      <dt>Location notes</dt>
+                      <dt>{t("decoys.locationNotes")}</dt>
                       <dd>{selected.placement_description || "—"}</dd>
                     </div>
                     <div>
-                      <dt>Tags</dt>
+                      <dt>{t("decoys.tags")}</dt>
                       <dd>{selected.tags.length > 0 ? selected.tags.join(", ") : "—"}</dd>
                     </div>
                     <div>
-                      <dt>Created</dt>
+                      <dt>{t("decoys.created")}</dt>
                       <dd>{formatDate(selected.created_at)}</dd>
                     </div>
                   </dl>
@@ -363,7 +365,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                       onSubmit={(event) => void saveEdit(event)}
                     >
                       <div className="grid gap-1.5">
-                        <Label htmlFor="edit-decoy-name">Name</Label>
+                        <Label htmlFor="edit-decoy-name">{t("decoys.name")}</Label>
                         <Input
                           id="edit-decoy-name"
                           required
@@ -372,7 +374,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                         />
                       </div>
                       <div className="grid gap-1.5">
-                        <Label htmlFor="edit-decoy-description">Description</Label>
+                        <Label htmlFor="edit-decoy-description">{t("decoys.desc")}</Label>
                         <Textarea
                           id="edit-decoy-description"
                           rows={2}
@@ -381,7 +383,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                         />
                       </div>
                       <div className="grid gap-1.5">
-                        <Label htmlFor="edit-decoy-location">Location</Label>
+                        <Label htmlFor="edit-decoy-location">{t("decoys.location")}</Label>
                         <LocationSelect
                           id="edit-decoy-location"
                           value={editPlacementType}
@@ -389,7 +391,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                         />
                       </div>
                       <div className="grid gap-1.5">
-                        <Label htmlFor="edit-decoy-location-notes">Location notes</Label>
+                        <Label htmlFor="edit-decoy-location-notes">{t("decoys.locationNotes")}</Label>
                         <Input
                           id="edit-decoy-location-notes"
                           value={editPlacementDescription}
@@ -397,7 +399,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                         />
                       </div>
                       <div className="grid gap-1.5">
-                        <Label htmlFor="edit-decoy-tags">Tags (comma-separated)</Label>
+                        <Label htmlFor="edit-decoy-tags">{t("decoys.tagsLabel")}</Label>
                         <Input
                           id="edit-decoy-tags"
                           value={editTags}
@@ -407,7 +409,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                       <div className="flex flex-wrap items-center gap-2">
                         <Button type="submit" disabled={actionBusy}>
                           {actionBusy && <Spinner />}
-                          {actionBusy ? "Saving…" : "Save changes"}
+                          {actionBusy ? t("decoys.saving") : t("decoys.saveChanges")}
                         </Button>
                         <Button
                           variant="ghost"
@@ -415,7 +417,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                           onClick={() => setEditing(false)}
                           disabled={actionBusy}
                         >
-                          Cancel
+                          {t("common.cancel")}
                         </Button>
                       </div>
                     </form>
@@ -428,7 +430,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                           disabled={actionBusy}
                           onClick={() => void updateSelected({ status: "disabled" })}
                         >
-                          Disable
+                          {t("decoys.disable")}
                         </Button>
                       )}
                       {selected.status === "disabled" && (
@@ -438,7 +440,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                           disabled={actionBusy}
                           onClick={() => void updateSelected({ status: "active" })}
                         >
-                          Activate
+                          {t("decoys.activate")}
                         </Button>
                       )}
                       {selected.status === "archived" && (
@@ -448,7 +450,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                           disabled={actionBusy}
                           onClick={() => void updateSelected({ status: "active" })}
                         >
-                          Restore
+                          {t("decoys.restore")}
                         </Button>
                       )}
                       {selected.status !== "archived" && (
@@ -458,12 +460,12 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                           disabled={actionBusy}
                           onClick={() => void updateSelected({ status: "archived" })}
                         >
-                          Archive
+                          {t("decoys.archive")}
                         </Button>
                       )}
                       <Button variant="ghost" size="sm" type="button" onClick={startEditing}>
                         <Edit3 />
-                        Edit details
+                        {t("decoys.edit")}
                       </Button>
                     </div>
                   )}
@@ -486,12 +488,9 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
             <Card className="empty-card">
               <CardContent>
                 <CardTitle role="heading" aria-level={2} className="mb-1">
-                  Select or create a decoy
+                  {t("decoys.selectTitle")}
                 </CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  Every decoy gets one live AWS key. Create a decoy to generate its key and start
-                  watching for stolen credentials.
-                </p>
+                <p className="text-sm text-muted-foreground">{t("decoys.selectDesc")}</p>
               </CardContent>
             </Card>
           )}
@@ -507,35 +506,33 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>New decoy</DialogTitle>
-            <DialogDescription>
-              Add a decoy and note where you'll plant it. Its AWS key is generated right away.
-            </DialogDescription>
+            <DialogTitle>{t("decoys.newDialogTitle")}</DialogTitle>
+            <DialogDescription>{t("decoys.newDialogDesc")}</DialogDescription>
           </DialogHeader>
           <ErrorBanner message={showCreate ? error : null} onDismiss={() => setError(null)} />
           <form className="flex flex-col gap-4" onSubmit={(event) => void createToken(event)}>
             <div className="grid gap-1.5">
-              <Label htmlFor="new-decoy-name">Name</Label>
+              <Label htmlFor="new-decoy-name">{t("decoys.name")}</Label>
               <Input
                 id="new-decoy-name"
                 required
                 value={newName}
                 onChange={(event) => setNewName(event.target.value)}
-                placeholder="Docs repo AWS key"
+                placeholder={t("decoys.namePlaceholder")}
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="new-decoy-description">Description</Label>
+              <Label htmlFor="new-decoy-description">{t("decoys.desc")}</Label>
               <Textarea
                 id="new-decoy-description"
                 rows={2}
                 value={newDescription}
                 onChange={(event) => setNewDescription(event.target.value)}
-                placeholder="Optional notes"
+                placeholder={t("decoys.descPlaceholder")}
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="new-decoy-location">Location</Label>
+              <Label htmlFor="new-decoy-location">{t("decoys.location")}</Label>
               <LocationSelect
                 id="new-decoy-location"
                 value={newPlacementType}
@@ -543,21 +540,21 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="new-decoy-location-notes">Location notes</Label>
+              <Label htmlFor="new-decoy-location-notes">{t("decoys.locationNotes")}</Label>
               <Input
                 id="new-decoy-location-notes"
                 value={newPlacementDescription}
                 onChange={(event) => setNewPlacementDescription(event.target.value)}
-                placeholder="e.g. README in the docs repo"
+                placeholder={t("decoys.locationNotesPlaceholder")}
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="new-decoy-tags">Tags (comma-separated)</Label>
+              <Label htmlFor="new-decoy-tags">{t("decoys.tagsLabel")}</Label>
               <Input
                 id="new-decoy-tags"
                 value={newTags}
                 onChange={(event) => setNewTags(event.target.value)}
-                placeholder="docs, aws"
+                placeholder={t("decoys.tagsPlaceholder")}
               />
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -567,11 +564,11 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                 onClick={() => setShowCreate(false)}
                 disabled={creating}
               >
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={creating}>
                 {creating ? <Spinner /> : <Plus />}
-                {creating ? "Creating…" : "Create decoy"}
+                {creating ? t("decoys.creating") : t("decoys.create")}
               </Button>
             </div>
           </form>
@@ -592,6 +589,7 @@ function CredentialsPanel({
   tokenStatus: Honeytoken["status"];
   initialAccessResult?: CredentialAccessResult | null;
 }) {
+  const { t } = useI18n();
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -688,11 +686,9 @@ function CredentialsPanel({
         <div className="flex items-start justify-between gap-3">
           <div>
             <CardTitle role="heading" aria-level={2}>
-              AWS key
+              {t("key.title")}
             </CardTitle>
-            <CardDescription className="mt-1">
-              Each decoy has one live AWS key. Replace it anytime without changing the decoy.
-            </CardDescription>
+            <CardDescription className="mt-1">{t("key.description")}</CardDescription>
           </div>
           {!liveCredential && tokenStatus === "active" && (
             <Button
@@ -702,22 +698,20 @@ function CredentialsPanel({
               onClick={() => void provision()}
             >
               {busy === "provision" && <Spinner />}
-              {busy === "provision" ? "Generating…" : "Generate AWS key"}
+              {busy === "provision" ? t("key.generating") : t("key.generate")}
             </Button>
           )}
         </div>
       </CardHeader>
       <CardContent>
         {tokenStatus !== "active" && !liveCredential && (
-          <p className="mb-3 text-sm text-muted-foreground">
-            Activate this decoy to generate an AWS key.
-          </p>
+          <p className="mb-3 text-sm text-muted-foreground">{t("key.activateNote")}</p>
         )}
 
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
 
         {loading ? (
-          <div className="flex flex-col gap-2" aria-label="Loading AWS key">
+          <div className="flex flex-col gap-2" aria-label={t("key.loading")}>
             <Skeleton className="h-28 w-full rounded-xl" />
           </div>
         ) : liveCredential ? (
@@ -728,26 +722,26 @@ function CredentialsPanel({
                   <KeyRound className="size-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <strong className="font-heading text-sm font-semibold">AWS access key</strong>
+                  <strong className="font-heading text-sm font-semibold">
+                    {t("key.accessKey")}
+                  </strong>
                   <div className="text-xs text-muted-foreground">
-                    Version {liveCredential.generation}
                     {liveCredential.provisioned_at
-                      ? ` · Created ${formatDate(liveCredential.provisioned_at)}`
-                      : ""}
+                      ? t("key.versionCreated", {
+                          version: liveCredential.generation,
+                          date: formatDate(liveCredential.provisioned_at),
+                        })
+                      : t("key.version", { version: liveCredential.generation })}
                   </div>
                 </div>
               </div>
               <StatusBadge status={liveCredential.status} />
             </div>
             {liveCredential.status === "provisioning" && (
-              <p className="mt-3 text-sm text-muted-foreground">
-                This key is still being prepared. Refresh in a moment.
-              </p>
+              <p className="mt-3 text-sm text-muted-foreground">{t("key.provisioning")}</p>
             )}
             {liveCredential.status === "revoking" && (
-              <p className="mt-3 text-sm text-muted-foreground">
-                This key is being removed.
-              </p>
+              <p className="mt-3 text-sm text-muted-foreground">{t("key.revoking")}</p>
             )}
             {liveCredential.status === "active" && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -759,7 +753,7 @@ function CredentialsPanel({
                   onClick={() => void reveal(liveCredential)}
                 >
                   {busy === `reveal-${liveCredential.id}` ? <Spinner /> : <Eye />}
-                  {busy === `reveal-${liveCredential.id}` ? "Showing…" : "Show key"}
+                  {busy === `reveal-${liveCredential.id}` ? t("key.showing") : t("key.show")}
                 </Button>
                 <Button
                   variant="outline"
@@ -769,7 +763,7 @@ function CredentialsPanel({
                   onClick={() => setPendingAction({ kind: "rotate", credential: liveCredential })}
                 >
                   {busy === `rotate-${liveCredential.id}` ? <Spinner /> : <RefreshCw />}
-                  {busy === `rotate-${liveCredential.id}` ? "Replacing…" : "Replace key"}
+                  {busy === `rotate-${liveCredential.id}` ? t("key.replacing") : t("key.replace")}
                 </Button>
                 <Button
                   variant="destructive"
@@ -779,24 +773,22 @@ function CredentialsPanel({
                   onClick={() => setPendingAction({ kind: "revoke", credential: liveCredential })}
                 >
                   {busy === `revoke-${liveCredential.id}` ? <Spinner /> : <Trash2 />}
-                  {busy === `revoke-${liveCredential.id}` ? "Deleting…" : "Delete key"}
+                  {busy === `revoke-${liveCredential.id}` ? t("key.deleting") : t("key.delete")}
                 </Button>
               </div>
             )}
           </div>
         ) : (
           <div className="empty-card">
-            <p className="text-sm font-medium">No AWS key yet.</p>
-            <p className="text-sm text-muted-foreground">
-              Generate a key to plant this decoy where an attacker can find it.
-            </p>
+            <p className="text-sm font-medium">{t("key.emptyTitle")}</p>
+            <p className="text-sm text-muted-foreground">{t("key.emptyDesc")}</p>
           </div>
         )}
 
         {!loading && previousCredentials.length > 0 && (
           <details className="mt-4 rounded-xl border border-border bg-background p-3">
             <summary className="cursor-pointer text-sm font-semibold">
-              Previous keys ({previousCredentials.length})
+              {t("key.previous", { count: previousCredentials.length })}
             </summary>
             <div className="mt-3 flex flex-col gap-2">
               {previousCredentials.map((credential) => (
@@ -805,9 +797,11 @@ function CredentialsPanel({
                   key={credential.id}
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-medium">Version {credential.generation}</div>
+                    <div className="text-sm font-medium">
+                      {t("key.version", { version: credential.generation })}
+                    </div>
                     <div className="text-xs text-muted-foreground">
-                      {credential.revoked_at ? "Deleted" : "Created"}{" "}
+                      {credential.revoked_at ? t("key.deleted") : t("key.created")}{" "}
                       {formatDate(
                         credential.revoked_at ?? credential.provisioned_at ?? credential.created_at,
                       )}
@@ -828,14 +822,18 @@ function CredentialsPanel({
             if (!open) setPendingAction(null);
           }}
           title={
-            pendingAction?.kind === "rotate" ? "Replace this AWS key?" : "Delete this AWS key?"
+            pendingAction?.kind === "rotate"
+              ? t("key.confirmReplaceTitle")
+              : t("key.confirmDeleteTitle")
           }
           description={
             pendingAction?.kind === "rotate"
-              ? "We'll create a new AWS key and delete the current one right away."
-              : "This key will stop working right away. Past activity stays linked to this decoy."
+              ? t("key.confirmReplaceDesc")
+              : t("key.confirmDeleteDesc")
           }
-          confirmLabel={pendingAction?.kind === "rotate" ? "Replace key" : "Delete key"}
+          confirmLabel={
+            pendingAction?.kind === "rotate" ? t("key.confirmReplace") : t("key.confirmDelete")
+          }
           busy={busy !== null}
           danger={pendingAction?.kind === "revoke"}
           onConfirm={() => {

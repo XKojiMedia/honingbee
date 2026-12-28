@@ -20,8 +20,10 @@ import { UserButton } from "./components/auth/user/user-button";
 import { EventsPanel } from "./components/EventsPanel";
 import { errorMessage, ErrorBanner, LoadingBlock } from "./components/Common";
 import { HoneytokensPage } from "./components/HoneytokensPage";
+import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { NotificationsPanel } from "./components/NotificationsPanel";
 import { ProviderAccountsPage } from "./components/ProviderAccountsPage";
+import { useI18n } from "./i18n";
 import { authClient } from "./lib/auth-client";
 import { AppLink, navigate, usePathname } from "./lib/navigation";
 
@@ -61,11 +63,13 @@ function parseRoute(pathname: string): Route {
 }
 
 function AuthPage({ segment }: { segment: string }) {
+  const { t } = useI18n();
   return (
     <div className="auth-page">
+      <LanguageSwitcher />
       <div className="auth-brand">
         <img src="/brand/logo-horizontal.svg" alt="Honingbee" className="brand-logo-auth" />
-        <p className="muted">Catch stolen cloud keys early.</p>
+        <p className="muted">{t("app.tagline")}</p>
       </div>
       <Auth path={segment} />
     </div>
@@ -73,17 +77,19 @@ function AuthPage({ segment }: { segment: string }) {
 }
 
 function NotFound() {
+  const { t } = useI18n();
   return (
     <section className="card empty-card">
-      <h2>Page not found</h2>
-      <p className="muted">The page you requested could not be found.</p>
+      <h2>{t("app.notFoundTitle")}</h2>
+      <p className="muted">{t("app.notFoundDesc")}</p>
     </section>
   );
 }
 
 function WorkspaceSkeleton() {
+  const { t } = useI18n();
   return (
-    <div className="page-grid" aria-label="Loading workspace">
+    <div className="page-grid" aria-label={t("app.loadingWorkspace")}>
       <div className="column">
         <div className="card flex flex-col gap-4">
           <Skeleton className="h-5 w-32" />
@@ -140,10 +146,11 @@ function Topbar({
   isPlatformAdmin: boolean;
   showOrganization?: boolean;
 }) {
+  const { t } = useI18n();
   const adminLinks = isPlatformAdmin
     ? [
         {
-          label: "Admin",
+          label: t("app.nav.admin"),
           href: "/admin",
           icon: <Shield className="size-4" />,
         },
@@ -158,7 +165,7 @@ function Topbar({
         </AppLink>
         {admin ? (
           isPlatformAdmin ? (
-            <span className="muted small">Admin</span>
+            <span className="muted small">{t("app.nav.admin")}</span>
           ) : null
         ) : (
           <OrganizationSwitcher
@@ -172,7 +179,7 @@ function Topbar({
       <div className="topbar-right">
         {admin ? (
           <Button variant="ghost" size="sm" asChild>
-            <AppLink href="/">Workspace</AppLink>
+            <AppLink href="/">{t("app.nav.workspace")}</AppLink>
           </Button>
         ) : (
           <nav className="topnav" aria-label="Primary">
@@ -181,14 +188,14 @@ function Topbar({
               className={`topnav-link ${pathname === "/" ? "active" : ""}`}
               aria-current={pathname === "/" ? "page" : undefined}
             >
-              Workspace
+              {t("app.nav.workspace")}
             </AppLink>
             <AppLink
               href="/settings/account"
               className={`topnav-link ${pathname.startsWith("/settings") ? "active" : ""}`}
               aria-current={pathname.startsWith("/settings") ? "page" : undefined}
             >
-              Settings
+              {t("app.nav.settings")}
             </AppLink>
             {showOrganization && (
               <AppLink
@@ -196,11 +203,12 @@ function Topbar({
                 className={`topnav-link ${pathname.startsWith("/organization") ? "active" : ""}`}
                 aria-current={pathname.startsWith("/organization") ? "page" : undefined}
               >
-                People
+                {t("app.nav.people")}
               </AppLink>
             )}
           </nav>
         )}
+        <LanguageSwitcher />
         <UserButton
           size="icon"
           align="end"
@@ -213,6 +221,7 @@ function Topbar({
 }
 
 function SignedOutApp({ route, pathname }: { route: Route; pathname: string }) {
+  const { t } = useI18n();
   useEffect(() => {
     if (route.kind === "auth") return;
     const target = `${pathname}${window.location.search}`;
@@ -227,7 +236,7 @@ function SignedOutApp({ route, pathname }: { route: Route; pathname: string }) {
   if (route.kind !== "auth") {
     return (
       <div className="auth-page">
-        <LoadingBlock label="Redirecting…" />
+        <LoadingBlock label={t("app.redirecting")} />
       </div>
     );
   }
@@ -236,6 +245,7 @@ function SignedOutApp({ route, pathname }: { route: Route; pathname: string }) {
 }
 
 function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
+  const { t } = useI18n();
   const { data: session } = useSession(authClient);
   const { data: organizations, isPending: organizationsPending } =
     useListOrganizations(authClient);
@@ -299,7 +309,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
     }
     return (
       <div className="auth-page">
-        <LoadingBlock label="Redirecting…" />
+        <LoadingBlock label={t("app.redirecting")} />
       </div>
     );
   }
@@ -320,7 +330,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
           {isPlatformAdmin ? (
             <>
               <div className="org-heading">
-                <h1>Cloud accounts</h1>
+                <h1>{t("admin.accountsTitle")}</h1>
               </div>
               <ProviderAccountsPage />
             </>
@@ -381,14 +391,16 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
             <div className="org-heading">
               <div>
                 <h1>{activeOrg.name}</h1>
-                <span className="muted small">Signed in as {session?.user.email}</span>
+                <span className="muted small">
+                  {t("app.signedInAs", { email: session?.user.email ?? "" })}
+                </span>
               </div>
               <div className="header-actions">
                 <Button variant="outline" size="sm" asChild>
-                  <AppLink href="/settings/organizations">Organizations</AppLink>
+                  <AppLink href="/settings/organizations">{t("app.organizations")}</AppLink>
                 </Button>
                 <Button variant="outline" size="sm" asChild>
-                  <AppLink href="/organization/people">People &amp; invites</AppLink>
+                  <AppLink href="/organization/people">{t("app.peopleInvites")}</AppLink>
                 </Button>
               </div>
             </div>
@@ -400,9 +412,9 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
               className="gap-4"
             >
               <TabsList>
-                <TabsTrigger value="honeytokens">Decoys</TabsTrigger>
-                <TabsTrigger value="events">Activity</TabsTrigger>
-                <TabsTrigger value="notifications">Notifications</TabsTrigger>
+                <TabsTrigger value="honeytokens">{t("app.tab.decoys")}</TabsTrigger>
+                <TabsTrigger value="events">{t("app.tab.activity")}</TabsTrigger>
+                <TabsTrigger value="notifications">{t("app.tab.notifications")}</TabsTrigger>
               </TabsList>
               <TabsContent value="honeytokens" className="mt-0">
                 <HoneytokensPage key={activeOrg.id} organizationId={activeOrg.id} />
@@ -421,12 +433,10 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
         ) : (
           <>
             <div className="card narrow-card">
-              <h2>Create your first organization</h2>
-              <p className="muted">
-                Create an organization to start planting decoys and generating AWS keys.
-              </p>
+              <h2>{t("app.createOrgTitle")}</h2>
+              <p className="muted">{t("app.createOrgDesc")}</p>
               <Button type="button" onClick={() => setShowCreateOrg(true)}>
-                Create organization
+                {t("app.createOrg")}
               </Button>
             </div>
             <CreateOrganizationDialog open={showCreateOrg} onOpenChange={setShowCreateOrg} />
@@ -438,6 +448,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
 }
 
 export function App() {
+  const { t } = useI18n();
   const pathname = usePathname();
   const route = parseRoute(pathname);
   const { data: session, isPending } = useSession(authClient);
@@ -447,7 +458,7 @@ export function App() {
       <div className="auth-page">
         <div className="auth-brand">
           <img src="/brand/logo-horizontal.svg" alt="Honingbee" className="brand-logo-auth" />
-          <p className="muted">Loading your workspace…</p>
+          <p className="muted">{t("app.loadingWorkspace")}</p>
         </div>
         <LoadingBlock />
       </div>

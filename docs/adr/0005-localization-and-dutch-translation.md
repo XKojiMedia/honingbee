@@ -1,6 +1,6 @@
 # ADR 0005: Localization and Dutch translation phase
 
-**Status:** Planned / Deferred
+**Status:** Implemented (English + Dutch)
 **Date:** 2026-12-27
 
 ## Context
@@ -30,3 +30,9 @@ Defer localization to a separate phase. Keep the current UI English-only and avo
 
 - Until this phase, all UI text remains English and hardcoded; the translation phase will require a copy-extraction pass across the JSX files.
 - Better Auth UI registry updates should be re-checked for locale/customization compatibility when localization is added.
+
+## Implementation notes
+
+- Custom screens use a typed flat message catalog in `apps/web/src/i18n/messages.ts`; Better Auth UI uses a Dutch `AuthLocale` bundle (core auth/settings/errors + organization plugin messages) in `apps/web/src/i18n/auth-locale.ts`.
+- Locale is persisted in the `honingbee_locale` cookie (`en`/`nl`), defaults to Dutch when the browser language is `nl`, and can be toggled from the language button in the top bar and on auth screens. Dates/times use `Intl` with `en-US`/`nl-NL`.
+- Safe API error codes are mapped to localized messages; unknown/server validation messages fall back to their original English text. The Dutch copy uses "decoy" as the product term and can be revised if the brand glossary changes.
