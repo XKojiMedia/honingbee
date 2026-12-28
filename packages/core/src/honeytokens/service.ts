@@ -1,8 +1,8 @@
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import type { Database, Honeytoken, HoneytokenStatus, HoneytokenUpdate } from "@honingbee/database";
 import { recordAudit } from "../audit";
 import type { OrganizationAuthorizer, TenantActor } from "../authorization";
-import { NotFoundError, ValidationError } from "../errors";
+import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import {
   emitPlatformEvent,
   noopPlatformEventSink,
@@ -10,6 +10,7 @@ import {
 } from "../platform-events";
 
 const HONEYTOKEN_STATUSES: readonly HoneytokenStatus[] = ["active", "disabled", "archived"];
+export const MAX_HONEYTOKENS_PER_ORGANIZATION = 3;
 
 export interface CreateHoneytokenInput {
   name: string;
@@ -43,29 +44,57 @@ export class HoneytokenService {
     });
 
     const name = requireName(input.name);
-    const honeytoken = await this.db
-      .insertInto("honeytokens")
-      .values({
-        organization_id: actor.organizationId,
-        name,
-        description: input.description ?? null,
-        placement_type: input.placementType ?? null,
-        placement_description: input.placementDescription ?? null,
-        tags: input.tags ?? [],
-        created_by_user_id: actor.userId,
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    const honeytoken = await this.db.transaction().execute(async (trx) => {
+      // Pin the isolation level so the post-lock COUNT always sees committed
+      // inserts from concurrent creates even with non-default server settings.
+      await sql`SET TRANSACTION ISOLATION LEVEL READ COMMITTED`.execute(trx);
+      // Serialize creates per organization so concurrent requests cannot
+      // exceed the per-organization decoy limit.
+      const organization = await trx
+        .selectFrom("organization")
+        .select("id")
+        .where("id", "=", actor.organizationId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!organization) {
+        throw new NotFoundError("Organization not found");
+      }
+      const countRow = await trx
+        .selectFrom("honeytokens")
+        .select(({ fn }) => fn.countAll<string>().as("count"))
+        .where("organization_id", "=", actor.organizationId)
+        .executeTakeFirstOrThrow();
+      if (Number(countRow.count) >= MAX_HONEYTOKENS_PER_ORGANIZATION) {
+        throw new ConflictError(
+          `Organizations can have at most ${MAX_HONEYTOKENS_PER_ORGANIZATION} decoys`,
+          "honeytoken_limit_reached",
+        );
+      }
+      const inserted = await trx
+        .insertInto("honeytokens")
+        .values({
+          organization_id: actor.organizationId,
+          name,
+          description: input.description ?? null,
+          placement_type: input.placementType ?? null,
+          placement_description: input.placementDescription ?? null,
+          tags: input.tags ?? [],
+          created_by_user_id: actor.userId,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
 
-    await recordAudit(this.db, {
-      organizationId: actor.organizationId,
-      actorUserId: actor.userId,
-      action: "honeytoken.created",
-      resourceType: "honeytoken",
-      resourceId: honeytoken.id,
-      sourceIp: actor.sourceIp,
-      userAgent: actor.userAgent,
-      metadata: { name },
+      await recordAudit(trx, {
+        organizationId: actor.organizationId,
+        actorUserId: actor.userId,
+        action: "honeytoken.created",
+        resourceType: "honeytoken",
+        resourceId: inserted.id,
+        sourceIp: actor.sourceIp,
+        userAgent: actor.userAgent,
+        metadata: { name },
+      });
+      return inserted;
     });
 
     emitPlatformEvent(this.platformEvents, {

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  E2E_API_URL,
   E2E_HONEYTOKEN_NAME,
   E2E_ORGANIZATION_NAME,
   E2E_OWNER_EMAIL,
@@ -46,15 +47,24 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
     });
   });
 
-  await page.goto("/auth/sign-in");
-  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Catch stolen cloud keys early.", level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByText("Everything you need to catch a leaked key")).toBeVisible();
+  await page.getByRole("link", { name: "Get started with Google" }).click();
+  await expect(page).toHaveURL(/\/auth\/sign-in$/);
+  await expect(page.getByRole("button", { name: /Continue with Google/ })).toBeVisible();
   await expect(page.getByText("Catch stolen cloud keys early.")).toBeVisible();
 
-  await page.getByRole("link", { name: "Sign up" }).click();
-  await page.getByLabel("Name", { exact: true }).fill("E2E Owner");
-  await page.getByLabel("Email", { exact: true }).fill(E2E_OWNER_EMAIL);
-  await page.getByLabel("Password", { exact: true }).fill(E2E_OWNER_PASSWORD);
-  await page.getByRole("button", { name: "Sign up" }).click();
+  // E2E API runs with test-only email/password enabled so the smoke test can
+  // create a session without a real Google OAuth flow; the web UI remains Google-only.
+  const signUpResponse = await page.request.post(`${E2E_API_URL}/api/auth/sign-up/email`, {
+    headers: { origin: E2E_API_URL },
+    data: { name: "E2E Owner", email: E2E_OWNER_EMAIL, password: E2E_OWNER_PASSWORD },
+  });
+  expect(signUpResponse.status()).toBe(200);
+  await page.goto("/");
 
   await expect(page.getByRole("button", { name: "Create organization" })).toBeVisible();
   await page.getByRole("button", { name: "Create organization" }).click();

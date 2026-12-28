@@ -59,6 +59,8 @@ export default defineConfig({
         CREDENTIAL_ENCRYPTION_KEY_CURRENT: "1",
         AWS_REGION: "us-east-1",
         PLATFORM_ADMIN_USER_IDS: "",
+        NODE_ENV: "test",
+        AUTH_EMAIL_PASSWORD_ENABLED: "true",
       }),
     },
     {

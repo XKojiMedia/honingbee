@@ -228,6 +228,113 @@ describe("authentication, organizations and tenant authorization", () => {
     expect(noOrgResponse.json().error.code).toBe("organization_required");
   });
 
+  it("limits each organization to three decoys", async () => {
+    const owner = await signUpViaHttp(ctx.app, {
+      name: "Limit Owner",
+      email: "limit@example.com",
+    });
+    const organization = await createOrganizationViaHttp(ctx.app, owner.cookie, "Limit Org");
+    const headers = { cookie: owner.cookie, "x-organization-id": organization.id };
+
+    for (const name of ["One", "Two", "Three"]) {
+      const created = await ctx.app.inject({
+        method: "POST",
+        url: "/api/honeytokens",
+        headers,
+        payload: { name },
+      });
+      expect(created.statusCode).toBe(201);
+    }
+    const blocked = await ctx.app.inject({
+      method: "POST",
+      url: "/api/honeytokens",
+      headers,
+      payload: { name: "Four" },
+    });
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().error.code).toBe("honeytoken_limit_reached");
+    expect(
+      await ctx.db
+        .selectFrom("audit_logs")
+        .selectAll()
+        .where("organization_id", "=", organization.id)
+        .where("action", "=", "honeytoken.created")
+        .execute(),
+    ).toHaveLength(3);
+
+    const firstToken = await ctx.db
+      .selectFrom("honeytokens")
+      .select("id")
+      .where("organization_id", "=", organization.id)
+      .limit(1)
+      .executeTakeFirstOrThrow();
+    const archived = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/honeytokens/${firstToken.id}`,
+      headers,
+      payload: { status: "archived" },
+    });
+    expect(archived.statusCode).toBe(200);
+    const blockedAfterArchive = await ctx.app.inject({
+      method: "POST",
+      url: "/api/honeytokens",
+      headers,
+      payload: { name: "Four after archive" },
+    });
+    expect(blockedAfterArchive.statusCode).toBe(409);
+    expect(blockedAfterArchive.json().error.code).toBe("honeytoken_limit_reached");
+
+    const concurrentOwner = await signUpViaHttp(ctx.app, {
+      name: "Concurrent Owner",
+      email: "limit-concurrent@example.com",
+    });
+    const concurrentOrg = await createOrganizationViaHttp(
+      ctx.app,
+      concurrentOwner.cookie,
+      "Concurrent Limit Org",
+    );
+    const concurrentHeaders = {
+      cookie: concurrentOwner.cookie,
+      "x-organization-id": concurrentOrg.id,
+    };
+    const concurrentResponses = await Promise.all(
+      Array.from({ length: 5 }, (_, index) =>
+        ctx.app.inject({
+          method: "POST",
+          url: "/api/honeytokens",
+          headers: concurrentHeaders,
+          payload: { name: `Concurrent ${index}` },
+        }),
+      ),
+    );
+    expect(concurrentResponses.filter((response) => response.statusCode === 201)).toHaveLength(3);
+    expect(concurrentResponses.filter((response) => response.statusCode === 409)).toHaveLength(2);
+    expect(
+      await ctx.db
+        .selectFrom("honeytokens")
+        .selectAll()
+        .where("organization_id", "=", concurrentOrg.id)
+        .execute(),
+    ).toHaveLength(3);
+
+    const otherOwner = await signUpViaHttp(ctx.app, {
+      name: "Other Limit Owner",
+      email: "limit-other@example.com",
+    });
+    const otherOrg = await createOrganizationViaHttp(
+      ctx.app,
+      otherOwner.cookie,
+      "Other Limit Org",
+    );
+    const otherCreated = await ctx.app.inject({
+      method: "POST",
+      url: "/api/honeytokens",
+      headers: { cookie: otherOwner.cookie, "x-organization-id": otherOrg.id },
+      payload: { name: "Separate limit" },
+    });
+    expect(otherCreated.statusCode).toBe(201);
+  });
+
   it("updates honeytoken metadata, archives and restores it, and writes audit logs", async () => {
     const owner = await signUpViaHttp(ctx.app, { name: "Owner", email: "audit@example.com" });
     const org = await createOrganizationViaHttp(ctx.app, owner.cookie, "Audit Org");

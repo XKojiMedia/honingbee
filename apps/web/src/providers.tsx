@@ -20,14 +20,15 @@ function ConfiguredAuthProvider({ children }: { children: ReactNode }) {
       localization={{
         auth: authLocalizationOverrides[locale],
       }}
+      socialProviders={["google"]}
       emailAndPassword={{
-          enabled: true,
-          forgotPassword: false,
-          requireEmailVerification: false,
-          rememberMe: true,
-          strengthMeter: true,
-        }}
-        plugins={[
+        enabled: false,
+        forgotPassword: false,
+        requireEmailVerification: false,
+        rememberMe: false,
+        strengthMeter: false,
+      }}
+      plugins={[
           organizationPlugin({
             hideSlug: true,
             allowMultipleRoles: false,

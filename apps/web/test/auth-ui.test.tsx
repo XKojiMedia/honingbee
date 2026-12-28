@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import "./setup-ui";
 import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { AppProviders } from "../src/providers";
@@ -37,21 +36,21 @@ describe("Better Auth UI auth routes", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders the sign-in form and navigates to sign-up", async () => {
-    const user = userEvent.setup();
+  it("renders Google sign-in and redirects sign-up to the Google-only sign-in view", async () => {
     render(
       <AppProviders>
         <App />
       </AppProviders>,
     );
 
-    await waitFor(() => expect(screen.getByLabelText("Email")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Continue with Google/ })).toBeTruthy(),
+    );
     expect(screen.getByText("Catch stolen cloud keys early.")).toBeTruthy();
-    expect(screen.getByLabelText("Password", { exact: true })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(screen.queryByLabelText("Password", { exact: true })).toBeNull();
 
-    await user.click(screen.getByRole("link", { name: "Sign up" }));
-    await waitFor(() => expect(screen.getByLabelText("Name")).toBeTruthy());
-    expect(window.location.pathname).toBe("/auth/sign-up");
+    window.history.pushState({}, "", "/auth/sign-up");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await waitFor(() => expect(window.location.pathname).toBe("/auth/sign-in"));
   });
 });

@@ -843,8 +843,22 @@ describe("credential provisioning lifecycle", () => {
     const firstAccount = await createProviderAccount(ctx, { capacityLimit: 2 });
     const secondAccount = await createProviderAccount(ctx, { capacityLimit: 2 });
     const tokens = [];
-    for (const label of ["A", "B", "C", "D", "E"]) {
+    for (const label of ["A", "B", "C"]) {
       tokens.push(await createHoneytoken(ctx, workspace.headers, `Capacity ${label}`));
+    }
+    // Insert extra decoys directly to test allocator capacity beyond the
+    // per-organization decoy limit.
+    for (const label of ["D", "E"]) {
+      tokens.push(
+        await ctx.db
+          .insertInto("honeytokens")
+          .values({
+            organization_id: workspace.organization.id,
+            name: `Capacity ${label}`,
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow(),
+      );
     }
 
     const provision = (tokenId: string) =>

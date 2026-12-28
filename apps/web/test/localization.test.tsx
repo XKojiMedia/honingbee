@@ -41,6 +41,24 @@ describe("localization", () => {
     document.documentElement.lang = "en";
   });
 
+  it("shows the public landing page at root for signed-out visitors", async () => {
+    window.history.replaceState({}, "", "/");
+    const user = userEvent.setup();
+    render(
+      <AppProviders>
+        <App />
+      </AppProviders>,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Catch stolen cloud keys early.", level: 1 }),
+    ).toBeTruthy();
+    expect(screen.getByText("Everything you need to catch a leaked key")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "How it works" })).toBeTruthy();
+    await user.click(screen.getByRole("link", { name: "Get started with Google" }));
+    expect(window.location.pathname).toBe("/auth/sign-in");
+  });
+
   it("switches the auth UI to Dutch, persists the cookie, and maps API errors", async () => {
     const user = userEvent.setup();
     render(
@@ -50,9 +68,10 @@ describe("localization", () => {
     );
 
     await waitFor(() => expect(screen.getByText("Catch stolen cloud keys early.")).toBeTruthy());
+    expect(screen.getByRole("button", { name: /Continue with Google/ })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Language" }));
     expect(await screen.findByText("Vang gestolen cloudsleutels vroeg op.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Inloggen" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Doorgaan met Google/ })).toBeTruthy();
     expect(document.cookie).toContain("honingbee_locale=nl");
     expect(document.documentElement.lang).toBe("nl-NL");
     expect(errorMessage(new ApiError("raw", "permission_denied", 403))).toBe(

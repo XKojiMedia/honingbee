@@ -131,6 +131,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
   const [editTags, setEditTags] = useState("");
 
   const selected = tokens.find((token) => token.id === selectedId) ?? null;
+  const atLimit = tokens.length >= 3;
 
   useEffect(() => {
     let cancelled = false;
@@ -191,6 +192,19 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
       }
     } catch (err) {
       setError(errorMessage(err));
+      if (
+        err &&
+        typeof err === "object" &&
+        "code" in err &&
+        (err as { code?: unknown }).code === "honeytoken_limit_reached"
+      ) {
+        try {
+          setTokens(await api.listHoneytokens(organizationId));
+        } catch {
+          // Keep the original create error visible.
+        }
+        setShowCreate(false);
+      }
     } finally {
       setCreating(false);
     }
@@ -248,7 +262,12 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className="text-sm font-medium text-muted-foreground">{tokens.length}</span>
-                  <Button size="sm" type="button" onClick={() => setShowCreate(true)}>
+                  <Button
+                    size="sm"
+                    type="button"
+                    disabled={atLimit}
+                    onClick={() => setShowCreate(true)}
+                  >
                     <Plus />
                     {t("decoys.new")}
                   </Button>
@@ -257,6 +276,9 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
             </CardHeader>
             <CardContent>
               <ErrorBanner message={showCreate ? null : error} onDismiss={() => setError(null)} />
+              {!loading && atLimit && (
+                <p className="mb-3 text-sm text-muted-foreground">{t("decoys.limitReached")}</p>
+              )}
               {loading ? (
                 <div className="flex flex-col gap-2" aria-label={t("decoys.loading")}>
                   {[0, 1, 2].map((index) => (

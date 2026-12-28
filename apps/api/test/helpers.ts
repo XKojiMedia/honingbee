@@ -132,6 +132,7 @@ export async function createTestContext(options: CreateTestContextOptions = {}):
     secret: TEST_SECRET,
     baseURL: TEST_BASE_URL,
     trustedOrigins: webOrigins,
+    emailPasswordEnabled: true,
     onUserCreated: (user) => {
       emitPlatformEvent(options.platformEventSink, {
         type: "user.signed_up",

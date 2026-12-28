@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config";
 
 const baseEnv = {
+  NODE_ENV: "test",
   DATABASE_URL: "postgres://localhost/honingbee",
   BETTER_AUTH_SECRET: "0123456789abcdef0123456789abcdef",
   BETTER_AUTH_URL: "http://localhost:3000",
@@ -50,6 +51,53 @@ describe("API config", () => {
       DETECTION_INGEST_API_KEY: ` ${key} `,
     });
     expect(config.DETECTION_INGEST_API_KEY).toBe(key);
+  });
+
+  it("configures Google OAuth and disables email/password auth by default", () => {
+    const defaults = loadConfig({
+      ...baseEnv,
+      GOOGLE_CLIENT_ID: "google-client-id",
+      GOOGLE_CLIENT_SECRET: "google-client-secret",
+    });
+    expect(defaults.GOOGLE_CLIENT_ID).toBe("google-client-id");
+    expect(defaults.GOOGLE_CLIENT_SECRET).toBe("google-client-secret");
+    expect(defaults.AUTH_EMAIL_PASSWORD_ENABLED).toBe(false);
+    expect(loadConfig({ ...baseEnv, AUTH_EMAIL_PASSWORD_ENABLED: "true" }).AUTH_EMAIL_PASSWORD_ENABLED).toBe(
+      true,
+    );
+    expect(() =>
+      loadConfig({
+        ...baseEnv,
+        NODE_ENV: "production",
+        AUTH_EMAIL_PASSWORD_ENABLED: "true",
+        GOOGLE_CLIENT_ID: "id",
+        GOOGLE_CLIENT_SECRET: "secret",
+      }),
+    ).toThrow("AUTH_EMAIL_PASSWORD_ENABLED must be false in production");
+    expect(() =>
+      loadConfig({ ...baseEnv, NODE_ENV: "production", AUTH_EMAIL_PASSWORD_ENABLED: "false" }),
+    ).toThrow("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required in production");
+    expect(
+      loadConfig({
+        ...baseEnv,
+        NODE_ENV: "production",
+        GOOGLE_CLIENT_ID: "id",
+        GOOGLE_CLIENT_SECRET: "secret",
+      }).AUTH_EMAIL_PASSWORD_ENABLED,
+    ).toBe(false);
+    const withoutNodeEnv = { ...baseEnv };
+    delete (withoutNodeEnv as { NODE_ENV?: string }).NODE_ENV;
+    expect(() =>
+      loadConfig({
+        ...withoutNodeEnv,
+        AUTH_EMAIL_PASSWORD_ENABLED: "true",
+        GOOGLE_CLIENT_ID: "id",
+        GOOGLE_CLIENT_SECRET: "secret",
+      }),
+    ).toThrow("AUTH_EMAIL_PASSWORD_ENABLED must be false in production");
+    expect(() => loadConfig({ ...baseEnv, NODE_ENV: "prod" })).toThrow(
+      "Invalid environment configuration",
+    );
   });
 
   it("configures startup cleanup with a bounded timeout and optional disable switch", () => {

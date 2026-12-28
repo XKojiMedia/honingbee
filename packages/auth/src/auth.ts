@@ -59,6 +59,10 @@ export interface CreateAuthOptions {
   secret: string;
   baseURL: string;
   trustedOrigins?: string[];
+  googleClientId?: string;
+  googleClientSecret?: string;
+  /** Email/password is disabled by default; intended for local tests/legacy only. */
+  emailPasswordEnabled?: boolean;
   sendInvitationEmail?: (data: InvitationEmailData) => Promise<void>;
   /** Fire-and-forget hook; must not block or fail user creation. */
   onUserCreated?: (user: CreatedUserInfo) => void;
@@ -71,8 +75,17 @@ export function createAuth(options: CreateAuthOptions) {
     baseURL: options.baseURL,
     trustedOrigins: options.trustedOrigins,
     emailAndPassword: {
-      enabled: true,
+      enabled: options.emailPasswordEnabled ?? false,
     },
+    socialProviders:
+      options.googleClientId && options.googleClientSecret
+        ? {
+            google: {
+              clientId: options.googleClientId,
+              clientSecret: options.googleClientSecret,
+            },
+          }
+        : undefined,
     databaseHooks: options.onUserCreated
       ? {
           user: {

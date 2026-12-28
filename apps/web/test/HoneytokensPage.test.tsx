@@ -110,6 +110,46 @@ describe("HoneytokensPage", () => {
     expect(apiMock.revealCredential).toHaveBeenCalledWith("org-1", "cred-1");
   });
 
+  it("disables creating at three decoys and refreshes after a limit 409", async () => {
+    const user = userEvent.setup();
+    const threeTokens = [0, 1, 2].map((index) => ({
+      ...token,
+      id: `token-${index + 1}`,
+      name: `Token ${index + 1}`,
+    }));
+    apiMock.listHoneytokens.mockResolvedValue(threeTokens);
+    render(<HoneytokensPage organizationId="org-1" />);
+    expect(await screen.findByText(/limit of 3 decoys/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "New decoy" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it("refreshes decoys when create returns a stale 409 limit error", async () => {
+    const user = userEvent.setup();
+    apiMock.listHoneytokens
+      .mockResolvedValueOnce([token])
+      .mockResolvedValueOnce([
+        token,
+        { ...token, id: "token-2", name: "Token Two" },
+        { ...token, id: "token-3", name: "Token Three" },
+      ]);
+    apiMock.createHoneytoken.mockRejectedValueOnce(
+      Object.assign(new Error("Organizations can have at most 3 decoys"), {
+        code: "honeytoken_limit_reached",
+      }),
+    );
+    render(<HoneytokensPage organizationId="org-1" />);
+    await screen.findByText(/Version 1/);
+    await user.click(screen.getByRole("button", { name: "New decoy" }));
+    await user.type(screen.getByPlaceholderText("Docs repo AWS key"), "Too many");
+    await user.click(screen.getByRole("button", { name: "Create decoy" }));
+    expect(await screen.findByText(/limit of 3 decoys/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "New decoy" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
   it("confirms before rotating or revoking a credential", async () => {
     const user = userEvent.setup();
     render(<HoneytokensPage organizationId="org-1" />);

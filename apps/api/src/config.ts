@@ -60,7 +60,16 @@ const detectionIngestApiKeySchema = z
     return trimmed;
   });
 
+const nodeEnvSchema = z.preprocess(
+  (value) => {
+    if (typeof value !== "string" || value.trim() === "") return "production";
+    return value.trim().toLowerCase();
+  },
+  z.enum(["production", "development", "test"]),
+);
+
 const configSchema = z.object({
+  NODE_ENV: nodeEnvSchema,
   DATABASE_URL: z.string().min(1),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
@@ -88,6 +97,12 @@ const configSchema = z.object({
   ACCOUNT_ALLOCATION_MAX_UTILIZATION: z.coerce.number().positive().max(1).default(0.9),
   PLATFORM_ADMIN_DISCORD_WEBHOOK_URL: discordWebhookUrlSchema,
   DETECTION_INGEST_API_KEY: detectionIngestApiKeySchema,
+  GOOGLE_CLIENT_ID: z.string().trim().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
+  AUTH_EMAIL_PASSWORD_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   STARTUP_CLEANUP_ENABLED: z
     .enum(["true", "false"])
     .default("true")
@@ -105,6 +120,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
       .join("; ");
     throw new Error(`Invalid environment configuration: ${details}`);
+  }
+  if (parsed.data.NODE_ENV === "production") {
+    if (parsed.data.AUTH_EMAIL_PASSWORD_ENABLED) {
+      throw new Error(
+        "Invalid environment configuration: AUTH_EMAIL_PASSWORD_ENABLED must be false in production",
+      );
+    }
+    if (!parsed.data.GOOGLE_CLIENT_ID || !parsed.data.GOOGLE_CLIENT_SECRET) {
+      throw new Error(
+        "Invalid environment configuration: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required in production",
+      );
+    }
   }
   return parsed.data;
 }

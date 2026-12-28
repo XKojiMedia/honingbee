@@ -20,6 +20,7 @@ import { UserButton } from "./components/auth/user/user-button";
 import { EventsPanel } from "./components/EventsPanel";
 import { errorMessage, ErrorBanner, LoadingBlock } from "./components/Common";
 import { HoneytokensPage } from "./components/HoneytokensPage";
+import { LandingPage } from "./components/LandingPage";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { NotificationsPanel } from "./components/NotificationsPanel";
 import { ProviderAccountsPage } from "./components/ProviderAccountsPage";
@@ -223,16 +224,14 @@ function Topbar({
 function SignedOutApp({ route, pathname }: { route: Route; pathname: string }) {
   const { t } = useI18n();
   useEffect(() => {
-    if (route.kind === "auth") return;
+    if (route.kind === "auth" || route.kind === "workspace") return;
     const target = `${pathname}${window.location.search}`;
-    navigate(
-      target && target !== "/"
-        ? `/auth/sign-in?redirectTo=${encodeURIComponent(target)}`
-        : "/auth/sign-in",
-      { replace: true },
-    );
+    navigate(`/auth/sign-in?redirectTo=${encodeURIComponent(target)}`, { replace: true });
   }, [route.kind, pathname]);
 
+  if (route.kind === "workspace") {
+    return <LandingPage />;
+  }
   if (route.kind !== "auth") {
     return (
       <div className="auth-page">

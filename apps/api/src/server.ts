@@ -20,6 +20,15 @@ import { buildApp } from "./app";
 import { loadConfig } from "./config";
 
 const config = loadConfig();
+if (
+  !config.AUTH_EMAIL_PASSWORD_ENABLED &&
+  (!config.GOOGLE_CLIENT_ID || !config.GOOGLE_CLIENT_SECRET)
+) {
+  console.error(
+    "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required when email/password auth is disabled",
+  );
+  process.exit(1);
+}
 const { db, pool } = createDatabase(config.DATABASE_URL);
 const platformEventSink = config.PLATFORM_ADMIN_DISCORD_WEBHOOK_URL
   ? new DiscordWebhookPlatformEventSink({
@@ -31,6 +40,9 @@ const auth = createAuth({
   secret: config.BETTER_AUTH_SECRET,
   baseURL: config.BETTER_AUTH_URL,
   trustedOrigins: config.WEB_ORIGINS,
+  googleClientId: config.GOOGLE_CLIENT_ID,
+  googleClientSecret: config.GOOGLE_CLIENT_SECRET,
+  emailPasswordEnabled: config.AUTH_EMAIL_PASSWORD_ENABLED,
   onUserCreated: (user) => {
     emitPlatformEvent(platformEventSink, {
       type: "user.signed_up",
