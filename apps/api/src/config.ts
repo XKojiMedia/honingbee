@@ -1,48 +1,5 @@
 import { z } from "zod";
-
-const discordWebhookUrlSchema = z
-  .string()
-  .optional()
-  .transform((value, ctx) => {
-    const trimmed = value?.trim();
-    if (!trimmed) return undefined;
-
-    let url: URL;
-    try {
-      url = new URL(trimmed);
-    } catch {
-      ctx.addIssue({
-        code: "custom",
-        message: "must be a valid https://discord.com/api/webhooks/... URL",
-      });
-      return z.NEVER;
-    }
-
-    const hostAllowed =
-      url.hostname === "discord.com" ||
-      url.hostname.endsWith(".discord.com") ||
-      url.hostname === "discordapp.com" ||
-      url.hostname.endsWith(".discordapp.com");
-    const valid =
-      url.protocol === "https:" &&
-      hostAllowed &&
-      url.username === "" &&
-      url.password === "" &&
-      url.port === "" &&
-      url.search === "" &&
-      url.hash === "" &&
-      /^\/api\/webhooks\/[^/]+\/[^/]+$/.test(url.pathname);
-
-    if (!valid) {
-      ctx.addIssue({
-        code: "custom",
-        message:
-          "must be an https://discord.com/api/webhooks/... URL without credentials, port, query, or fragment",
-      });
-      return z.NEVER;
-    }
-    return trimmed;
-  });
+import { discordWebhookUrlSchema } from "@honingbee/core";
 
 const detectionIngestApiKeySchema = z
   .string()

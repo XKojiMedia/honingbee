@@ -108,6 +108,47 @@ describe("platform admin event sink", () => {
     });
     expect(JSON.stringify(events)).not.toContain(created.secrets[0].value);
     expect(JSON.stringify(events)).not.toContain(created.detectionIdentifiers[0].value);
+
+    events.length = 0;
+    const rawEvent = {
+      eventVersion: "1.09",
+      eventID: "triggered-event-1",
+      eventSource: "iam.amazonaws.com",
+      eventName: "ListUsers",
+      eventTime: new Date().toISOString(),
+      awsRegion: "us-east-1",
+      recipientAccountId: account.external_id,
+      sourceIPAddress: "203.0.113.10",
+      errorCode: "AccessDenied",
+      userIdentity: {
+        type: "IAMUser",
+        accessKeyId: created.detectionIdentifiers[0].value,
+        arn: "arn:aws:iam::111122223333:user/ht-test",
+      },
+      requestID: "request-triggered",
+    };
+    const ingested = await ctx.app.eventIngestionService.ingestRaw("aws", rawEvent);
+    expect(ingested).toEqual([{ status: "ingested", eventId: expect.any(String) }]);
+    expect(events).toEqual([
+      expect.objectContaining({
+        type: "honeytoken.triggered",
+        organizationId: organization.id,
+        honeytokenId: honeytoken.id,
+        honeytokenName: "Docs decoy",
+        credentialId: created.credential.id,
+        eventId: ingested[0]?.eventId,
+        operation: "ListUsers",
+        service: "iam.amazonaws.com",
+        outcome: "failure",
+        sourceIp: "203.0.113.10",
+        region: "us-east-1",
+        errorCode: "AccessDenied",
+      }),
+    ]);
+    expect(JSON.stringify(events)).not.toContain(created.secrets[0].value);
+    expect(JSON.stringify(events)).not.toContain(created.detectionIdentifiers[0].value);
+    await ctx.app.eventIngestionService.ingestRaw("aws", rawEvent);
+    expect(events).toHaveLength(1);
   });
 
   it("keeps customer requests working when the sink throws", async () => {

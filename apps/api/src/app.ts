@@ -103,7 +103,10 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
     "securityEventService",
     new SecurityEventService(deps.db, organizationAuthorizer),
   );
-  app.decorate("eventIngestionService", new EventIngestionService(deps.db, providerRegistry));
+  app.decorate(
+    "eventIngestionService",
+    new EventIngestionService(deps.db, providerRegistry, deps.platformEventSink),
+  );
   app.decorate(
     "notificationChannelService",
     new NotificationChannelService(

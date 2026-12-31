@@ -33,6 +33,41 @@ describe("platform events", () => {
     });
   });
 
+  it("formats decoy-triggered platform events", () => {
+    const payload = formatDiscordPlatformEventPayload({
+      type: "honeytoken.triggered",
+      occurredAt: "2026-12-28T10:00:00.000Z",
+      organizationId: "org-1",
+      honeytokenId: "token-1",
+      honeytokenName: "@everyone decoy",
+      credentialId: "cred-1",
+      eventId: "event-1",
+      operation: "ListUsers",
+      service: "iam.amazonaws.com",
+      outcome: "failure",
+      sourceIp: "203.0.113.10",
+      region: "us-east-1",
+      errorCode: "AccessDenied",
+    });
+    expect(payload).toMatchObject({
+      allowed_mentions: { parse: [] },
+      embeds: [
+        {
+          title: "Decoy key used",
+          timestamp: "2026-12-28T10:00:00.000Z",
+          fields: expect.arrayContaining([
+            { name: "Decoy", value: "`@everyone decoy`", inline: true },
+            { name: "Action", value: "`ListUsers · iam.amazonaws.com`" },
+            { name: "Result", value: "`failure`", inline: true },
+            { name: "Source IP", value: "`203.0.113.10`", inline: true },
+            { name: "Region", value: "`us-east-1`", inline: true },
+            { name: "Error", value: "`AccessDenied`", inline: true },
+          ]),
+        },
+      ],
+    });
+  });
+
   it("posts to the Discord webhook and swallows delivery failures", async () => {
     const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }));
     const sink = new DiscordWebhookPlatformEventSink({

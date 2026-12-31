@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { discordWebhookUrlSchema } from "@honingbee/core";
 
 const redisUrlSchema = z
   .url()
@@ -23,6 +24,7 @@ const workerConfigSchema = z.object({
   WORKER_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(10).max(3600).default(60),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(2),
   NOTIFICATION_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(300).default(10),
+  PLATFORM_ADMIN_DISCORD_WEBHOOK_URL: discordWebhookUrlSchema,
 });
 
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;

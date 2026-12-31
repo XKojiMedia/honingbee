@@ -1,4 +1,46 @@
+import { z } from "zod";
 import { formatDiscordInlineCode } from "./text-formatting";
+
+export const discordWebhookUrlSchema = z
+  .string()
+  .optional()
+  .transform((value, ctx) => {
+    const trimmed = value?.trim();
+    if (!trimmed) return undefined;
+    let url: URL;
+    try {
+      url = new URL(trimmed);
+    } catch {
+      ctx.addIssue({
+        code: "custom",
+        message: "must be a valid https://discord.com/api/webhooks/... URL",
+      });
+      return z.NEVER;
+    }
+    const hostAllowed =
+      url.hostname === "discord.com" ||
+      url.hostname.endsWith(".discord.com") ||
+      url.hostname === "discordapp.com" ||
+      url.hostname.endsWith(".discordapp.com");
+    const valid =
+      url.protocol === "https:" &&
+      hostAllowed &&
+      url.username === "" &&
+      url.password === "" &&
+      url.port === "" &&
+      url.search === "" &&
+      url.hash === "" &&
+      /^\/api\/webhooks\/[^/]+\/[^/]+$/.test(url.pathname);
+    if (!valid) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "must be an https://discord.com/api/webhooks/... URL without credentials, port, query, or fragment",
+      });
+      return z.NEVER;
+    }
+    return trimmed;
+  });
 
 export type PlatformEvent =
   | {
@@ -24,6 +66,21 @@ export type PlatformEvent =
       credentialId: string;
       credentialType: string;
       actorUserId: string;
+    }
+  | {
+      type: "honeytoken.triggered";
+      occurredAt: string;
+      organizationId: string;
+      honeytokenId: string;
+      honeytokenName: string;
+      credentialId: string;
+      eventId: string;
+      operation: string | null;
+      service: string | null;
+      outcome: string | null;
+      sourceIp: string | null;
+      region: string | null;
+      errorCode: string | null;
     };
 
 export interface PlatformEventSink {
@@ -93,6 +150,7 @@ export function formatDiscordPlatformEventPayload(event: PlatformEvent): Record<
     "user.signed_up": "New user signed up",
     "honeytoken.created": "New decoy created",
     "credential.provisioned": "Decoy key generated",
+    "honeytoken.triggered": "Decoy key used",
   };
 
   let fields: Array<{ name: string; value: string; inline?: boolean }>;
@@ -119,6 +177,29 @@ export function formatDiscordPlatformEventPayload(event: PlatformEvent): Record<
         { name: "Decoy ID", value: discordFieldValue(event.honeytokenId) },
         { name: "Credential ID", value: discordFieldValue(event.credentialId) },
         { name: "Created by", value: discordFieldValue(event.actorUserId) },
+      ];
+      break;
+    case "honeytoken.triggered":
+      fields = [
+        { name: "Decoy", value: discordFieldValue(event.honeytokenName), inline: true },
+        { name: "Organization ID", value: discordFieldValue(event.organizationId) },
+        { name: "Decoy ID", value: discordFieldValue(event.honeytokenId) },
+        { name: "Credential ID", value: discordFieldValue(event.credentialId) },
+        {
+          name: "Action",
+          value: discordFieldValue(
+            event.operation
+              ? `${event.operation}${event.service ? ` · ${event.service}` : ""}`
+              : "Unknown action",
+          ),
+        },
+        { name: "Result", value: discordFieldValue(event.outcome ?? "unknown"), inline: true },
+        { name: "Source IP", value: discordFieldValue(event.sourceIp ?? "—"), inline: true },
+        { name: "Region", value: discordFieldValue(event.region ?? "—"), inline: true },
+        ...(event.errorCode
+          ? [{ name: "Error", value: discordFieldValue(event.errorCode), inline: true }]
+          : []),
+        { name: "Event ID", value: discordFieldValue(event.eventId) },
       ];
       break;
   }
@@ -196,7 +277,16 @@ export class DiscordWebhookPlatformEventSink implements PlatformEventSink {
       return;
     }
     this.queue.push(event);
-    void this.drain();
+    void this.drain().catch((error) => {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          message: "platform event sink drain failed",
+          eventType: event.type,
+          error: errorIdentifier(error),
+        }),
+      );
+    });
   }
 
   private async drain(): Promise<void> {

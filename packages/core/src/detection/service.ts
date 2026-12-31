@@ -2,6 +2,11 @@ import { isIP } from "node:net";
 import type { Kysely } from "kysely";
 import type { Database, JsonObject } from "@honingbee/database";
 import type { OrganizationAuthorizer, TenantActor } from "../authorization";
+import {
+  emitPlatformEvent,
+  noopPlatformEventSink,
+  type PlatformEventSink,
+} from "../platform-events";
 import type { ProviderRegistry } from "../providers/registry";
 import type { DetectionProvider, NormalizedSecurityEvent } from "../providers/types";
 
@@ -25,6 +30,7 @@ export class EventIngestionService {
   constructor(
     private readonly db: Kysely<Database>,
     private readonly providerRegistry: ProviderRegistry,
+    private readonly platformEvents: PlatformEventSink = noopPlatformEventSink,
   ) {}
 
   async ingestRaw(providerCode: string, rawEvent: unknown): Promise<EventIngestionResult[]> {
@@ -54,16 +60,23 @@ export class EventIngestionService {
 
     const identifiers = await provider.resolveCredential(event);
     let match:
-      | { credential_id: string; organization_id: string; honeytoken_id: string }
+      | {
+          credential_id: string;
+          organization_id: string;
+          honeytoken_id: string;
+          honeytoken_name: string;
+        }
       | undefined;
     for (const identifier of identifiers) {
       const row = await this.db
         .selectFrom("detection_identifiers")
         .innerJoin("credentials", "credentials.id", "detection_identifiers.credential_id")
+        .innerJoin("honeytokens", "honeytokens.id", "credentials.honeytoken_id")
         .select([
           "detection_identifiers.credential_id",
           "credentials.organization_id",
           "credentials.honeytoken_id",
+          "honeytokens.name as honeytoken_name",
         ])
         .where(
           "detection_identifiers.provider_account_id",
@@ -137,6 +150,25 @@ export class EventIngestionService {
     if (!inserted) {
       return { status: "duplicate" };
     }
+    const eventData =
+      event.eventData && typeof event.eventData === "object"
+        ? (event.eventData as Record<string, unknown>)
+        : {};
+    emitPlatformEvent(this.platformEvents, {
+      type: "honeytoken.triggered",
+      occurredAt: event.occurredAt.toISOString(),
+      organizationId: match.organization_id,
+      honeytokenId: match.honeytoken_id,
+      honeytokenName: match.honeytoken_name,
+      credentialId: match.credential_id,
+      eventId: inserted.id,
+      operation: event.operation,
+      service: event.service,
+      outcome: event.outcome,
+      sourceIp: event.sourceIp,
+      region: event.region,
+      errorCode: typeof eventData.errorCode === "string" ? eventData.errorCode : null,
+    });
     return { status: "ingested", eventId: inserted.id };
   }
 }

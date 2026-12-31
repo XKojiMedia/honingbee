@@ -3,12 +3,14 @@ import { GetObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/clien
 import { Queue, Worker, type Job } from "bullmq";
 import IORedis from "ioredis";
 import {
+  DiscordWebhookPlatformEventSink,
   EventIngestionService,
   NotificationDeliveryService,
   ProviderRegistry,
   ValidationError,
   createDefaultNotificationProviderRegistry,
   loadCredentialKeyringFromEnv,
+  noopPlatformEventSink,
 } from "@honingbee/core";
 import { createDatabase } from "@honingbee/database";
 import { AwsDetectionProvider } from "@honingbee/providers-aws";
@@ -20,11 +22,31 @@ import { loadWorkerConfig } from "./config";
 
 type DetectionJob = { type: "process-cloudtrail-object"; key: string };
 
-const config = loadWorkerConfig();
+function loadWorkerConfigOrExit() {
+  try {
+    return loadWorkerConfig();
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        message: "invalid worker configuration",
+        error: errorIdentifier(error),
+      }),
+    );
+    process.exit(1);
+  }
+}
+
+const config = loadWorkerConfigOrExit();
 const { db } = createDatabase(config.DATABASE_URL);
 const providerRegistry = new ProviderRegistry();
 providerRegistry.registerDetectionProvider(new AwsDetectionProvider());
-const ingestion = new EventIngestionService(db, providerRegistry);
+const platformEventSink = config.PLATFORM_ADMIN_DISCORD_WEBHOOK_URL
+  ? new DiscordWebhookPlatformEventSink({
+      webhookUrl: config.PLATFORM_ADMIN_DISCORD_WEBHOOK_URL,
+    })
+  : noopPlatformEventSink;
+const ingestion = new EventIngestionService(db, providerRegistry, platformEventSink);
 const credentialKeyring = loadCredentialKeyringFromEnv();
 const notificationDelivery = new NotificationDeliveryService(
   db,
