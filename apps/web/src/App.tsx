@@ -281,13 +281,13 @@ function Topbar({
 function SignedOutApp({ route, pathname }: { route: SignedInRoute; pathname: string }) {
   const { t } = useI18n();
   useEffect(() => {
-    if (route.kind === "auth") return;
+    if (route.kind === "auth" && route.segment !== "accept-invitation") return;
     // Guard against StrictMode's double effect after the first redirect updates
     // window.location before the route state re-renders.
-    if (window.location.pathname.startsWith("/auth/")) return;
+    if (window.location.pathname === "/auth/sign-in") return;
     const target = `${pathname}${window.location.search}`;
     navigate(`/auth/sign-in?redirectTo=${encodeURIComponent(target)}`, { replace: true });
-  }, [route.kind, pathname]);
+  }, [route, pathname]);
 
   if (route.kind !== "auth") {
     return (

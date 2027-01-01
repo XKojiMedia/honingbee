@@ -2,7 +2,7 @@ import { expect } from "vitest";
 import { sql, type Kysely } from "kysely";
 import { Client, Pool } from "pg";
 import type { FastifyInstance } from "fastify";
-import { createAuth, migrateAuthTables, type Auth } from "@honingbee/auth";
+import { createAuth, migrateAuthTables, type Auth, type InvitationEmailData } from "@honingbee/auth";
 import {
   DatabaseAccountAllocator,
   ProviderRegistry,
@@ -120,6 +120,7 @@ export interface CreateTestContextOptions {
   stripeBilling?: StripeBillingConfig;
   accountAllocationMaxUtilization?: number;
   webOrigins?: string[];
+  sendInvitationEmail?: (data: InvitationEmailData) => Promise<void>;
 }
 
 export function testCredentialKeyring(): CredentialKeyring {
@@ -139,6 +140,7 @@ export async function createTestContext(options: CreateTestContextOptions = {}):
     baseURL: TEST_BASE_URL,
     trustedOrigins: webOrigins,
     emailPasswordEnabled: true,
+    sendInvitationEmail: options.sendInvitationEmail,
     onUserCreated: (user) => {
       emitPlatformEvent(options.platformEventSink, {
         type: "user.signed_up",

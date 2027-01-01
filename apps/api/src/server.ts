@@ -5,6 +5,7 @@ import {
   ProviderRegistry,
   cleanupOrphanedCredentials,
   createDefaultNotificationProviderRegistry,
+  createResendInvitationEmailSender,
   emitPlatformEvent,
   errorIdentifier,
   loadCredentialKeyringFromEnv,
@@ -31,6 +32,27 @@ if (
   process.exit(1);
 }
 const { db, pool } = createDatabase(config.DATABASE_URL);
+const webOrigin = (config.WEB_ORIGINS[0] ?? "http://localhost:5173").replace(/\/+$/, "");
+const resendEmailConfig =
+  config.RESEND_API_KEY && config.RESEND_FROM_EMAIL
+    ? { apiKey: config.RESEND_API_KEY, from: config.RESEND_FROM_EMAIL }
+    : undefined;
+const invitationEmailSender = resendEmailConfig
+  ? createResendInvitationEmailSender({
+      resend: resendEmailConfig,
+      webOrigin,
+      onError: (error, data) => {
+        console.error(
+          JSON.stringify({
+            level: "error",
+            message: "failed to send invitation email",
+            invitationId: data.id,
+            error: errorIdentifier(error),
+          }),
+        );
+      },
+    })
+  : undefined;
 const platformEventSink = config.PLATFORM_ADMIN_DISCORD_WEBHOOK_URL
   ? new DiscordWebhookPlatformEventSink({
       webhookUrl: config.PLATFORM_ADMIN_DISCORD_WEBHOOK_URL,
@@ -44,6 +66,7 @@ const auth = createAuth({
   googleClientId: config.GOOGLE_CLIENT_ID,
   googleClientSecret: config.GOOGLE_CLIENT_SECRET,
   emailPasswordEnabled: config.AUTH_EMAIL_PASSWORD_ENABLED,
+  sendInvitationEmail: invitationEmailSender,
   onUserCreated: (user) => {
     emitPlatformEvent(platformEventSink, {
       type: "user.signed_up",
@@ -77,17 +100,13 @@ try {
   process.exit(1);
 }
 
-const webOrigin = (config.WEB_ORIGINS[0] ?? "http://localhost:5173").replace(/\/+$/, "");
-
 const app = buildApp({
   db,
   auth,
   platformAdminUserIds: config.PLATFORM_ADMIN_USER_IDS,
   providerRegistry,
   notificationProviderRegistry: createDefaultNotificationProviderRegistry(
-    config.RESEND_API_KEY && config.RESEND_FROM_EMAIL
-      ? { email: { apiKey: config.RESEND_API_KEY, from: config.RESEND_FROM_EMAIL } }
-      : undefined,
+    resendEmailConfig ? { email: resendEmailConfig } : undefined,
   ),
   credentialKeyring,
   platformEventSink,

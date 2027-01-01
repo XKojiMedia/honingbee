@@ -69,6 +69,7 @@ export const LEGAL_CONTENT: Record<"en" | "nl", Record<LegalPageId, LegalDocumen
           bullets: [
             "Cloud and infrastructure providers used to host the service, store encrypted secrets and receive AWS CloudTrail logs (currently AWS and our hosting infrastructure).",
             "Google for sign-in (Google OAuth).",
+            "Resend for transactional email delivery (notification alerts and organization invitations).",
             "Stripe for payment and subscription processing.",
             "Slack or Discord if your organization configures those notification channels; delivery content goes to the webhook destination you choose.",
             "Professional advisers, auditors or authorities where required by law or necessary to establish, exercise or defend legal claims.",
@@ -259,6 +260,7 @@ export const LEGAL_CONTENT: Record<"en" | "nl", Record<LegalPageId, LegalDocumen
           bullets: [
             "Cloud- en infrastructuurproviders voor het hosten van de dienst, het opslaan van versleutelde geheimen en het ontvangen van AWS CloudTrail-logs (momenteel AWS en onze hostinginfrastructuur).",
             "Google voor aanmelding (Google OAuth).",
+            "Resend voor transactionele e-mailbezorging (meldingsalerts en organisatie-uitnodigingen).",
             "Stripe voor betalings- en abonnementsverwerking.",
             "Slack of Discord als jouw organisatie die meldingskanalen configureert; de bezorginhoud gaat naar het webhookadres dat je kiest.",
             "Professionele adviseurs, accountants of autoriteiten wanneer dit wettelijk vereist is of nodig is om rechtsvorderingen vast te stellen, uit te oefenen of te verdedigen.",

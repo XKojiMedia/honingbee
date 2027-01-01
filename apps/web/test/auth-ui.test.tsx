@@ -36,6 +36,20 @@ describe("Better Auth UI auth routes", () => {
     vi.unstubAllGlobals();
   });
 
+  it("sends a signed-out invitation link through sign-in with a return URL", async () => {
+    window.history.replaceState({}, "", "/auth/accept-invitation?invitationId=inv-123");
+    render(
+      <AppProviders>
+        <App />
+      </AppProviders>,
+    );
+
+    await waitFor(() => expect(window.location.pathname).toBe("/auth/sign-in"));
+    expect(window.location.search).toBe(
+      "?redirectTo=%2Fauth%2Faccept-invitation%3FinvitationId%3Dinv-123",
+    );
+  });
+
   it("redirects a signed-out dashboard visit to sign-in with a dashboard return URL", async () => {
     window.history.replaceState({}, "", "/dashboard");
     render(

@@ -121,7 +121,7 @@ export function createAuth(options: CreateAuthOptions) {
       organization({
         ac,
         roles: appRoles,
-        // Email delivery is not part of Phase 1; callers can supply a hook later.
+        // Callers (for example the API server) can supply a Resend-backed sender.
         sendInvitationEmail: options.sendInvitationEmail ?? (async () => {}),
       }),
     ],

@@ -274,25 +274,56 @@ export class DiscordNotificationProvider implements NotificationProvider {
   }
 }
 
+export function validateResendEmailConfig(config: ResendEmailConfig): ResendEmailConfig {
+  const apiKey = config.apiKey.trim();
+  const from = config.from.trim();
+  if (!apiKey || apiKey.length > 512 || /[\r\n]/.test(apiKey)) {
+    throw new ValidationError("Resend API key is invalid", "invalid_resend_config");
+  }
+  if (!from || from.length > 320 || /[\r\n]/.test(from)) {
+    throw new ValidationError("Resend sender address is invalid", "invalid_resend_config");
+  }
+  return { apiKey, from };
+}
+
+export interface ResendEmailMessage {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+export async function sendResendEmail(
+  config: ResendEmailConfig,
+  message: ResendEmailMessage,
+  options: { signal?: AbortSignal } = {},
+): Promise<void> {
+  const safeConfig = validateResendEmailConfig(config);
+  const to = parseEmailAddress(message.to);
+  if (!to) {
+    throw new ValidationError("Email address is invalid", "invalid_email");
+  }
+  await postJson(
+    RESEND_EMAIL_ENDPOINT,
+    {
+      from: safeConfig.from,
+      to: [to],
+      subject: truncateText(stripControlCharacters(message.subject), 200),
+      text: truncateText(message.text, 10_000),
+    },
+    options,
+    { authorization: `Bearer ${safeConfig.apiKey}` },
+  );
+}
+
 export class ResendEmailNotificationProvider implements NotificationProvider {
   readonly providerCode = "email";
   readonly displayName = "Email";
   readonly helpText = "Send alerts to an email address. Delivery is powered by Resend.";
   readonly secretComponentType = null;
-  private readonly apiKey: string;
-  private readonly from: string;
+  private readonly config: ResendEmailConfig;
 
   constructor(config: ResendEmailConfig) {
-    const apiKey = config.apiKey.trim();
-    const from = config.from.trim();
-    if (!apiKey || apiKey.length > 512 || /[\r\n]/.test(apiKey)) {
-      throw new ValidationError("Resend API key is invalid", "invalid_resend_config");
-    }
-    if (!from || from.length > 320 || /[\r\n]/.test(from)) {
-      throw new ValidationError("Resend sender address is invalid", "invalid_resend_config");
-    }
-    this.apiKey = apiKey;
-    this.from = from;
+    this.config = validateResendEmailConfig(config);
   }
 
   validateConfig(input: unknown): NotificationProviderConfig {
@@ -326,20 +357,15 @@ export class ResendEmailNotificationProvider implements NotificationProvider {
     const fields = message.fields.map(
       (field) => `${stripControlCharacters(field.name)}: ${stripControlCharacters(field.value)}`,
     );
-    const text = truncateText(
-      [stripControlCharacters(message.text), "", ...fields].join("\n").trim(),
-      10_000,
-    );
-    await postJson(
-      RESEND_EMAIL_ENDPOINT,
+    const text = [stripControlCharacters(message.text), "", ...fields].join("\n").trim();
+    await sendResendEmail(
+      this.config,
       {
-        from: this.from,
-        to: [to],
-        subject: truncateText(stripControlCharacters(message.title), 200),
+        to,
+        subject: message.title,
         text,
       },
       options,
-      { authorization: `Bearer ${this.apiKey}` },
     );
   }
 }

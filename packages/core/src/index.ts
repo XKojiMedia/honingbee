@@ -12,6 +12,7 @@ export * from "./credentials/orphaned-cleanup";
 export * from "./detection/service";
 export * from "./notifications/providers";
 export * from "./notifications/service";
+export * from "./invitation-email";
 export * from "./checklist/template";
 export * from "./checklist/profile";
 export * from "./checklist/service";
