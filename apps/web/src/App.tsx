@@ -369,18 +369,27 @@ function WorkspaceNavigation({
             <Activity />
             {t("app.tab.activity")}
           </TabsTrigger>
-          <TabsTrigger value="investigations" disabled={investigationsLocked}>
-            <ShieldAlert />
-            {t("app.tab.investigations")}
-            {investigationsLocked && (
+          {investigationsLocked ? (
+            <AppLink
+              href="/dashboard/plan"
+              className="workspace-upgrade-link"
+              onClick={onNavigate}
+            >
+              <ShieldAlert />
+              {t("app.tab.investigations")}
               <Badge
                 variant="secondary"
                 className="ml-auto border-transparent bg-[var(--hb-wax)] px-1.5 py-0 text-[10px] font-semibold text-[var(--hb-link)]"
               >
                 {t("plan.essential.name")}
               </Badge>
-            )}
-          </TabsTrigger>
+            </AppLink>
+          ) : (
+            <TabsTrigger value="investigations">
+              <ShieldAlert />
+              {t("app.tab.investigations")}
+            </TabsTrigger>
+          )}
           <TabsTrigger value="notifications">
             <BellRing />
             {t("app.tab.notifications")}

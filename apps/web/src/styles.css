@@ -960,9 +960,32 @@ body {
   transition: background 120ms ease, color 120ms ease;
 }
 
-.workspace-tablist [role="tab"]:hover {
+.workspace-tablist [role="tab"]:hover,
+.workspace-tablist .workspace-upgrade-link:hover {
   background: #f4eee2;
   color: var(--hb-text);
+}
+
+.workspace-tablist .workspace-upgrade-link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 550;
+  color: var(--hb-muted);
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.workspace-tablist .workspace-upgrade-link svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
 }
 
 .workspace-tablist [role="tab"][data-state="active"] {
@@ -1008,7 +1031,8 @@ body {
 }
 
 .sidebar-link:focus-visible,
-.workspace-tablist [role="tab"]:focus-visible {
+.workspace-tablist [role="tab"]:focus-visible,
+.workspace-tablist .workspace-upgrade-link:focus-visible {
   outline: 2px solid var(--hb-text);
   outline-offset: 2px;
 }

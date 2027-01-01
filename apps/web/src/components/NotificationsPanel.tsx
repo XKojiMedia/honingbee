@@ -9,6 +9,7 @@ import {
   type OrganizationPlan,
 } from "../api";
 import { useI18n, type MessageKey } from "../i18n";
+import { AppLink } from "../lib/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -246,9 +247,12 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                     )}
                     {!emailAllowed &&
                       providers.some((provider) => provider.providerCode === "email") && (
-                        <p className="text-xs text-muted-foreground">
+                        <AppLink
+                          href="/dashboard/plan"
+                          className="w-fit text-xs font-medium text-[var(--hb-link)] underline underline-offset-4"
+                        >
                           {t("notif.emailUpgrade")}
-                        </p>
+                        </AppLink>
                       )}
                   </div>
                   {activeProviderCode === "email" ? (
@@ -342,9 +346,12 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                             · {channel.destination}
                           </div>
                           {needsUpgrade && (
-                            <div className="mt-1 text-xs text-muted-foreground">
+                            <AppLink
+                              href="/dashboard/plan"
+                              className="mt-1 w-fit text-xs font-medium text-[var(--hb-link)] underline underline-offset-4"
+                            >
                               {t("notif.emailNeedsEssential")}
-                            </div>
+                            </AppLink>
                           )}
                         </div>
                         <StatusBadge status={channel.enabled ? "active" : "disabled"} />

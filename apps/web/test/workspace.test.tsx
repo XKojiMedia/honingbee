@@ -68,8 +68,16 @@ describe("workspace app shell", () => {
     apiMock.getPlan.mockReset().mockResolvedValue({
       planCode: "free",
       planName: "Free",
+      status: "active",
+      source: "default",
       limits: { decoys: 3, notificationChannels: 1, activityRetentionDays: 7 },
       features: { activityExport: false, emailAlerts: false, investigations: false },
+      pricing: { currency: "eur", monthlyAmountCents: 3900, yearlyAmountCents: 39000 },
+      usage: { decoys: 0, notificationChannels: 0 },
+      currentPeriodEnd: null,
+      updatedAt: null,
+      billingAvailable: false,
+      canManageBilling: true,
     });
     apiMock.listHoneytokens.mockReset().mockResolvedValue([]);
     apiMock.listCredentials.mockReset().mockResolvedValue([]);
@@ -108,18 +116,18 @@ describe("workspace app shell", () => {
     expect(window.location.pathname).toBe("/dashboard/checklist");
   });
 
-  it("shows investigations as a disabled Essential tab on Free", async () => {
+  it("links the Essential investigations badge to the plans page on Free", async () => {
+    const user = userEvent.setup();
     render(<App />);
     await screen.findByRole("heading", { name: "Acme Inc" });
-    await waitFor(() =>
-      expect(screen.getByRole("tab", { name: /Investigations/ })).toHaveProperty(
-        "disabled",
-        true,
-      ),
-    );
-    const tab = screen.getByRole("tab", { name: /Investigations/ });
-    expect(tab.textContent).toContain("Essential");
-    expect(window.location.pathname).toBe("/dashboard");
+    const upgradeLink = await screen.findByRole("link", { name: /Investigations/ });
+    expect(upgradeLink.textContent).toContain("Essential");
+    expect(upgradeLink.getAttribute("href")).toBe("/dashboard/plan");
+    await user.click(upgradeLink);
+    await waitFor(() => expect(window.location.pathname).toBe("/dashboard/plan"));
+    expect(
+      await screen.findByRole("heading", { name: "Plan and billing" }),
+    ).toBeTruthy();
   });
 
   it("shows the upgrade gate when opening an investigations URL on Free", async () => {

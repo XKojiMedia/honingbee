@@ -183,9 +183,10 @@ describe("NotificationsPanel", () => {
     apiMock.listNotificationChannels.mockResolvedValue([]);
     render(<NotificationsPanel organizationId="org-1" />);
 
-    expect(
-      await screen.findByText("Email alerts are available on the Essential plan."),
-    ).toBeTruthy();
+    const upgradeLink = await screen.findByRole("link", {
+      name: "Email alerts are available on the Essential plan.",
+    });
+    expect(upgradeLink.getAttribute("href")).toBe("/dashboard/plan");
     await user.click(screen.getByRole("combobox", { name: "Provider" }));
     expect(await screen.findByRole("option", { name: "Slack" })).toBeTruthy();
     const emailOption = screen.getByRole("option", { name: /Email/ });
@@ -216,8 +217,10 @@ describe("NotificationsPanel", () => {
     render(<NotificationsPanel organizationId="org-1" />);
 
     expect(
-      await screen.findByText("Email alerts require the Essential plan."),
-    ).toBeTruthy();
+      (await screen.findByRole("link", {
+        name: "Email alerts require the Essential plan.",
+      })).getAttribute("href"),
+    ).toBe("/dashboard/plan");
     expect(screen.getByRole("button", { name: "Send test" })).toHaveProperty(
       "disabled",
       true,
