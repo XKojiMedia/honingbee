@@ -46,6 +46,8 @@ export const SECURITY_CHECKLIST_SECTIONS = [
       "network-firewall",
       "devices-release-age",
       "devices-auto-upgrades",
+      "devices-auto-run-scripts",
+      "devices-ci-hardening",
       "devices-checksums",
       "devices-laptop-decoys",
       "devices-github-decoys",
@@ -79,14 +81,15 @@ export const SECURITY_CHECKLIST_SECTIONS = [
       "access-least-privilege",
       "access-vendors",
       "access-unused",
+      "cloud-admin",
     ],
   },
   {
-    id: "cloud",
+    id: "credentials",
     itemIds: [
       "cloud-secrets",
-      "cloud-admin",
       "cloud-keys",
+      "cloud-spend-limits",
       "cloud-decoy",
     ],
   },
@@ -162,6 +165,16 @@ export const SECURITY_CHECKLIST_REFERENCES: Record<string, readonly string[]> = 
     "Cbw maatregel 6",
     "CIS 4.1, 4.6, 7.3",
   ],
+  "devices-auto-run-scripts": [
+    "NCSC basisprincipe 3",
+    "Cbw maatregel 6",
+    "CIS 4.1, 7.3",
+  ],
+  "devices-ci-hardening": [
+    "NCSC basisprincipe 1, 3",
+    "Cbw maatregel 4, 6",
+    "CIS 2.1, 4.1, 7.3, 16.1 (IG2)",
+  ],
   "devices-checksums": [
     "NCSC basisprincipe 3",
     "Cbw maatregel 6",
@@ -207,6 +220,11 @@ export const SECURITY_CHECKLIST_REFERENCES: Record<string, readonly string[]> = 
   "cloud-secrets": ["NCSC basisprincipe 4", "Cbw maatregel 7", "CIS 5.1, 5.5 (IG2)"],
   "cloud-admin": ["NCSC basisprincipe 4", "Cbw maatregel 7", "CIS 5.4, 6.5"],
   "cloud-keys": ["NCSC basisprincipe 4", "Cbw maatregel 7", "CIS 5.3, 5.5 (IG2)"],
+  "cloud-spend-limits": [
+    "NCSC basisprincipe 1, 4",
+    "Cbw maatregel 7",
+    "CIS 5.4, 6.1",
+  ],
   "cloud-decoy": [
     "Honingbee extension",
     "NCSC basisprincipe 5",

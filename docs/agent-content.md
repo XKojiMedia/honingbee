@@ -10,7 +10,7 @@ Served from `apps/web/public/` by the web app:
 - `https://honingbee.com/llms.txt` — concise map for agents: product facts, terminology, detection limits, guide and skill links, safety/citation rules.
 - `https://honingbee.com/llms-full.txt` — expanded markdown with the product overview, checklist, endpoint guidebook, incident guidance and prompt pack in one file.
 - `https://honingbee.com/guides/product-overview.md` — product, plans and current scope.
-- `https://honingbee.com/guides/security-checklist.md` — all 46 checklist items with EN/NL copy and framework references.
+- `https://honingbee.com/guides/security-checklist.md` — all 49 checklist items with EN/NL copy and framework references.
 - `https://honingbee.com/guides/endpoint-security-guidebook.md` — device and developer-environment guidance.
 - `https://honingbee.com/guides/incident-guidance.md` — first steps and incident summary template for a decoy alert.
 - `https://honingbee.com/prompts.md` — prompt pack and safety/citation rules.

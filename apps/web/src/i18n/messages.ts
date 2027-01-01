@@ -413,6 +413,8 @@ export const messages = {
     "checklist.profile.tool.microsoft_365": "Microsoft 365",
     "checklist.profile.tool.google_workspace": "Google Workspace",
     "checklist.profile.tool.aws": "AWS",
+    "checklist.profile.tool.developer_ci": "GitHub or CI/CD workflows",
+    "checklist.profile.tool.ai_coding_agents": "AI coding agents",
     "checklist.profile.tool.website_or_shop": "Website or webshop",
     "checklist.profile.tool.remote_work_byod": "Remote work or own devices",
     "checklist.profile.itSupport.in_house": "In-house IT",
@@ -433,6 +435,8 @@ export const messages = {
     "checklist.reason.uses_microsoft_365": "You use Microsoft 365",
     "checklist.reason.uses_google_workspace": "You use Google Workspace",
     "checklist.reason.uses_aws": "You use AWS",
+    "checklist.reason.uses_developer_ci": "You use GitHub or CI/CD workflows",
+    "checklist.reason.uses_ai_coding_agents": "You use AI coding agents",
     "checklist.reason.has_website_or_shop": "You have a website or webshop",
     "checklist.reason.remote_work_byod": "People work remotely or use their own devices",
     "checklist.reason.no_it_support": "You have no IT support",
@@ -549,6 +553,18 @@ export const messages = {
       "Auto-updating developer tools can install a new version before your release-age check or review.",
     "checklist.item.devices-auto-upgrades.how":
       "Turn off automatic upgrades for developer apps, IDE extensions, package managers and container tooling where needed so updates follow the policy. Leave operating system and browser security updates automatic.",
+    "checklist.item.devices-auto-run-scripts.title":
+      "Disable or review automatic script execution",
+    "checklist.item.devices-auto-run-scripts.why":
+      "Package managers, git hooks and AI coding agents can run scripts automatically, so a malicious dependency or agent hook can execute commands on a laptop or CI runner.",
+    "checklist.item.devices-auto-run-scripts.how":
+      "Disable automatic install/build scripts by default where supported (for example npm/pnpm/yarn ignore-scripts or explicit allowlists) and review before enabling lifecycle scripts. Require approval for AI coding agent hooks, shell commands and MCP tools (for example Claude Code hooks or auto-approved commands). Use isolated workspaces or devcontainers for untrusted repositories and keep CI tokens read-only.",
+    "checklist.item.devices-ci-hardening.title":
+      "Scan CI/CD workflows and pin permissions",
+    "checklist.item.devices-ci-hardening.why":
+      "CI workflows can be abused for script injection, credential theft or supply-chain compromise, especially when actions are unpinned or tokens are too broad.",
+    "checklist.item.devices-ci-hardening.how":
+      "For GitHub or similar CI, run workflow static analysis such as zizmor and actionlint and apply the findings: pin actions to full commit SHAs, set minimal GITHUB_TOKEN permissions, avoid pull_request_target with untrusted checkout, and do not interpolate untrusted input into shell scripts. Prefer OIDC over long-lived cloud keys, enable secret scanning and push protection, and use dependency update bots with release-age cooldowns.",
     "checklist.item.devices-checksums.title": "Verify checksums and pin dependencies",
     "checklist.item.devices-checksums.why":
       "Checksums, signatures and pinned hashes catch tampered downloads and unreviewed CI dependencies.",
@@ -644,9 +660,9 @@ export const messages = {
       "Dormant accounts are rarely watched and easy to abuse.",
     "checklist.item.access-unused.how":
       "Every quarter, disable accounts that have not signed in, remove old test accounts and check that former staff accounts are gone.",
-    "checklist.section.cloud.title": "Cloud and keys",
-    "checklist.section.cloud.desc":
-      "Keep passwords, API keys and admin roles under control.",
+    "checklist.section.credentials.title": "Credentials and API keys",
+    "checklist.section.credentials.desc":
+      "Keep API keys, tokens and secrets scoped, stored safely and under control.",
     "checklist.item.cloud-secrets.title": "Keep secrets out of shared documents and chat",
     "checklist.item.cloud-secrets.why":
       "API keys and passwords in email, chat or tickets spread quickly and are easy to leak.",
@@ -661,7 +677,13 @@ export const messages = {
     "checklist.item.cloud-keys.why":
       "Forgotten keys still work even when nobody uses them.",
     "checklist.item.cloud-keys.how":
-      "List access keys, tokens and app passwords in your main systems, delete what is unused, and rotate anything that was shared in a document or repository.",
+      "List access keys, tokens and app passwords in your main systems, delete what is unused, and rotate anything that was shared in a document or repository. Use separate, least-privilege credentials for each person, CI job or AI agent, prefer short-lived or OIDC tokens where supported, and rotate keys regularly.",
+    "checklist.item.cloud-spend-limits.title":
+      "Set spend limits and alerts on cloud and AI credentials",
+    "checklist.item.cloud-spend-limits.why":
+      "A stolen key or runaway automation can create expensive resources or use paid AI/API quotas before anyone notices.",
+    "checklist.item.cloud-spend-limits.how":
+      "On AWS, Azure, Google Cloud, Microsoft 365/API providers and AI services, set budgets and alerts at low thresholds, restrict or deny expensive services or regions for non-production keys, use scoped permissions, and give developer or automation credentials their own spend caps. Review billing and usage alerts after incidents or key exposure.",
     "checklist.item.cloud-decoy.title": "Plant decoy keys where attackers look",
     "checklist.item.cloud-decoy.why":
       "A decoy key that should never be used gives you an early warning of stolen credentials.",
@@ -1294,6 +1316,8 @@ export const messages = {
     "checklist.profile.tool.microsoft_365": "Microsoft 365",
     "checklist.profile.tool.google_workspace": "Google Workspace",
     "checklist.profile.tool.aws": "AWS",
+    "checklist.profile.tool.developer_ci": "GitHub of CI/CD-workflows",
+    "checklist.profile.tool.ai_coding_agents": "AI-codeeragents",
     "checklist.profile.tool.website_or_shop": "Website of webshop",
     "checklist.profile.tool.remote_work_byod": "Thuiswerken of eigen apparaten",
     "checklist.profile.itSupport.in_house": "IT in eigen huis",
@@ -1316,6 +1340,8 @@ export const messages = {
     "checklist.reason.uses_microsoft_365": "Je gebruikt Microsoft 365",
     "checklist.reason.uses_google_workspace": "Je gebruikt Google Workspace",
     "checklist.reason.uses_aws": "Je gebruikt AWS",
+    "checklist.reason.uses_developer_ci": "Je gebruikt GitHub of CI/CD-workflows",
+    "checklist.reason.uses_ai_coding_agents": "Je gebruikt AI-codeeragents",
     "checklist.reason.has_website_or_shop": "Je hebt een website of webshop",
     "checklist.reason.remote_work_byod":
       "Er wordt thuisgewerkt of met eigen apparaten gewerkt",
@@ -1437,6 +1463,18 @@ export const messages = {
       "Automatisch bijwerkende developer-tools kunnen een nieuwe versie installeren voordat je release-age-controle of review heeft plaatsgevonden.",
     "checklist.item.devices-auto-upgrades.how":
       "Schakel automatische upgrades uit voor developer-apps, IDE-extensies, pakketbeheerders en containertools waar nodig, zodat updates je beleid volgen. Laat beveiligingsupdates van besturingssystemen en browsers automatisch staan.",
+    "checklist.item.devices-auto-run-scripts.title":
+      "Schakel automatisch uitvoeren van scripts uit of beoordeel het",
+    "checklist.item.devices-auto-run-scripts.why":
+      "Pakketbeheerders, git-hooks en AI-codeeragents kunnen scripts automatisch uitvoeren, waardoor een kwaadaardige dependency of agenthook commando's op een laptop of CI-runner kan starten.",
+    "checklist.item.devices-auto-run-scripts.how":
+      "Schakel automatische installatie-/buildscripts standaard uit waar dat kan (bijvoorbeeld npm/pnpm/yarn ignore-scripts of expliciete allowlists) en beoordeel ze voordat je lifecycle-scripts inschakelt. Vraag goedkeuring voor AI-codeeragenthooks, shellcommando's en MCP-tools (bijvoorbeeld Claude Code-hooks of automatisch goedgekeurde commando's). Gebruik geïsoleerde werkruimtes of devcontainers voor niet-vertrouwde repositories en houd CI-tokens alleen-lezen.",
+    "checklist.item.devices-ci-hardening.title":
+      "Scan CI/CD-workflows en beperk rechten",
+    "checklist.item.devices-ci-hardening.why":
+      "CI-workflows kunnen worden misbruikt voor scriptinjectie, diefstal van inloggegevens of compromittering van de supply chain, vooral als acties niet zijn gepind of tokens te ruim zijn.",
+    "checklist.item.devices-ci-hardening.how":
+      "Gebruik voor GitHub of vergelijkbare CI statische analyse van workflows zoals zizmor en actionlint en verwerk de bevindingen: pin acties op volledige commit-SHA's, stel minimale GITHUB_TOKEN-rechten in, vermijd pull_request_target met niet-vertrouwde checkout en zet geen niet-vertrouwde invoer direct in shellscripts. Gebruik liever OIDC dan langlevende cloudsleutels, schakel secret scanning en push protection in en gebruik dependency-updatebots met release-age-cooldowns.",
     "checklist.item.devices-checksums.title": "Controleer checksums en pin dependencies",
     "checklist.item.devices-checksums.why":
       "Checksums, handtekeningen en gepinde hashes vangen gemanipuleerde downloads en niet-beoordeelde CI-dependencies.",
@@ -1533,9 +1571,9 @@ export const messages = {
       "Accounts die niemand gebruikt worden zelden bekeken en zijn makkelijk te misbruiken.",
     "checklist.item.access-unused.how":
       "Schakel elk kwartaal accounts uit die niet hebben ingelogd, verwijder oude testaccounts en controleer dat accounts van ex-medewerkers weg zijn.",
-    "checklist.section.cloud.title": "Cloud en sleutels",
-    "checklist.section.cloud.desc":
-      "Houd wachtwoorden, API-sleutels en beheerdersrollen onder controle.",
+    "checklist.section.credentials.title": "Inloggegevens en API-sleutels",
+    "checklist.section.credentials.desc":
+      "Houd API-sleutels, tokens en geheimen beperkt, veilig opgeslagen en onder controle.",
     "checklist.item.cloud-secrets.title": "Houd geheimen uit gedeelde documenten en chat",
     "checklist.item.cloud-secrets.why":
       "API-sleutels en wachtwoorden in e-mail, chat of tickets verspreiden zich snel en lekken makkelijk.",
@@ -1550,7 +1588,13 @@ export const messages = {
     "checklist.item.cloud-keys.why":
       "Vergeten sleutels blijven werken, ook als niemand ze gebruikt.",
     "checklist.item.cloud-keys.how":
-      "Maak een lijst van toegangssleutels, tokens en app-wachtwoorden in je belangrijkste systemen, verwijder wat ongebruikt is en vervang alles wat in een document of repository is gedeeld.",
+      "Maak een lijst van toegangssleutels, tokens en app-wachtwoorden in je belangrijkste systemen, verwijder wat ongebruikt is en vervang alles wat in een document of repository is gedeeld. Gebruik aparte inloggegevens met minimale rechten voor elke persoon, CI-job of AI-agent, gebruik waar mogelijk kortlevende of OIDC-tokens en roteer sleutels regelmatig.",
+    "checklist.item.cloud-spend-limits.title":
+      "Stel uitgavenlimieten en waarschuwingen in voor cloud- en AI-inloggegevens",
+    "checklist.item.cloud-spend-limits.why":
+      "Een gestolen sleutel of losgeslagen automatisering kan dure resources aanmaken of betaalde AI-/API-quota verbruiken voordat iemand het merkt.",
+    "checklist.item.cloud-spend-limits.how":
+      "Stel op AWS, Azure, Google Cloud, Microsoft 365/API-providers en AI-diensten budgetten en waarschuwingen in bij lage drempels, beperk of blokkeer dure diensten of regio's voor niet-productiesleutels, gebruik beperkte rechten en geef ontwikkelaars- of automatiseringssleutels eigen uitgavenlimieten. Controleer facturatie- en gebruiksalertes na incidenten of blootstelling van sleutels.",
     "checklist.item.cloud-decoy.title": "Plaats decoy-sleutels waar aanvallers kijken",
     "checklist.item.cloud-decoy.why":
       "Een decoy-sleutel die nooit gebruikt hoort te worden, geeft je een vroege waarschuwing bij gestolen inloggegevens.",

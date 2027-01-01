@@ -244,7 +244,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
     .getByRole("combobox", { name: "Status: Turn on MFA for email and admin accounts" })
     .click();
   await page.getByRole("option", { name: "Done" }).click();
-  await expect(page.getByText("1 of 46 handled")).toBeVisible();
+  await expect(page.getByText("1 of 49 handled")).toBeVisible();
   const checklistNote = page.getByLabel(
     "Note or evidence for Turn on MFA for email and admin accounts",
   );
@@ -262,7 +262,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("tab", { name: "Checklist" }).click();
   await page.getByRole("button", { name: /Accounts and sign-in/ }).click();
-  await expect(page.getByText("1 of 46 handled")).toBeVisible();
+  await expect(page.getByText("1 of 49 handled")).toBeVisible();
   await expect(page.getByText("Suggested focus").first()).toBeVisible();
   await expect(
     page.getByLabel("Note or evidence for Turn on MFA for email and admin accounts"),

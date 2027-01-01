@@ -60,7 +60,7 @@ function renderSecurityChecklist(): string {
     `> Self-assessed practical baseline for Dutch SMEs — ${sections.length} sections, ${itemCount} items. Not a certification or audit standard.`,
     "> Generated from the in-app checklist template. Do not edit by hand; run `pnpm agent:content:generate`.",
     "",
-    "Framework references are orientation only: release-age, auto-upgrade and checksum items are Honingbee practical guidance with supporting/partial mappings, and decoy items are Honingbee extensions.",
+    "Framework references are orientation only: release-age, auto-upgrade, automatic-script, CI-hardening, spend-limit and checksum items are Honingbee practical guidance with supporting/partial mappings, and decoy items are Honingbee extensions.",
     "",
   ];
 
@@ -215,10 +215,10 @@ function renderLlmsTxt(): string {
     "- [Incident guidance](https://honingbee.com/guides/incident-guidance.md)",
     "- [Prompt pack](https://honingbee.com/prompts.md)",
     "",
-    "## Skills (Agent Skills style, version 1.0.0)",
+    "## Skills (Agent Skills style, versioned)",
     "",
     "- [Honingbee setup helper](https://honingbee.com/skills/honingbee-setup/SKILL.md) — plan decoy placements, verification and Slack/Discord alerts",
-    "- [SME security baseline](https://honingbee.com/skills/sme-security-baseline/SKILL.md) — explain and prioritize the 46-item checklist",
+    "- [SME security baseline](https://honingbee.com/skills/sme-security-baseline/SKILL.md) — explain and prioritize the 49-item checklist",
     "- [Endpoint security guidebook](https://honingbee.com/skills/endpoint-security-guidebook/SKILL.md) — device and developer-environment guidance",
     "- [Incident helper](https://honingbee.com/skills/incident-helper/SKILL.md) — interpret a decoy alert and draft an incident summary",
     "",

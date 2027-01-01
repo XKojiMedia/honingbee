@@ -66,7 +66,8 @@ Some references are direct safeguards; others are related or partial support:
 - `assets-risk-review` links to `CIS 7.1` and `15.1` as related process safeguards; CIS does not have a single one-to-one annual SME risk-review safeguard in IG1.
 - `websites-registrar` links to `CIS 1.1` (asset inventory) and `15.1` (service-provider inventory) as supporting controls; registrar locking is not a named CIS safeguard.
 - `cloud-decoy` is a Honingbee-specific detection extension mapped to supporting CIS 8.2 / 13.1 (IG2) and NCSC/Cbw incident-preparation topics, not a one-to-one CIS requirement.
-- `devices-release-age`, `devices-auto-upgrades` and `devices-checksums` are practical Honingbee guidance based on common supply-chain hygiene (waiting periods, update policy and integrity verification); their CIS/NCSC/Cbw references are supporting/partial mappings rather than one-to-one safeguards.
+- `devices-release-age`, `devices-auto-upgrades`, `devices-auto-run-scripts`, `devices-ci-hardening` and `devices-checksums` are practical Honingbee guidance based on common supply-chain and developer-workflow hygiene (waiting periods, update policy, script-execution controls, CI workflow hardening and integrity verification); their CIS/NCSC/Cbw references are supporting/partial mappings rather than one-to-one safeguards.
+- `cloud-spend-limits` is practical Honingbee guidance supporting abuse/cost containment; the CIS/NCSC/Cbw references are supporting/partial mappings rather than a named CIS safeguard.
 - `devices-laptop-decoys` and `devices-github-decoys` are Honingbee extensions supporting detection of decoy-key misuse; detection is limited to AWS CloudTrail management API events (not local file access or S3 data-plane calls).
 
 Use the references as orientation, not as a formal audit crosswalk. Release-age, auto-upgrade and checksum guidance is Honingbee practical guidance rather than a direct NCSC/CIS requirement; decoy items are Honingbee detection extensions. A qualified Dutch SME/insurer/accountant/IT-reseller review is still recommended before external sales use.
@@ -112,6 +113,8 @@ The checklist item references shown in the UI are derived from `SECURITY_CHECKLI
 | `network-firewall` | 3 | 6 | 4.4, 4.5, 6.4, 12.1 |
 | `devices-release-age` | 3 | 6 | 4.1, 7.4 — supporting release-age guidance |
 | `devices-auto-upgrades` | 3 | 6 | 4.1, 4.6, 7.3 — supporting policy guidance |
+| `devices-auto-run-scripts` | 3 | 6 | 4.1, 7.3 — supporting script-execution guidance |
+| `devices-ci-hardening` | 1, 3 | 4, 6 | 2.1, 4.1, 7.3, 16.1 (IG2) — supporting CI hardening guidance |
 | `devices-checksums` | 3 | 6 | 2.1, 2.2, 4.1 — supporting integrity guidance |
 | `devices-laptop-decoys` | 5 | 2 | 8.2 — Honingbee extension supporting detection |
 | `devices-github-decoys` | 5 | 2 | 8.2, 13.1 (IG2) — Honingbee extension supporting detection |
@@ -148,14 +151,15 @@ The checklist item references shown in the UI are derived from `SECURITY_CHECKLI
 | `access-least-privilege` | 4 | 7 | 3.3, 6.1, 6.8 (IG3) |
 | `access-vendors` | 1 | 4 | 15.1 |
 | `access-unused` | 4 | 7 | 5.3, 6.2 |
+| `cloud-admin` | 4 | 7 | 5.4, 6.5 |
 
-### Cloud and keys
+### Credentials and API keys
 
 | Item | NCSC | Cbw | CIS |
 | --- | --- | --- | --- |
 | `cloud-secrets` | 4 | 7 | 5.1, 5.5 (IG2) |
-| `cloud-admin` | 4 | 7 | 5.4, 6.5 |
 | `cloud-keys` | 4 | 7 | 5.3, 5.5 (IG2) |
+| `cloud-spend-limits` | 1, 4 | 7 | 5.4, 6.1 — supporting abuse/cost-limit guidance |
 | `cloud-decoy` | 5 | 2 | 8.2, 13.1 (IG2) — Honingbee extension supporting detection; not a one-to-one CIS safeguard |
 
 ### Incidents

@@ -28,6 +28,8 @@ export const SECURITY_PROFILE_TOOLS = [
   "microsoft_365",
   "google_workspace",
   "aws",
+  "developer_ci",
+  "ai_coding_agents",
   "website_or_shop",
   "remote_work_byod",
 ] as const;
@@ -119,6 +121,7 @@ export function suggestChecklistFocus(
         "accounts-mfa",
         "accounts-admin",
         "cloud-admin",
+        "cloud-spend-limits",
         "backups-cloud",
       ]) {
         add(itemId, "uses_microsoft_365");
@@ -129,6 +132,7 @@ export function suggestChecklistFocus(
         "accounts-mfa",
         "accounts-admin",
         "cloud-admin",
+        "cloud-spend-limits",
         "backups-cloud",
       ]) {
         add(itemId, "uses_google_workspace");
@@ -139,11 +143,31 @@ export function suggestChecklistFocus(
         "cloud-admin",
         "cloud-keys",
         "cloud-secrets",
+        "cloud-spend-limits",
         "cloud-decoy",
         "devices-laptop-decoys",
         "devices-github-decoys",
       ]) {
         add(itemId, "uses_aws");
+      }
+    }
+    if (tool === "developer_ci") {
+      for (const itemId of [
+        "devices-auto-run-scripts",
+        "devices-ci-hardening",
+        "devices-release-age",
+        "devices-checksums",
+      ]) {
+        add(itemId, "uses_developer_ci");
+      }
+    }
+    if (tool === "ai_coding_agents") {
+      for (const itemId of [
+        "devices-auto-run-scripts",
+        "access-least-privilege",
+        "cloud-spend-limits",
+      ]) {
+        add(itemId, "uses_ai_coding_agents");
       }
     }
     if (tool === "website_or_shop") {

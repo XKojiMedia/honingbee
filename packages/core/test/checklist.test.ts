@@ -60,4 +60,45 @@ describe("security checklist template", () => {
     expect(suggestChecklistFocus(profile, new Set(), 2)).toHaveLength(2);
     expect(suggestChecklistFocus(profile, new Set(), -1)).toEqual([]);
   });
+
+  it("highlights script, CI and spend-limit items for developer and AI agent profiles", () => {
+    const profile: OrganizationSecurityProfileView = {
+      sector: "technology",
+      employee_band: "10-49",
+      tools: ["developer_ci", "ai_coding_agents"],
+      it_support: "in_house",
+      concerns: [],
+      cbw_status: "not_in_scope",
+      crown_jewels: null,
+      updated_at: null,
+    };
+    const suggestions = suggestChecklistFocus(profile, new Set());
+    expect(suggestions).toContainEqual({
+      item_id: "devices-auto-run-scripts",
+      reason_codes: ["uses_developer_ci", "uses_ai_coding_agents"],
+    });
+    expect(suggestions).toContainEqual({
+      item_id: "devices-ci-hardening",
+      reason_codes: ["uses_developer_ci"],
+    });
+    expect(suggestions).toContainEqual({
+      item_id: "cloud-spend-limits",
+      reason_codes: ["uses_ai_coding_agents"],
+    });
+    expect(suggestions).toContainEqual({
+      item_id: "access-least-privilege",
+      reason_codes: ["uses_ai_coding_agents"],
+    });
+  });
+
+  it("includes the new script, CI and spend-limit checklist items with references", () => {
+    for (const itemId of [
+      "devices-auto-run-scripts",
+      "devices-ci-hardening",
+      "cloud-spend-limits",
+    ]) {
+      expect(SECURITY_CHECKLIST_ITEM_IDS).toContain(itemId);
+      expect(SECURITY_CHECKLIST_REFERENCES[itemId]?.length).toBeGreaterThan(0);
+    }
+  });
 });

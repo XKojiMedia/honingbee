@@ -63,6 +63,8 @@ const PROFILE_TOOLS = [
   "microsoft_365",
   "google_workspace",
   "aws",
+  "developer_ci",
+  "ai_coding_agents",
   "website_or_shop",
   "remote_work_byod",
 ] as const;

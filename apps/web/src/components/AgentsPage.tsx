@@ -26,7 +26,7 @@ const AGENTS_CONTENT = {
       },
       {
         name: "sme-security-baseline",
-        desc: "Explain and prioritize the 46-item self-assessed security checklist.",
+        desc: "Explain and prioritize the 49-item self-assessed security checklist.",
       },
       {
         name: "endpoint-security-guidebook",
@@ -42,8 +42,8 @@ const AGENTS_CONTENT = {
       { label: "Prompt pack", href: "/prompts.md", desc: "Ready-to-copy prompts and safety rules for any AI assistant." },
       { label: "Expanded agent context", href: "/llms-full.txt", desc: "All guides, checklist content and prompts in one file." },
       { label: "Product overview", href: "/guides/product-overview.md", desc: "Plans, scope and current detection limits." },
-      { label: "Security checklist", href: "/guides/security-checklist.md", desc: "All 46 items in English and Dutch with framework references." },
-      { label: "Endpoint security guidebook", href: "/guides/endpoint-security-guidebook.md", desc: "Device basics, release-age guidance and realistic decoy placement." },
+      { label: "Security checklist", href: "/guides/security-checklist.md", desc: "All 49 items in English and Dutch with framework references." },
+      { label: "Endpoint security guidebook", href: "/guides/endpoint-security-guidebook.md", desc: "Device basics, release-age guidance, auto-run scripts, spend limits, CI checks and realistic decoy placement." },
       { label: "Incident guidance", href: "/guides/incident-guidance.md", desc: "First steps and an incident summary template." },
     ],
     limitsTitle: "Important limits",
@@ -73,7 +73,7 @@ const AGENTS_CONTENT = {
       },
       {
         name: "sme-security-baseline",
-        desc: "Leg de zelf beoordeelde beveiligingschecklist van 46 items uit en prioriteer deze.",
+        desc: "Leg de zelf beoordeelde beveiligingschecklist van 49 items uit en prioriteer deze.",
       },
       {
         name: "endpoint-security-guidebook",
@@ -89,8 +89,8 @@ const AGENTS_CONTENT = {
       { label: "Promptbundel", href: "/prompts.md", desc: "Kant-en-klare prompts en veiligheidsregels voor elke AI-assistent." },
       { label: "Uitgebreide agentcontext", href: "/llms-full.txt", desc: "Alle handleidingen, checklistinhoud en prompts in één bestand." },
       { label: "Productoverzicht", href: "/guides/product-overview.md", desc: "Plannen, reikwijdte en huidige detectiegrenzen." },
-      { label: "Beveiligingschecklist", href: "/guides/security-checklist.md", desc: "Alle 46 items in het Engels en Nederlands met frameworkverwijzingen." },
-      { label: "Endpoint-beveiligingsgids", href: "/guides/endpoint-security-guidebook.md", desc: "Apparaatbasis, release-age-richtlijnen en realistische decoy-plaatsing." },
+      { label: "Beveiligingschecklist", href: "/guides/security-checklist.md", desc: "Alle 49 items in het Engels en Nederlands met frameworkverwijzingen." },
+      { label: "Endpoint-beveiligingsgids", href: "/guides/endpoint-security-guidebook.md", desc: "Apparaatbasis, release-age-richtlijnen, automatisch uitgevoerde scripts, uitgavenlimieten, CI-controles en realistische decoy-plaatsing." },
       { label: "Incidentrichtlijnen", href: "/guides/incident-guidance.md", desc: "Eerste stappen en een sjabloon voor een incidentsamenvatting." },
     ],
     limitsTitle: "Belangrijke grenzen",

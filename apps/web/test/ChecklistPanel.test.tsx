@@ -141,6 +141,8 @@ describe("ChecklistPanel", () => {
       await screen.findByText("Tell us about your organization (optional)"),
     ).toBeTruthy();
     await user.click(screen.getByRole("checkbox", { name: "Microsoft 365" }));
+    expect(screen.getByRole("checkbox", { name: "AI coding agents" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "GitHub or CI/CD workflows" })).toBeTruthy();
     await user.click(screen.getByRole("combobox", { name: "IT support" }));
     await user.click(await screen.findByRole("option", { name: "No IT support" }));
     await user.click(screen.getByRole("button", { name: "Save profile" }));

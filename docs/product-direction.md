@@ -52,7 +52,7 @@ Already built:
 - Hybrid detection: EventBridge fast path plus S3/BullMQ fallback.
 - Slack, Discord and Resend-backed email customer notifications, Resend-backed organization invitation emails, plus platform-admin operational notifications.
 - Decoy limit (3 per organization) and Activity view.
-- Security baseline checklist (10 sections, 46 items) with EN/NL copy, per-item NCSC/Cbw/CIS framework references, notes/evidence, roles, audit logging and print/export styles.
+- Security baseline checklist (10 sections, 49 items) with EN/NL copy, per-item NCSC/Cbw/CIS framework references, notes/evidence, roles, audit logging and print/export styles.
 - Investigations workflow (ADR 0007): deterministic grouping on decoy-key ingestion with one active case per credential, deterministic severity/confidence, status/classification/notes updates, linked event timeline, member read-only access, audit logging, notification linking and retention cleanup.
 
 ## Phased roadmap
@@ -94,7 +94,7 @@ Initial baseline sections (validated against NCSC, Cbw and CIS Controls v8.1; se
 5. **Email and phishing** — SPF/DKIM/DMARC in place, phishing reporting habit, careful invoice/payment-change process.
 6. **People** — simple security awareness and data/device agreements.
 7. **Access and vendors** — current list of who has access, least privilege, review external IT supplier and software access, disable unused accounts.
-8. **Cloud and secrets** — no secrets in shared documents/chat, use a password manager, review cloud admin roles, remove unused API keys, decoy keys.
+8. **Credentials and API keys** — no secrets in shared documents/chat, use a password manager/secrets vault, review cloud admin roles, remove or rotate unused API keys, use scoped/short-lived credentials for people, CI and AI agents, set spend limits, decoy keys.
 9. **Incident readiness** — short incident response plan, know who to call, save Honingbee/Slack/Discord alerts, know how to isolate a device and revoke access, keep an incident log.
 10. **Websites and domains** — domain registrar locking, HTTPS, patching CMS/plugins, limit admin access.
 
@@ -251,7 +251,7 @@ The tiers should be sold on **outcomes and limits**, not a long list of features
 | --- | --- | --- | --- | --- |
 | **Best for** | Orientation, zzp, smallest SMEs trying the product | Small SME that wants ongoing decoy monitoring | SME with multiple cloud tools, longer retention or reporting needs | IT reseller, accountant or insurer managing multiple SMEs |
 | **Indicative price** | €0 | ~€29–39 per organization/month (test €29/€39/€49); annual ~€290–390 | ~€59–99 per organization/month | Per-client wholesale or annual agreement; validated with 3–5 partners first |
-| **Security checklist** | All 46 items, framework references, optional org profile, suggested focus, print | Everything in Free | Everything in Free | Everything in Free per client + shared templates/recommendations |
+| **Security checklist** | All 49 items, framework references, optional org profile, suggested focus, print | Everything in Free | Everything in Free | Everything in Free per client + shared templates/recommendations |
 | **Agent-facing public content** | `llms.txt`, markdown guides, skills, prompts, copy-prompt actions | Everything in Free | Everything in Free | Everything in Free + partner/client context pack (later) |
 | **Decoys** | Up to 3 decoys | Up to 10 decoys | Up to 25 decoys | Per-client allocation with volume tiers |
 | **Providers** | AWS decoy keys | AWS decoy keys | AWS + Microsoft 365/Entra ID + Google Workspace (when built) | Same as Business per client |
