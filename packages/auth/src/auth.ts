@@ -15,7 +15,7 @@ export const appStatements = {
   credential: ["create", "read", "reveal", "revoke", "rotate"],
   notification: ["read", "manage"],
   checklist: ["read", "manage"],
-  billing: ["read"],
+  billing: ["read", "manage"],
 } as const;
 
 export const ac = createAccessControl(appStatements);
@@ -27,7 +27,7 @@ export const appRoles = {
     credential: ["create", "read", "reveal", "revoke", "rotate"],
     notification: ["read", "manage"],
     checklist: ["read", "manage"],
-    billing: ["read"],
+    billing: ["read", "manage"],
   }),
   admin: ac.newRole({
     ...adminAc.statements,
@@ -35,7 +35,7 @@ export const appRoles = {
     credential: ["create", "read", "reveal", "revoke", "rotate"],
     notification: ["read", "manage"],
     checklist: ["read", "manage"],
-    billing: ["read"],
+    billing: ["read", "manage"],
   }),
   member: ac.newRole({
     ...memberAc.statements,

@@ -56,6 +56,16 @@ const configSchema = z.object({
   DETECTION_INGEST_API_KEY: detectionIngestApiKeySchema,
   GOOGLE_CLIENT_ID: z.string().trim().optional(),
   GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
+  STRIPE_SECRET_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
+  STRIPE_WEBHOOK_SECRET: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
   AUTH_EMAIL_PASSWORD_ENABLED: z
     .enum(["true", "false"])
     .default("false")
@@ -87,6 +97,35 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (!parsed.data.GOOGLE_CLIENT_ID || !parsed.data.GOOGLE_CLIENT_SECRET) {
       throw new Error(
         "Invalid environment configuration: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required in production",
+      );
+    }
+  }
+  if (Boolean(parsed.data.STRIPE_SECRET_KEY) !== Boolean(parsed.data.STRIPE_WEBHOOK_SECRET)) {
+    throw new Error(
+      "Invalid environment configuration: STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set together",
+    );
+  }
+  if (parsed.data.WEB_ORIGINS.length === 0) {
+    throw new Error("Invalid environment configuration: WEB_ORIGINS must include at least one origin");
+  }
+  for (const origin of parsed.data.WEB_ORIGINS) {
+    let url: URL;
+    try {
+      url = new URL(origin);
+    } catch {
+      throw new Error(`Invalid environment configuration: WEB_ORIGINS contains an invalid origin`);
+    }
+    const httpsRequired = parsed.data.NODE_ENV === "production";
+    if (
+      (url.protocol !== "https:" && (httpsRequired || url.protocol !== "http:")) ||
+      url.username !== "" ||
+      url.password !== "" ||
+      url.search !== "" ||
+      url.hash !== "" ||
+      (url.pathname !== "/" && url.pathname !== "")
+    ) {
+      throw new Error(
+        `Invalid environment configuration: WEB_ORIGINS must contain ${httpsRequired ? "https://" : "http(s)://"} origins without credentials, path, query, or fragment`,
       );
     }
   }

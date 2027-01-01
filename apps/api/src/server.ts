@@ -76,6 +76,8 @@ try {
   process.exit(1);
 }
 
+const webOrigin = (config.WEB_ORIGINS[0] ?? "http://localhost:5173").replace(/\/+$/, "");
+
 const app = buildApp({
   db,
   auth,
@@ -84,6 +86,16 @@ const app = buildApp({
   credentialKeyring,
   platformEventSink,
   detectionIngestApiKey: config.DETECTION_INGEST_API_KEY,
+  stripeBilling:
+    config.STRIPE_SECRET_KEY && config.STRIPE_WEBHOOK_SECRET
+      ? {
+          secretKey: config.STRIPE_SECRET_KEY,
+          webhookSecret: config.STRIPE_WEBHOOK_SECRET,
+          successUrl: `${webOrigin}/?billing=success`,
+          cancelUrl: `${webOrigin}/?billing=cancelled`,
+          portalReturnUrl: `${webOrigin}/?billing=portal`,
+        }
+      : undefined,
   webOrigins: config.WEB_ORIGINS,
   logger: true,
 });

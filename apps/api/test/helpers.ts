@@ -8,6 +8,7 @@ import {
   ProviderRegistry,
   createCredentialKeyring,
   emitPlatformEvent,
+  type StripeBillingConfig,
   type CredentialKeyring,
   type CredentialProvider,
   type NotificationProviderRegistry,
@@ -74,6 +75,7 @@ export async function resetTestData(db: Kysely<Database>): Promise<void> {
     .raw(
       `TRUNCATE TABLE
         audit_logs,
+        billing_webhook_events,
         organization_plans,
         organization_security_profiles,
         security_checklist_items,
@@ -115,6 +117,7 @@ export interface CreateTestContextOptions {
   notificationProviderRegistry?: NotificationProviderRegistry;
   platformEventSink?: PlatformEventSink;
   detectionIngestApiKey?: string;
+  stripeBilling?: StripeBillingConfig;
   accountAllocationMaxUtilization?: number;
   webOrigins?: string[];
 }
@@ -166,6 +169,7 @@ export async function createTestContext(options: CreateTestContextOptions = {}):
     notificationProviderRegistry: options.notificationProviderRegistry,
     platformEventSink: options.platformEventSink,
     detectionIngestApiKey: options.detectionIngestApiKey,
+    stripeBilling: options.stripeBilling,
     credentialKeyring: options.credentialKeyring ?? testCredentialKeyring(),
     webOrigins,
     logger: process.env.TEST_LOG === "1",

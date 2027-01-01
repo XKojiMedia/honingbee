@@ -19,6 +19,7 @@ export interface PlanDefinition {
   // Provisional list prices until live billing is wired; amounts are in EUR cents.
   monthlyPriceCents: number;
   yearlyPriceCents: number;
+  currency: string;
   limits: PlanLimits;
 }
 
@@ -28,6 +29,7 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
     name: "Free",
     monthlyPriceCents: 0,
     yearlyPriceCents: 0,
+    currency: "eur",
     limits: {
       decoys: 3,
       notificationChannels: 1,
@@ -39,6 +41,7 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
     name: "Essential",
     monthlyPriceCents: 3900,
     yearlyPriceCents: 39000,
+    currency: "eur",
     limits: {
       decoys: 3,
       notificationChannels: 3,

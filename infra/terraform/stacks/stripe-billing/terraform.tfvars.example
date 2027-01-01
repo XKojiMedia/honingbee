@@ -1,0 +1,23 @@
+# Example variables for stacks/stripe-billing.
+# Copy to terraform.tfvars (gitignored) and adjust prices or URLs.
+# Do not put STRIPE_API_KEY in tfvars; export it in the environment instead.
+
+plan_code            = "essential"
+product_name         = "Honingbee Essential"
+product_description  = "Honingbee Essential plan: decoy keys, alerts, checklist, and 90-day activity history."
+currency             = "eur"
+monthly_amount_cents = 3900
+yearly_amount_cents  = 39000
+tax_behavior         = "exclusive"
+
+# Terraform stores the webhook signing secret in state. Set to false to manage
+# the endpoint manually in the Stripe Dashboard instead.
+manage_webhook_endpoint = true
+webhook_url             = "https://api.honingbee.com/api/billing/webhook"
+webhook_description     = "Honingbee billing webhook"
+
+webhook_events = [
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+]

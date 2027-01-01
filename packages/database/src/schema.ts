@@ -178,6 +178,16 @@ export interface NotificationsTable {
   updated_at: Generated<Date>;
 }
 
+export interface BillingWebhookEventsTable {
+  id: Generated<string>;
+  provider: Generated<"stripe">;
+  provider_event_id: string;
+  event_type: string;
+  event_created_at: Date;
+  received_at: Generated<Date>;
+  processed_at: Date | null;
+}
+
 export interface OrganizationPlansTable {
   id: Generated<string>;
   organization_id: string;
@@ -188,6 +198,9 @@ export interface OrganizationPlansTable {
   provider_customer_id: string | null;
   provider_subscription_id: string | null;
   current_period_end: Date | null;
+  last_provider_event_created_at: Date | null;
+  pending_checkout_id: string | null;
+  pending_checkout_expires_at: Date | null;
   assigned_by_user_id: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
@@ -290,6 +303,7 @@ export interface Database {
   security_checklist_items: SecurityChecklistItemsTable;
   organization_security_profiles: OrganizationSecurityProfilesTable;
   organization_plans: OrganizationPlansTable;
+  billing_webhook_events: BillingWebhookEventsTable;
   audit_logs: AuditLogsTable;
   user: BetterAuthUserTable;
   organization: BetterAuthOrganizationsTable;

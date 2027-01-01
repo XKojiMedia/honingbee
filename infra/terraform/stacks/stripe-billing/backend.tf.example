@@ -1,0 +1,17 @@
+# Optional remote state configuration for the Stripe billing stack.
+# Copy to backend.tf, replace placeholders, then run:
+#   terraform init -migrate-state
+#
+# Use separate states/workspaces for Stripe test and live mode, for example:
+#   terraform workspace new test
+#   terraform workspace new live
+# or separate state keys such as stripe-billing/test.tfstate and stripe-billing/live.tfstate.
+terraform {
+  backend "s3" {
+    bucket         = "your-terraform-state-bucket"
+    key            = "honingbee/stripe-billing.tfstate"
+    region         = "us-east-1"
+    encrypt        = true
+    dynamodb_table = "terraform-locks"
+  }
+}

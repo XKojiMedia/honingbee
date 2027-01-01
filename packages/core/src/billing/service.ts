@@ -47,7 +47,11 @@ export interface AssignOrganizationPlanInput {
 }
 
 function effectivePlanCode(record: OrganizationPlanRecord | null): PlanCode {
-  if (!record || record.status === "canceled" || !isPlanCode(record.plan_code)) {
+  if (
+    !record ||
+    (record.status !== "active" && record.status !== "trialing") ||
+    !isPlanCode(record.plan_code)
+  ) {
     return DEFAULT_PLAN_CODE;
   }
   return record.plan_code;
@@ -212,6 +216,9 @@ export class OrganizationPlanService {
             provider_customer_id: null,
             provider_subscription_id: null,
             current_period_end: null,
+            last_provider_event_created_at: null,
+            pending_checkout_id: null,
+            pending_checkout_expires_at: null,
             assigned_by_user_id: actor.userId,
             updated_at: now,
           })
@@ -224,6 +231,8 @@ export class OrganizationPlanService {
               provider_customer_id: null,
               provider_subscription_id: null,
               current_period_end: null,
+              pending_checkout_id: null,
+              pending_checkout_expires_at: null,
               assigned_by_user_id: actor.userId,
               updated_at: now,
             }),

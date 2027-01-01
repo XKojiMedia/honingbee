@@ -81,6 +81,7 @@ describe("API config", () => {
       loadConfig({
         ...baseEnv,
         NODE_ENV: "production",
+        WEB_ORIGINS: "https://honingbee.com",
         GOOGLE_CLIENT_ID: "id",
         GOOGLE_CLIENT_SECRET: "secret",
       }).AUTH_EMAIL_PASSWORD_ENABLED,
@@ -90,6 +91,7 @@ describe("API config", () => {
     expect(() =>
       loadConfig({
         ...withoutNodeEnv,
+        WEB_ORIGINS: "https://honingbee.com",
         AUTH_EMAIL_PASSWORD_ENABLED: "true",
         GOOGLE_CLIENT_ID: "id",
         GOOGLE_CLIENT_SECRET: "secret",
@@ -128,5 +130,49 @@ describe("API config", () => {
         loadConfig({ ...baseEnv, PLATFORM_ADMIN_DISCORD_WEBHOOK_URL: value }),
       ).toThrow("Invalid environment configuration");
     }
+  });
+
+  it("validates WEB_ORIGINS as clean HTTPS origins in production", () => {
+    expect(() =>
+      loadConfig({
+        ...baseEnv,
+        NODE_ENV: "production",
+        WEB_ORIGINS: "http://localhost:5173",
+        GOOGLE_CLIENT_ID: "id",
+        GOOGLE_CLIENT_SECRET: "secret",
+      }),
+    ).toThrow("WEB_ORIGINS");
+    expect(() =>
+      loadConfig({
+        ...baseEnv,
+        NODE_ENV: "production",
+        WEB_ORIGINS: "https://honingbee.com/path",
+        GOOGLE_CLIENT_ID: "id",
+        GOOGLE_CLIENT_SECRET: "secret",
+      }),
+    ).toThrow("WEB_ORIGINS");
+    expect(
+      loadConfig({
+        ...baseEnv,
+        WEB_ORIGINS: "http://localhost:5173",
+      }).WEB_ORIGINS,
+    ).toEqual(["http://localhost:5173"]);
+  });
+
+  it("accepts Stripe configuration only when both keys are set", () => {
+    expect(() =>
+      loadConfig({ ...baseEnv, STRIPE_SECRET_KEY: "rk_test_example" }),
+    ).toThrow("STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set together");
+    expect(() =>
+      loadConfig({ ...baseEnv, STRIPE_WEBHOOK_SECRET: "whsec_example" }),
+    ).toThrow("STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set together");
+    const config = loadConfig({
+      ...baseEnv,
+      STRIPE_SECRET_KEY: " rk_test_example ",
+      STRIPE_WEBHOOK_SECRET: " whsec_example ",
+    });
+    expect(config.STRIPE_SECRET_KEY).toBe("rk_test_example");
+    expect(config.STRIPE_WEBHOOK_SECRET).toBe("whsec_example");
+    expect(loadConfig({ ...baseEnv, STRIPE_SECRET_KEY: "  " }).STRIPE_SECRET_KEY).toBeUndefined();
   });
 });

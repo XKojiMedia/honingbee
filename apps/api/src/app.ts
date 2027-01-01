@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import secureJsonParse from "secure-json-parse";
 import cors from "@fastify/cors";
 import type { Kysely } from "kysely";
 import type { Auth } from "@honingbee/auth";
@@ -18,10 +19,12 @@ import {
   ProviderRegistry,
   SecurityChecklistService,
   SecurityEventService,
+  StripeBillingService,
   createDefaultNotificationProviderRegistry,
   type CredentialKeyring,
   type PlatformAdminAuthorizer,
   type PlatformEventSink,
+  type StripeBillingConfig,
 } from "@honingbee/core";
 import type { Database } from "@honingbee/database";
 import { ZodError } from "zod";
@@ -35,6 +38,7 @@ import { registerIngestRoutes } from "./routes/ingest";
 import { registerNotificationRoutes } from "./routes/notifications";
 import { registerPlanRoutes } from "./routes/plan";
 import { registerAdminOrganizationRoutes } from "./routes/admin-organizations";
+import { registerBillingRoutes } from "./routes/billing";
 import { requireSession } from "./request-context";
 
 export interface AppDependencies {
@@ -46,11 +50,16 @@ export interface AppDependencies {
   notificationProviderRegistry?: NotificationProviderRegistry;
   platformEventSink?: PlatformEventSink;
   detectionIngestApiKey?: string;
+  stripeBilling?: StripeBillingConfig;
   webOrigins?: string[];
   logger?: boolean;
 }
 
 declare module "fastify" {
+  interface FastifyRequest {
+    rawBody?: string;
+  }
+
   interface FastifyInstance {
     db: Kysely<Database>;
     auth: Auth;
@@ -62,6 +71,7 @@ declare module "fastify" {
     notificationChannelService: NotificationChannelService;
     securityChecklistService: SecurityChecklistService;
     organizationPlanService: OrganizationPlanService;
+    stripeBillingService: StripeBillingService;
     platformAdminAuthorizer: PlatformAdminAuthorizer;
     providerRegistry: ProviderRegistry;
   }
@@ -69,6 +79,32 @@ declare module "fastify" {
 
 export function buildApp(deps: AppDependencies): FastifyInstance {
   const app = Fastify({ logger: deps.logger ?? false });
+
+  app.removeContentTypeParser("application/json");
+  app.addContentTypeParser(
+    "application/json",
+    { parseAs: "buffer" },
+    (request, body, done) => {
+      const rawBody = Buffer.isBuffer(body) ? body.toString("utf8") : String(body);
+      if (request.url.split("?")[0] === "/api/billing/webhook") {
+        request.rawBody = rawBody;
+      }
+      if (!rawBody.trim()) {
+        const emptyError = new Error("Empty JSON body") as Error & { statusCode?: number };
+        emptyError.statusCode = 400;
+        done(emptyError, undefined);
+        return;
+      }
+      try {
+        done(null, secureJsonParse(rawBody));
+      } catch (error) {
+        const parseError =
+          error instanceof Error ? error : new Error("Invalid JSON body");
+        (parseError as Error & { statusCode?: number }).statusCode = 400;
+        done(parseError, undefined);
+      }
+    },
+  );
 
   if (deps.webOrigins && deps.webOrigins.length > 0) {
     app.register(cors, {
@@ -121,6 +157,10 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
       organizationAuthorizer,
       platformAdminAuthorizer,
     ),
+  );
+  app.decorate(
+    "stripeBillingService",
+    new StripeBillingService(deps.db, organizationAuthorizer, deps.stripeBilling),
   );
   app.decorate(
     "eventIngestionService",
@@ -196,6 +236,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   registerIngestRoutes(app, { apiKey: deps.detectionIngestApiKey });
   registerNotificationRoutes(app);
   registerPlanRoutes(app);
+  registerBillingRoutes(app);
   registerProviderAccountRoutes(app);
   registerAdminOrganizationRoutes(app);
 

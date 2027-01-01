@@ -632,6 +632,21 @@ export const messages = {
     "error.honeytoken_limit_reached": "Organizations can have at most 3 decoys.",
     "error.notification_channel_limit_reached":
       "Your plan's notification channel limit has been reached.",
+    "error.billing_not_configured": "Billing is not configured yet.",
+    "error.billing_provider_error":
+      "The billing provider could not complete the request. Try again later.",
+    "error.billing_configuration_error":
+      "The subscription plan is not configured correctly.",
+    "error.plan_already_active":
+      "This organization already has an active paid plan.",
+    "error.billing_customer_missing":
+      "No billing customer is linked to this organization yet.",
+    "error.invalid_signature": "Invalid webhook signature.",
+    "error.invalid_webhook_event": "Invalid webhook event.",
+    "error.billing_webhook_unresolved":
+      "The billing webhook could not be matched to an organization or plan.",
+    "error.checkout_in_progress":
+      "A checkout is already in progress. Please finish or wait a few minutes before trying again.",
   },
   nl: {
     "app.tagline": "Praktische beveiliging voor het mkb.",
@@ -1276,6 +1291,21 @@ export const messages = {
     "error.honeytoken_limit_reached": "Organisaties kunnen maximaal 3 decoys hebben.",
     "error.notification_channel_limit_reached":
       "De limiet voor meldingskanalen van je plan is bereikt.",
+    "error.billing_not_configured": "Facturering is nog niet geconfigureerd.",
+    "error.billing_provider_error":
+      "De factureringsprovider kon het verzoek niet voltooien. Probeer het later opnieuw.",
+    "error.billing_configuration_error":
+      "Het abonnementsplan is niet correct geconfigureerd.",
+    "error.plan_already_active":
+      "Deze organisatie heeft al een actief betaald plan.",
+    "error.billing_customer_missing":
+      "Er is nog geen factureringsklant aan deze organisatie gekoppeld.",
+    "error.invalid_signature": "Ongeldige webhook-handtekening.",
+    "error.invalid_webhook_event": "Ongeldige webhook-gebeurtenis.",
+    "error.billing_webhook_unresolved":
+      "De factureringswebhook kon niet aan een organisatie of plan worden gekoppeld.",
+    "error.checkout_in_progress":
+      "Er loopt al een afrekening. Rond deze af of wacht een paar minuten voordat je het opnieuw probeert.",
   },
 } as const;
 

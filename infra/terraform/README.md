@@ -38,6 +38,44 @@ Before running `aws:setup`, clean up any interim ADR 0001 resources if you appli
 
 `stacks/honeytoken-account` is the root stack you apply once per honeytoken AWS account using credentials that can manage IAM in that account.
 
+## Stripe billing (Terraform)
+
+`stacks/stripe-billing` manages the paid Stripe plan catalog using the official `stripe/stripe` Terraform provider:
+
+- one Stripe Product for the Essential plan with metadata `honingbee_plan_code = essential` and `honingbee_managed_by = terraform`
+- monthly and yearly EUR recurring Prices with metadata (`honingbee_plan_code`, `honingbee_interval`, `honingbee_managed_by`) and stable lookup keys (`honingbee_essential_monthly`, `honingbee_essential_yearly`)
+- an optional Stripe webhook endpoint for the billing events, with outputs for the price IDs, lookup keys, endpoint ID and sensitive signing secret
+
+Use separate Terraform workspaces (or separate state keys) for Stripe **test** and **live** mode, and provide separate restricted API keys via the `STRIPE_API_KEY` process environment variable (never in tfvars or committed files):
+
+```bash
+cd infra/terraform/stacks/stripe-billing
+cp backend.tf.example backend.tf   # optional remote state; use one state per Stripe mode
+cp terraform.tfvars.example terraform.tfvars
+terraform init
+
+# Test mode
+terraform workspace new test
+STRIPE_API_KEY=rk_test_... terraform plan -var-file=terraform.tfvars
+STRIPE_API_KEY=rk_test_... terraform apply -var-file=terraform.tfvars
+terraform output
+
+# Live mode
+terraform workspace new live
+STRIPE_API_KEY=rk_live_... terraform plan -var-file=terraform.tfvars
+STRIPE_API_KEY=rk_live_... terraform apply -var-file=terraform.tfvars
+terraform output
+```
+
+Restricted keys need permissions for Products, Prices and Webhook endpoints (and Billing portal only if added later). The runtime API key for Checkout/Customers/Subscriptions is separate from the Terraform provisioning key.
+
+The API resolves prices dynamically from Stripe by lookup key and validates product/price metadata, so no price-ID environment variables are required. Terraform outputs for the price IDs and lookup keys are available for debugging/scripts. Copy the other outputs into deployment secrets/env:
+
+- `STRIPE_WEBHOOK_SECRET` ← `terraform output -raw webhook_signing_secret` (sensitive; keep in deployment secrets)
+- `STRIPE_SECRET_KEY` ← separate runtime restricted key (not created by Terraform)
+
+The Stripe webhook signing secret is stored in Terraform state; if that is undesirable, set `manage_webhook_endpoint = false` and configure the endpoint in the Stripe Dashboard instead. The runtime uses the lookup keys (`honingbee_essential_monthly` / `honingbee_essential_yearly`) and validates the `honingbee_plan_code` metadata on both Product and Price. If you change the webhook URL/events in Terraform, run `terraform apply` in the relevant workspace to update the existing Stripe endpoint.
+
 Not managed here (intentionally explicit):
 
 - **Programmatic access keys for the platform IAM user** — create them via AWS Console or CLI (`aws iam create-access-key --user-name honingbee-platform`) and store them only in Dokploy env/secrets. Rotate them periodically.
