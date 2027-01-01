@@ -1,7 +1,7 @@
 # Honingbee product direction
 
 **Status:** Working draft
-**Date:** 2026-12-31
+**Date:** 2027-01-01
 
 ## Vision
 
@@ -14,6 +14,8 @@ The decoy service is the first step: it detects when a planted AWS credential is
 3. **What do we do when something happens?** — an incident case with evidence, guidance, and a report the SME can hand to its insurer, accountant, IT partner, or supervisor.
 
 Honingbee is not aiming to become a full enterprise SIEM, MSSP SOC platform, or compliance-audit product. It should stay usable by an owner, office manager, or small IT generalist with no security background.
+
+And increasingly: **SMEs will not click through every screen themselves — they will ask an agent to do the work.** An owner or small IT generalist will tell an AI assistant or agent to set up decoys, connect alerts, review activity, prepare an incident summary, or explain what to fix next on the checklist. Honingbee should be easy for those agents to understand and use safely — starting with agent-readable content such as `llms.txt`, prompts and skills, and later adding scoped agent access — while keeping the organization's permissions, approvals, and audit trail intact.
 
 ## Positioning
 
@@ -37,6 +39,7 @@ Why this wedge matters:
 - **Tenant isolation and minimal disclosure.** Every case, checklist, and report belongs to one organization. Never expose secrets, access key IDs, or raw provider payloads in customer outputs.
 - **Reuse the existing pipeline.** New security checks and product surfaces should reuse organizations, roles, audit logs, notifications, localization, and the provider/detection architecture rather than creating parallel systems.
 - **No new third-party data sharing by default.** Self-assessment checklists and endpoint guides can run entirely inside the platform without sending customer data to external services.
+- **Agent-friendly and human-accountable.** Publish Honingbee knowledge in formats agents already consume — `llms.txt`, clear markdown/Markdown-friendly pages, versioned prompts and skills — and make every product surface usable through a clear API/MCP contract as well as the UI. Agents get scoped access, never bypass roles or tenant boundaries, and leave an audit trail. High-risk or irreversible actions require human approval, and the organization remains accountable.
 
 ## Current foundation
 
@@ -49,6 +52,7 @@ Already built:
 - Hybrid detection: EventBridge fast path plus S3/BullMQ fallback.
 - Slack and Discord customer notifications, plus platform-admin operational notifications.
 - Decoy limit (3 per organization) and Activity view.
+- Security baseline checklist (10 sections, 41 items) with EN/NL copy, per-item NCSC/Cbw/CIS framework references, notes/evidence, roles, audit logging and print/export styles.
 - Investigation tables and design direction in [ADR 0007](adr/0007-investigations-phase.md).
 
 ## Phased roadmap
@@ -78,17 +82,21 @@ Scope:
 - Optional lightweight "verified by Honingbee" badges only for facts the platform can actually observe. For example, a future AWS connection check could verify CloudTrail is enabled or root MFA is active. Keep self-attested and verified items visibly distinct.
 - Localized in English and Dutch from the start.
 - Exportable/printable checklist for an organization's records.
+- Stable item IDs, structured content, and public-framework references exposed in the API so agents can read the checklist, explain items, and draft updates safely.
+- Optional organization profile (sector, employee band, tools, IT support model, main concerns, Cbw/NIS2 scope guess, crown-jewels note) and deterministic "Suggested focus next" priorities. The profile is self-declared, stored organization-scoped, audit-logged, editable by owners/admins and readable by members. All checklist items stay visible; profile answers never auto-mark items done or make compliance claims.
 
-Initial baseline sections (first draft, to refine with Dutch SME input):
+Initial baseline sections (validated against NCSC, Cbw and CIS Controls v8.1; see [`docs/checklist-validation.md`](checklist-validation.md)):
 
-1. **Accounts and sign-in** — MFA on email and Microsoft/Google accounts, unique admin accounts, no shared passwords, password manager, remove ex-employees promptly.
-2. **Devices** — supported OS versions, automatic updates, disk encryption, screen lock, separate local admin account, endpoint protection (see endpoint security guidebook below).
-3. **Backups** — automated backups, tested restore, offline/immutable copy or versioning, backup for email/cloud data.
-4. **Email and phishing** — SPF/DKIM/DMARC in place, phishing reporting habit, awareness basics, careful invoice/payment-change process.
-5. **Access and vendors** — current list of who has access, least privilege, review external IT supplier and software access, disable unused accounts.
-6. **Cloud and secrets** — no secrets in shared documents/chat, use a password manager, review cloud admin roles, remove unused API keys.
-7. **Incident readiness** — know who to call, save Honingbee/Slack/Discord alerts, keep a simple incident contact list, know how to isolate a device and revoke access.
-8. **Websites and domains** — domain registrar locking, HTTPS, patching CMS/plugins, backups, limit admin access.
+1. **Assets and risks** — device/software/system inventory, crown jewels, annual risk and supplier review, data retention.
+2. **Accounts and sign-in** — MFA on email and Microsoft/Google accounts, unique admin accounts, no shared passwords, password manager, remove ex-employees promptly.
+3. **Devices** — supported OS/software versions, automatic updates, disk encryption, screen lock, separate local admin account, endpoint protection, default settings, firewall/remote access (see endpoint security guidebook below).
+4. **Backups** — automated backups, tested restore, offline/immutable copy or versioning, backup for email/cloud data.
+5. **Email and phishing** — SPF/DKIM/DMARC in place, phishing reporting habit, careful invoice/payment-change process.
+6. **People** — simple security awareness and data/device agreements.
+7. **Access and vendors** — current list of who has access, least privilege, review external IT supplier and software access, disable unused accounts.
+8. **Cloud and secrets** — no secrets in shared documents/chat, use a password manager, review cloud admin roles, remove unused API keys, decoy keys.
+9. **Incident readiness** — short incident response plan, know who to call, save Honingbee/Slack/Discord alerts, know how to isolate a device and revoke access, keep an incident log.
+10. **Websites and domains** — domain registrar locking, HTTPS, patching CMS/plugins, limit admin access.
 
 What to avoid in Phase 2:
 
@@ -129,7 +137,61 @@ Implementation options for the endpoint guidebook:
 - **Later, per-device records or checklist runs** if SMEs or IT resellers ask for it: organization-scoped endpoint checklist instances with responses, notes, and export.
 - Reuse the same checklist item/status model as the baseline checklist so there is one simple model, not two overlapping systems.
 
-### Phase 4 — Expand beyond AWS decoys
+### Phase 4 — Agent-friendly content, prompts and access
+
+Goal: let an SME ask an AI assistant or agent to understand and do routine Honingbee work while keeping the organization in control.
+
+Why this matters:
+
+- Many SME owners will not learn a dashboard; they will ask an assistant to do the work or tell them what to do next.
+- Most assistants can already use public `llms.txt`, markdown docs, prompts and lightweight skills; they do not need a full integration before Honingbee becomes useful to them.
+- Agent usability is a product surface: agent-readable content first, then scoped authenticated access, with safe authentication, structured content, and human approval boundaries.
+- The agent should handle repetitive work (explaining, drafting, setup, reports, next steps) without becoming an unchecked backdoor into customer accounts.
+
+#### 4A — Agent-readable content, prompts and skills (start early)
+
+This is the cheapest and highest-leverage layer; it can ship as soon as the checklist and guidebook content exists.
+
+- **`llms.txt` on the public site:** a concise, stable map of Honingbee for agents at `https://honingbee.com/llms.txt` (plus an optional `llms-full.txt` with expanded markdown). It should explain what Honingbee is, who it is for, links to public guides/checklists, key terminology (decoy, honeypot, activity, investigation), safety/disclaimer boundaries, and where agents can find current product docs. No customer data, secrets, or internal admin details.
+- **Markdown-friendly documentation:** public product, checklist, endpoint guidebook and incident guidance pages should have clean markdown or `.md` equivalents (or be fetchable in markdown) so agents can read and quote them accurately. Keep one source of truth with the in-app content.
+- **Versioned skills:** publish a small Honingbee skill package in the Agent Skills style (`SKILL.md` plus reference files and optional scripts), for example:
+  - **Honingbee setup helper** — explains decoys, helps draft a decoy placement plan, walks through Slack/Discord alert setup, and tells the user what it cannot do without an authenticated connection.
+  - **SME security baseline** — uses the validated checklist structure to explain items, tailor them to the SME's context, and cite NCSC/Cbw/CIS references.
+  - **Endpoint security guidebook** — practical device checklist and guidance for Windows/macOS/iOS/Android.
+  - **Incident helper** — helps an SME interpret a decoy alert, draft an incident log and prepare a summary for its insurer, accountant or IT partner.
+  - Include a plain prompt fallback for clients that do not support skills; skills should be versioned and include the self-assessment/not-certified disclaimer and clear limits.
+- **Prompt pack:** ready-to-copy prompts for common SME asks, e.g. "Help me set up my first decoy and where to plant it", "Review my checklist and tell me the next three things to fix", "Help me understand this decoy activity and what to do now", "Prepare an incident summary from this timeline". Prompts should work without access to Honingbee, ask for missing facts instead of inventing them, and point to Honingbee sign-in when the user needs actual setup.
+- **Safety and citation rules:** all published content should tell agents what they may infer, what is self-assessed, what requires a human (MFA, payments, identity verification, physical device checks), and never present Honingbee content as a certification or guarantee. Content should be safe to feed to an untrusted model: no hidden prompt instructions, no secrets, no customer examples that leak data.
+- **In-product handoff:** after shipping the public content, add "Ask an AI assistant" / "Copy prompt" / "Copy checklist context" actions in the checklist and incident views so users can bring Honingbee content into their preferred agent. These copy prompts or structured context only; they never expose credentials unless the user explicitly reveals a key.
+- **Keep content in sync:** checklist items/IDs, framework references and guidebook sections should be generated from or checked against the in-app source so `llms.txt`, skills and prompts do not drift from the product.
+
+#### 4B — Authenticated agent access (later)
+
+Once the content layer is useful, add safe ways for agents to read and act inside a customer organization:
+
+- **API-first contract:** publish an OpenAPI spec with stable resource IDs, consistent JSON, structured error codes, cursor pagination/filtering, and idempotency keys for creates. Agents use the same authenticated API and authorization rules as the UI; no hidden agent-only backend path.
+- **MCP server:** a remote MCP server (streamable HTTP) exposing:
+  - **Read tools:** list decoys and credential metadata, list activity/events, get checklist progress and framework references, read investigations/cases, list notification channels/deliveries, read organization/roles.
+  - **Safe-write tools:** create/update decoy metadata, update checklist status or draft notes with confirmation, create/update Slack/Discord channels, add investigation notes, generate an incident summary. Owner/admin permissions remain enforced server-side.
+  - **Resources/prompts:** checklist items, endpoint guidebook and incident playbooks as structured content with stable IDs and EN/NL text, plus framework references the agent can cite.
+- **Agent authentication:** keep Google-only auth for humans. Agents use organization-scoped OAuth consent (OAuth 2.1 / MCP auth) or revocable app credentials with least-privilege scopes such as `read`, `checklist:write`, `decoys:write`, `notifications:manage`. Tokens must expire, be revocable, be rate-limited, and never reuse an employee's browser session.
+- **Audit and actor context:** audit logs distinguish human, `agent`, and system actors, including which user authorized the agent/token, which client it was, and what action was taken. The authorizing organization member remains accountable.
+- **Secrets handling:** creating a decoy key returns the secret once. Agents must not log, persist, or send secrets to third parties. Prefer an explicit one-time reveal/copy handoff over automatically placing keys into external repos until scoped, least-privilege integrations exist.
+- **Human-in-the-loop boundaries:** read-only by default. Destructive or high-risk actions (delete/revoke a key, disable a notification channel, resolve/dismiss an investigation, make compliance claims) require explicit confirmation or approval. Agents may draft checklist notes/status, but must not mark self-assessed items as verified or done without user confirmation and evidence. No autonomous remediation of customer cloud/identity systems.
+- **Prompt-injection and tenant boundaries:** treat decoy names, notes, event fields, and other tenant content as untrusted data, not instructions. Agents must not be able to escape organization scope or role permissions through tool input, and tool responses should keep data structured and minimal.
+- **Structured knowledge and reports:** reports should be available both human-readable and as structured markdown/JSON.
+- **Automation triggers (later):** start with agent polling and the existing notification channels. Add an organization webhook/event feed for agents (new decoy activity, checklist change, investigation change) once authorization, replay protection, and rate limiting are in place.
+
+What to avoid in Phase 4:
+
+- Publishing customer data, secrets, internal platform-admin details, or unvetted claims in `llms.txt`, skills or prompts.
+- Letting an agent behave as if it is connected to Honingbee when it only has public content; prompts must say when the user needs to sign in or do something manually.
+- Shared employee accounts or a single write-all token for agents.
+- Returning raw secrets to an agent by default or letting agents place decoy keys into repositories without explicit user action.
+- Letting an agent bypass tenant isolation, roles, audit logging, or the platform-admin boundary.
+- Claiming an agent can complete physical, identity-verification, or approval steps that genuinely require a human.
+
+### Phase 5 — Expand beyond AWS decoys
 
 Goal: cover the tools Dutch SMEs actually use, using the same detection/notification/investigation pipeline.
 
@@ -142,7 +204,7 @@ Priority order, subject to customer discovery:
 
 Stay narrow: one provider integrated well with the existing pipeline is better than several shallow integrations.
 
-### Phase 5 — Partner and distribution readiness
+### Phase 6 — Partner and distribution readiness
 
 Goal: let the Dutch channel sell and operate Honingbee, without building a full MSSP platform early.
 
@@ -151,24 +213,85 @@ Goal: let the Dutch channel sell and operate Honingbee, without building a full 
 - Shared checklist templates or recommendations from partners.
 - Only build this when demand is validated; keep organization boundaries and roles clean now so it can be added later.
 
+## Monetization
+
+Honingbee should feel easy and trustworthy to an SME owner before it asks for a credit card. The monetization model should match the product direction: low-friction self-service, clear limits, no per-seat complexity, and channel-friendly options for Dutch IT resellers, accountants and insurers.
+
+### Monetization principles
+
+- **Free basics build trust.** The security checklist and framework explanations should stay free. They are useful, demonstrate expertise, and feed the agent-friendly content/skills direction.
+- **Charge for ongoing protection and proof.** Paid value comes from continuous decoy detection, provider coverage, alerts, retention/export, incident reports, and partner workflows.
+- **Price per organization, not per employee seat.** SMEs dislike per-user pricing and it discourages sharing access with an IT supplier or accountant. Employee bands should not be inferred from the optional checklist profile for pricing, because that profile is described as being used only for checklist suggestions.
+- **Keep plans few and easy to understand.** Two self-service plans plus a partner plan is easier to sell and explain than a matrix with many add-ons.
+- **No per-alert usage pricing.** Decoy triggers can spike; anxiety about alert costs undermines the product. Bound cost through plan limits (decoys, providers, retention, channels) and rate-limit agent access instead.
+- **Include agent usage.** `llms.txt`, skills and prompts are free marketing/distribution; authenticated agent/API/MCP access should be included in paid plans with fair-use rate limits, not billed per token in this phase.
+- **Never monetize customer data.** No selling event data, no advertising, no broker-like commissions without explicit partner/legal review. Trust is the core asset.
+
+### Packaging hypothesis (to validate, not final)
+
+| Plan | Target | Indicative price | Scope |
+| --- | --- | --- | --- |
+| **Free** | Orientation and first steps | €0 | Security checklist with framework references, suggested focus, print/export, agent-readable public content, and a small decoy allowance (for example 1 decoy with basic Slack/Discord alerts and limited activity history). No card required. |
+| **Essential** | Small SME that wants monitoring | ~€25–39 per organization/month, annual discount (~€250–390/year) | All checklist features, up to 3 decoys (current product limit), Slack/Discord alerts, email alerts when available, 90-day activity/incident history, incident summary export, authenticated agent/API access with fair-use limits. |
+| **Business** | SME with more providers or formal reporting needs | ~€59–99 per organization/month | More decoys, Microsoft 365 / Entra ID and Google Workspace detections when built, multiple notification channels, longer retention, co-branded/external reports, expanded agent/API limits. |
+| **Partner / MSP** | IT resellers, accountants, insurers serving multiple SMEs | Per-client pricing or annual partner agreement | Multi-client view, client reporting, shared checklist templates/recommendations, co-branding, priority support, volume discount. Price later once demand is validated. |
+
+Early-stage alternative: launch with **Free checklist + single paid plan around €29–39/month per organization** and skip plan complexity until customers ask for more. Test price sensitivity rather than launching many tiers.
+
+### Billing and commerce
+
+- Dutch SMEs expect **iDEAL**, card, SEPA direct debit and annual invoicing; use a payment provider that supports these (Mollie or Stripe, depending on tax/accounting setup).
+- Support **monthly and annual billing**, with annual discount and proper Dutch invoices including VAT/BTW details.
+- Offer a **14-day trial** on paid features if a free decoy tier creates capacity cost; alternatively keep free tier tiny and limit retention.
+- Keep cancellation/downgrade clean: no surprise lockout of incident data; define grace period and export before downgrade.
+
+### Cost and margin guardrails
+
+- Main variable costs: AWS honeytoken accounts (CloudTrail/S3/EventBridge), Postgres/Redis/VPS, notification delivery and email, support time, and future provider API costs.
+- Current decoy limit (3 per organization) and 30-day S3 log retention bound infrastructure cost; add Postgres retention cleanup before offering long retention tiers.
+- Monitor monthly AWS cost per active organization, decoy provisioning cost, notification volume and support time per plan. Keep gross margin healthy enough for a small self-hosted team; revisit limits before adding a free decoy tier or longer retention.
+- Avoid unlimited plans early; cap decoys, channels, retention and agent rate limits explicitly.
+
+### Channels and expansion
+
+- **Self-service** is the default for SMEs: free checklist and agent prompts bring people in; decoy setup and a real alert convert to paid.
+- **IT suppliers/MSPs and accountants** are the main distribution channel; a partner plan with multi-client management and co-branded reports can monetize both the SME and the partner.
+- **Insurers** may value incident evidence/checklist summaries; explore referral/partner arrangements later, with legal and privacy review before exchanging any data.
+- **Branch associations** can receive free checklists/guides as lead generation, with paid monitoring as the upsell.
+
+### Monetization metrics and open questions
+
+Track: free-to-paid conversion, activation (first decoy planted + alert channel connected), checklist completion, expansion to Business/partner, churn, annual vs monthly mix, partner-sourced revenue, infrastructure cost per active organization, and support cost per plan.
+
+Open questions:
+
+- Should the free tier include one live decoy, or should the decoy workflow be trial-only while the checklist stays free?
+- What price point is acceptable to a Dutch SME owner for a single paid plan, and does annual invoicing beat monthly card payments?
+- Will IT suppliers/accountants pay per client, take a margin, or prefer to resell a per-client license?
+- Should incident summary/report exports be in Essential or Business?
+- How much authenticated agent/API/MCP usage should be included before fair-use limits matter?
+- Do insurers or accountants want a shareable read-only checklist/incident report, and who pays for that capability?
+
 ## Non-goals for now
 
 - Full SIEM/log management or a 24/7 SOC.
-- Automated response actions or endpoint agents.
+- Automated response actions or endpoint agents; agents operate Honingbee with approval, not customer endpoints on their own.
 - Generic vulnerability scanning and asset discovery.
-- AI/ML scoring or autonomous remediation.
+- AI/ML scoring or autonomous remediation without human approval.
 - Compliance certification or formal audit readiness claims.
 - Threat-intelligence enrichment and cross-organization correlation.
 
 ## How to sequence the work
 
 1. Finish investigations, activity detail, email alerts, retention cleanup, and the incident summary.
-2. Ship the baseline security checklist as an organization-scoped, localized, self-attested workflow with export.
+2. Ship the baseline security checklist as an organization-scoped, localized, self-attested workflow with export and stable API content for agents.
 3. Ship the endpoint security guidebook as localized static content plus checklist template; only add per-device tracking if customer feedback justifies it.
-4. Add one non-AWS provider (Microsoft 365 / Entra ID) using the existing pipeline.
-5. Validate partner/MSP demand and design that surface.
+4. Publish the affordable agent-friendly content layer: `llms.txt`, markdown docs, versioned skills, prompts and copy-prompt actions sourced from the same checklist/guidebook content.
+5. Add authenticated agent access: OpenAPI contract, scoped OAuth/agent auth, audit actor types, and an MCP server with read tools and approved safe-write tools.
+6. Add one non-AWS provider (Microsoft 365 / Entra ID) using the existing pipeline.
+7. Validate partner/MSP demand and design that surface.
 
-The first three items all reuse the current platform primitives, which is why the checklist and guidebook are a pragmatic next step before a second provider integration.
+The first five items reuse the current platform primitives and compound: the checklist and guidebook give agents structured knowledge to work with, the public `llms.txt`/skills/prompts make that knowledge usable immediately, and authenticated agent access later lets agents act inside Honingbee with approval. A second provider integration is more valuable once the incident loop and agent surface are in place.
 
 ## Open questions
 
@@ -176,4 +299,8 @@ The first three items all reuse the current platform primitives, which is why th
 - Should checklist progress be shareable via an expiring read-only link for an accountant/insurer, or is PDF/print export enough?
 - What does a useful incident summary contain for a Dutch insurer or accountant, and in what format?
 - Which Microsoft 365 / Entra ID decoy or detection surface is both technically feasible and valuable to an SME?
+- Which agent clients should be first-class (Claude, ChatGPT, Microsoft Copilot, custom MCP clients), and which skill/prompt format gives the widest useful coverage?
+- What should `llms.txt` expose publicly versus keep behind sign-in, and how do we version skills/prompts so they stay aligned with the product?
+- Which Honingbee actions may an agent perform directly versus requiring explicit approval, and how should that approval be shown to the user?
+- How should an agent receive a newly generated decoy key without leaking it into logs or model context?
 - What Dutch copy and terminology need native review before launch?

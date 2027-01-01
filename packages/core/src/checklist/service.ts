@@ -4,19 +4,38 @@ import { recordAudit } from "../audit";
 import type { OrganizationAuthorizer, TenantActor } from "../authorization";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import {
+  SECURITY_CHECKLIST_REFERENCES,
   SECURITY_CHECKLIST_SECTIONS,
   isSecurityChecklistItemId,
   isSecurityChecklistStatus,
   type SecurityChecklistStatus,
 } from "./template";
+import {
+  organizationSecurityProfilePatchSchema,
+  suggestChecklistFocus,
+  type OrganizationSecurityProfileView,
+  type SuggestedChecklistFocus,
+} from "./profile";
 
 const MAX_NOTE_LENGTH = 2000;
+const MAX_CROWN_JEWELS_LENGTH = 1000;
+const PROFILE_SELECT_COLUMNS = [
+  "sector",
+  "employee_band",
+  "tools",
+  "it_support",
+  "concerns",
+  "cbw_status",
+  "crown_jewels",
+  "updated_at",
+] as const;
 
 export interface SecurityChecklistItemView {
   item_id: string;
   status: SecurityChecklistStatus;
   note: string | null;
   updated_at: Date | null;
+  references: string[];
 }
 
 export interface SecurityChecklistSectionView {
@@ -27,6 +46,8 @@ export interface SecurityChecklistSectionView {
 export interface SecurityChecklistView {
   canManage: boolean;
   sections: SecurityChecklistSectionView[];
+  profile: OrganizationSecurityProfileView | null;
+  suggested_focus: SuggestedChecklistFocus[];
 }
 
 export interface UpdateSecurityChecklistItemInput {
@@ -77,6 +98,16 @@ export class SecurityChecklistService {
       .where("organization_id", "=", actor.organizationId)
       .execute();
     const byItem = new Map(rows.map((row) => [row.item_id, row]));
+    const profile = await this.db
+      .selectFrom("organization_security_profiles")
+      .select(PROFILE_SELECT_COLUMNS)
+      .where("organization_id", "=", actor.organizationId)
+      .executeTakeFirst();
+    const completedItemIds = new Set(
+      rows
+        .filter((row) => row.status === "done" || row.status === "not_applicable")
+        .map((row) => row.item_id),
+    );
 
     return {
       canManage,
@@ -89,9 +120,12 @@ export class SecurityChecklistService {
             status: row?.status ?? "todo",
             note: row?.note ?? null,
             updated_at: row?.updated_at ?? null,
+            references: [...(SECURITY_CHECKLIST_REFERENCES[itemId] ?? [])],
           };
         }),
       })),
+      profile: profile ?? null,
+      suggested_focus: suggestChecklistFocus(profile ?? null, completedItemIds),
     };
   }
 
@@ -162,6 +196,92 @@ export class SecurityChecklistService {
       return saved;
     });
 
-    return row;
+    return {
+      ...row,
+      references: [...(SECURITY_CHECKLIST_REFERENCES[itemId] ?? [])],
+    };
+  }
+
+  async updateProfile(
+    actor: TenantActor,
+    input: unknown,
+  ): Promise<SecurityChecklistView> {
+    await this.authorizer.assertChecklistPermission({
+      userId: actor.userId,
+      organizationId: actor.organizationId,
+      action: "manage",
+    });
+    const patch = organizationSecurityProfilePatchSchema.parse(input);
+    const now = new Date();
+
+    const crownJewels =
+      patch.crownJewels !== undefined
+        ? patch.crownJewels?.trim() || null
+        : undefined;
+    if (crownJewels != null && crownJewels.length > MAX_CROWN_JEWELS_LENGTH) {
+      throw new ValidationError(
+        `Crown jewels note must be at most ${MAX_CROWN_JEWELS_LENGTH} characters`,
+      );
+    }
+    const tools = patch.tools !== undefined ? [...new Set(patch.tools)] : undefined;
+    const concerns = patch.concerns !== undefined ? [...new Set(patch.concerns)] : undefined;
+
+    await this.db.transaction().execute(async (trx) => {
+      const updateSet: {
+        sector?: string | null;
+        employee_band?: string | null;
+        tools?: string[];
+        it_support?: string | null;
+        concerns?: string[];
+        cbw_status?: string | null;
+        crown_jewels?: string | null;
+        updated_by_user_id: string;
+        updated_at: Date;
+      } = {
+        updated_by_user_id: actor.userId,
+        updated_at: now,
+      };
+      if (patch.sector !== undefined) updateSet.sector = patch.sector;
+      if (patch.employeeBand !== undefined) updateSet.employee_band = patch.employeeBand;
+      if (tools !== undefined) updateSet.tools = tools;
+      if (patch.itSupport !== undefined) updateSet.it_support = patch.itSupport;
+      if (concerns !== undefined) updateSet.concerns = concerns;
+      if (patch.cbwStatus !== undefined) updateSet.cbw_status = patch.cbwStatus;
+      if (crownJewels !== undefined) updateSet.crown_jewels = crownJewels;
+
+      await trx
+        .insertInto("organization_security_profiles")
+        .values({
+          organization_id: actor.organizationId,
+          sector: patch.sector ?? null,
+          employee_band: patch.employeeBand ?? null,
+          tools: tools ?? [],
+          it_support: patch.itSupport ?? null,
+          concerns: concerns ?? [],
+          cbw_status: patch.cbwStatus ?? null,
+          crown_jewels: crownJewels ?? null,
+          updated_by_user_id: actor.userId,
+          updated_at: now,
+        })
+        .onConflict((oc) =>
+          oc.columns(["organization_id"]).doUpdateSet(updateSet),
+        )
+        .execute();
+
+      await recordAudit(trx, {
+        organizationId: actor.organizationId,
+        actorUserId: actor.userId,
+        action: "security_checklist.profile_updated",
+        resourceType: "organization_security_profile",
+        resourceId: actor.organizationId,
+        sourceIp: actor.sourceIp,
+        userAgent: actor.userAgent,
+        metadata: {
+          changedFields: Object.keys(patch).sort(),
+        },
+      });
+    });
+
+    return this.get(actor);
   }
 }

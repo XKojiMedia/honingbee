@@ -8,6 +8,7 @@ import { ChecklistPanel } from "../src/components/ChecklistPanel";
 const apiMock = vi.hoisted(() => ({
   getChecklist: vi.fn(),
   updateChecklistItem: vi.fn(),
+  updateChecklistProfile: vi.fn(),
 }));
 
 vi.mock("../src/api", () => ({ api: apiMock }));
@@ -15,6 +16,8 @@ vi.mock("../src/api", () => ({ api: apiMock }));
 function checklist(canManage = true) {
   return {
     canManage,
+    profile: null,
+    suggested_focus: [] as Array<{ item_id: string; reason_codes: string[] }>,
     sections: [
       {
         id: "accounts",
@@ -24,6 +27,7 @@ function checklist(canManage = true) {
             status: "todo" as const,
             note: null,
             updated_at: null,
+            references: ["NCSC basisprincipe 4", "Cbw maatregel 8", "CIS 6.3, 6.4, 6.5"],
           },
         ],
       },
@@ -35,6 +39,7 @@ describe("ChecklistPanel", () => {
   beforeEach(() => {
     apiMock.getChecklist.mockReset().mockResolvedValue(checklist());
     apiMock.updateChecklistItem.mockReset();
+    apiMock.updateChecklistProfile.mockReset();
   });
 
   it("renders items, updates status, and saves a note", async () => {
@@ -45,12 +50,17 @@ describe("ChecklistPanel", () => {
     expect(screen.getByText("Accounts and sign-in")).toBeTruthy();
     expect(screen.getByText("0 of 1 handled")).toBeTruthy();
     expect(screen.getByText("Self-assessed")).toBeTruthy();
+    expect(
+      screen.getByText(/NCSC basisprincipe 4 · Cbw maatregel 8 · CIS 6\.3, 6\.4, 6\.5/),
+    ).toBeTruthy();
+    expect(screen.getByText("Sources and scope")).toBeTruthy();
 
     apiMock.updateChecklistItem.mockResolvedValueOnce({
       item_id: "accounts-mfa",
       status: "done",
       note: null,
       updated_at: "2027-01-01T10:00:00.000Z",
+      references: ["NCSC basisprincipe 4", "Cbw maatregel 8", "CIS 6.3, 6.4, 6.5"],
     });
     await user.click(
       screen.getByRole("combobox", {
@@ -70,6 +80,7 @@ describe("ChecklistPanel", () => {
       status: "done",
       note: "Enabled with authenticator app",
       updated_at: "2027-01-01T10:05:00.000Z",
+      references: ["NCSC basisprincipe 4", "Cbw maatregel 8", "CIS 6.3, 6.4, 6.5"],
     });
     await user.type(
       screen.getByLabelText("Note or evidence for Turn on MFA for email and admin accounts"),
@@ -87,6 +98,59 @@ describe("ChecklistPanel", () => {
     );
   });
 
+  it("saves the optional organization profile and shows suggested focus", async () => {
+    const user = userEvent.setup();
+    const initial = checklist();
+    initial.suggested_focus = [
+      {
+        item_id: "accounts-mfa",
+        reason_codes: ["concern_stolen_credentials"],
+      },
+    ];
+    apiMock.getChecklist.mockResolvedValue(initial);
+    apiMock.updateChecklistProfile.mockResolvedValue({
+      ...initial,
+      profile: {
+        sector: null,
+        employee_band: null,
+        tools: ["microsoft_365"],
+        it_support: null,
+        concerns: [],
+        cbw_status: null,
+        crown_jewels: null,
+        updated_at: "2027-01-01T10:00:00.000Z",
+      },
+      suggested_focus: [
+        {
+          item_id: "accounts-mfa",
+          reason_codes: ["uses_microsoft_365", "concern_stolen_credentials"],
+        },
+      ],
+    });
+
+    render(<ChecklistPanel organizationId="org-1" />);
+    expect(await screen.findByText("Suggested focus next")).toBeTruthy();
+    expect(screen.getByText("Stolen credentials are a concern for you")).toBeTruthy();
+
+    await user.click(screen.getByRole("checkbox", { name: "Microsoft 365" }));
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+    await waitFor(() =>
+      expect(apiMock.updateChecklistProfile).toHaveBeenCalledWith("org-1", {
+        sector: null,
+        employeeBand: null,
+        tools: ["microsoft_365"],
+        itSupport: null,
+        concerns: [],
+        cbwStatus: null,
+        crownJewels: null,
+      }),
+    );
+    expect(await screen.findByText("Profile saved.")).toBeTruthy();
+    expect(
+      screen.getByText("You use Microsoft 365 · Stolen credentials are a concern for you"),
+    ).toBeTruthy();
+  });
+
   it("shows read-only controls to members", async () => {
     apiMock.getChecklist.mockResolvedValue(checklist(false));
     render(<ChecklistPanel organizationId="org-1" />);
@@ -102,5 +166,10 @@ describe("ChecklistPanel", () => {
     expect(
       screen.getByLabelText("Note or evidence for Turn on MFA for email and admin accounts"),
     ).toHaveProperty("disabled", true);
+    expect(screen.getByRole("checkbox", { name: "Microsoft 365" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    expect(screen.queryByRole("button", { name: "Save profile" })).toBeNull();
   });
 });

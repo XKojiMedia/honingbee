@@ -205,6 +205,7 @@ export interface SecurityChecklistItem {
   status: ChecklistStatus;
   note: string | null;
   updated_at: string | null;
+  references: string[];
 }
 
 export interface SecurityChecklistSection {
@@ -212,9 +213,37 @@ export interface SecurityChecklistSection {
   items: SecurityChecklistItem[];
 }
 
+export interface OrganizationSecurityProfile {
+  sector: string | null;
+  employee_band: string | null;
+  tools: string[];
+  it_support: string | null;
+  concerns: string[];
+  cbw_status: string | null;
+  crown_jewels: string | null;
+  updated_at: string | null;
+}
+
+export interface SuggestedChecklistFocus {
+  item_id: string;
+  reason_codes: string[];
+}
+
 export interface SecurityChecklist {
   canManage: boolean;
   sections: SecurityChecklistSection[];
+  profile: OrganizationSecurityProfile | null;
+  suggested_focus: SuggestedChecklistFocus[];
+}
+
+export interface UpdateOrganizationSecurityProfileInput {
+  sector?: string | null;
+  employeeBand?: string | null;
+  tools?: string[];
+  itSupport?: string | null;
+  concerns?: string[];
+  cbwStatus?: string | null;
+  crownJewels?: string | null;
 }
 
 export interface CreateHoneytokenInput {
@@ -308,6 +337,15 @@ export const api = {
 
   getChecklist: (organizationId: string) =>
     request<SecurityChecklist>("/api/checklist", { organizationId }),
+  updateChecklistProfile: (
+    organizationId: string,
+    input: UpdateOrganizationSecurityProfileInput,
+  ) =>
+    request<SecurityChecklist>("/api/checklist/profile", {
+      method: "PATCH",
+      body: input,
+      organizationId,
+    }),
   updateChecklistItem: (
     organizationId: string,
     itemId: string,

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   SECURITY_CHECKLIST_ITEM_IDS,
+  SECURITY_CHECKLIST_REFERENCES,
   SECURITY_CHECKLIST_SECTIONS,
   SECURITY_CHECKLIST_STATUSES,
   isSecurityChecklistItemId,
   isSecurityChecklistStatus,
+  suggestChecklistFocus,
+  type OrganizationSecurityProfileView,
 } from "../src";
 
 describe("security checklist template", () => {
@@ -19,10 +22,41 @@ describe("security checklist template", () => {
     expect(isSecurityChecklistItemId("missing")).toBe(false);
   });
 
+  it("maps every item to public framework references", () => {
+    for (const itemId of SECURITY_CHECKLIST_ITEM_IDS) {
+      expect(SECURITY_CHECKLIST_REFERENCES[itemId]?.length).toBeGreaterThan(0);
+    }
+    expect(Object.keys(SECURITY_CHECKLIST_REFERENCES).sort()).toEqual(
+      [...SECURITY_CHECKLIST_ITEM_IDS].sort(),
+    );
+  });
+
   it("recognizes only supported statuses", () => {
     for (const status of SECURITY_CHECKLIST_STATUSES) {
       expect(isSecurityChecklistStatus(status)).toBe(true);
     }
     expect(isSecurityChecklistStatus("maybe")).toBe(false);
+  });
+
+  it("suggests deterministic focus based on profile and excludes completed items", () => {
+    const profile: OrganizationSecurityProfileView = {
+      sector: "technology",
+      employee_band: "10-49",
+      tools: ["microsoft_365", "aws"],
+      it_support: "none",
+      concerns: ["stolen_credentials"],
+      cbw_status: "unsure",
+      crown_jewels: null,
+      updated_at: null,
+    };
+    const suggestions = suggestChecklistFocus(profile, new Set(["accounts-mfa"]));
+    expect(suggestions.length).toBeLessThanOrEqual(5);
+    expect(suggestions.map((entry) => entry.item_id)).not.toContain("accounts-mfa");
+    expect(suggestions[0]).toEqual({
+      item_id: "accounts-admin",
+      reason_codes: ["uses_microsoft_365", "concern_stolen_credentials"],
+    });
+    expect(suggestChecklistFocus(null, new Set())).toEqual([]);
+    expect(suggestChecklistFocus(profile, new Set(), 2)).toHaveLength(2);
   });
 });

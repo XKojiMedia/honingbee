@@ -132,11 +132,15 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
     page.getByRole("heading", { name: "Security checklist", level: 2 }),
   ).toBeVisible();
   await expect(page.getByText("Accounts and sign-in")).toBeVisible();
+  await expect(page.getByText("Sources and scope")).toBeVisible();
+  await expect(
+    page.getByText(/NCSC basisprincipe 4 · Cbw maatregel 8 · CIS 6\.3, 6\.4, 6\.5/),
+  ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Status: Turn on MFA for email and admin accounts" })
     .click();
   await page.getByRole("option", { name: "Done" }).click();
-  await expect(page.getByText("1 of 31 handled")).toBeVisible();
+  await expect(page.getByText("1 of 41 handled")).toBeVisible();
   const checklistNote = page.getByLabel(
     "Note or evidence for Turn on MFA for email and admin accounts",
   );
@@ -144,9 +148,14 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await page
     .getByRole("button", { name: "Save note for Turn on MFA for email and admin accounts" })
     .click();
+  await page.getByRole("checkbox", { name: "Microsoft 365" }).click();
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Profile saved.")).toBeVisible();
+  await expect(page.getByText("Suggested focus next")).toBeVisible();
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("tab", { name: "Checklist" }).click();
-  await expect(page.getByText("1 of 31 handled")).toBeVisible();
+  await expect(page.getByText("1 of 41 handled")).toBeVisible();
+  await expect(page.getByText("Suggested focus next")).toBeVisible();
   await expect(
     page.getByLabel("Note or evidence for Turn on MFA for email and admin accounts"),
   ).toHaveValue("Enabled in E2E");

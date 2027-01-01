@@ -3,12 +3,15 @@ import { Printer } from "lucide-react";
 import {
   api,
   type ChecklistStatus,
+  type OrganizationSecurityProfile,
   type SecurityChecklist,
   type SecurityChecklistItem,
+  type UpdateOrganizationSecurityProfileInput,
 } from "../api";
 import { useI18n, type MessageKey } from "../i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Card,
   CardContent,
@@ -31,6 +34,76 @@ import { errorMessage, ErrorBanner, formatDate } from "./Common";
 
 const STATUSES: ChecklistStatus[] = ["todo", "in_progress", "done", "not_applicable"];
 
+const PROFILE_SECTORS = [
+  "technology",
+  "professional_services",
+  "retail_ecommerce",
+  "healthcare",
+  "manufacturing",
+  "construction",
+  "hospitality",
+  "education",
+  "financial",
+  "transport_logistics",
+  "other",
+  "unsure",
+] as const;
+const PROFILE_EMPLOYEE_BANDS = ["1-9", "10-49", "50-249", "250+", "unsure"] as const;
+const PROFILE_TOOLS = [
+  "microsoft_365",
+  "google_workspace",
+  "aws",
+  "website_or_shop",
+  "remote_work_byod",
+] as const;
+const PROFILE_IT_SUPPORT = ["in_house", "it_supplier", "none", "unsure"] as const;
+const PROFILE_CONCERNS = [
+  "phishing",
+  "stolen_credentials",
+  "ransomware_backups",
+  "website_takeover",
+  "lost_devices",
+] as const;
+const PROFILE_CBW_STATUS = ["in_scope", "not_in_scope", "unsure"] as const;
+
+interface ProfileDraft {
+  sector: string;
+  employeeBand: string;
+  tools: string[];
+  itSupport: string;
+  concerns: string[];
+  cbwStatus: string;
+  crownJewels: string;
+}
+
+function draftFromProfile(profile: OrganizationSecurityProfile | null): ProfileDraft {
+  return {
+    sector: profile?.sector ?? "",
+    employeeBand: profile?.employee_band ?? "",
+    tools: profile?.tools ?? [],
+    itSupport: profile?.it_support ?? "",
+    concerns: profile?.concerns ?? [],
+    cbwStatus: profile?.cbw_status ?? "",
+    crownJewels: profile?.crown_jewels ?? "",
+  };
+}
+
+function profileInputFromDraft(draft: ProfileDraft): UpdateOrganizationSecurityProfileInput {
+  return {
+    sector: draft.sector || null,
+    employeeBand: draft.employeeBand || null,
+    tools: draft.tools,
+    itSupport: draft.itSupport || null,
+    concerns: draft.concerns,
+    cbwStatus: draft.cbwStatus || null,
+    crownJewels: draft.crownJewels.trim() || null,
+  };
+}
+
+function selectValue(value: string): string {
+  return value || "none";
+}
+
 function statusLabel(t: (key: MessageKey) => string, status: ChecklistStatus): string {
   return t(`status.${status}` as MessageKey);
 }
@@ -43,17 +116,23 @@ export function ChecklistPanel({ organizationId }: { organizationId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyItem, setBusyItem] = useState<string | null>(null);
+  const [profileDraft, setProfileDraft] = useState<ProfileDraft>(() =>
+    draftFromProfile(null),
+  );
+  const [profileSaved, setProfileSaved] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
     setActionError(null);
+    setProfileSaved(false);
     api
       .getChecklist(organizationId)
       .then((next) => {
         if (cancelled) return;
         setChecklist(next);
+        setProfileDraft(draftFromProfile(next.profile ?? null));
         setNoteDrafts(
           Object.fromEntries(
             next.sections.flatMap((section) =>
@@ -97,9 +176,39 @@ export function ChecklistPanel({ organizationId }: { organizationId: string }) {
                 item.item_id === updated.item_id ? updated : item,
               ),
             })),
+            suggested_focus: (current.suggested_focus ?? []).filter(
+              (focus) =>
+                focus.item_id !== updated.item_id ||
+                !(updated.status === "done" || updated.status === "not_applicable"),
+            ),
           }
         : current,
     );
+  }
+
+  function updateProfileDraft(patch: Partial<ProfileDraft>) {
+    setProfileDraft((current) => ({ ...current, ...patch }));
+    setProfileSaved(false);
+  }
+
+  async function saveProfile() {
+    if (!checklist?.canManage) return;
+    setActionError(null);
+    setProfileSaved(false);
+    setBusyItem("profile");
+    try {
+      const updated = await api.updateChecklistProfile(
+        organizationId,
+        profileInputFromDraft(profileDraft),
+      );
+      setChecklist(updated);
+      setProfileDraft(draftFromProfile(updated.profile ?? null));
+      setProfileSaved(true);
+    } catch (err) {
+      setActionError(errorMessage(err));
+    } finally {
+      setBusyItem(null);
+    }
   }
 
   async function changeStatus(item: SecurityChecklistItem, status: ChecklistStatus) {
@@ -202,6 +311,282 @@ export function ChecklistPanel({ organizationId }: { organizationId: string }) {
               )}
             </div>
 
+            {(checklist.suggested_focus ?? []).length > 0 && (
+              <div className="mb-4 rounded-xl border border-[#e8c26a] bg-[var(--hb-wax)]/50 p-4">
+                <h3 className="font-heading text-base font-semibold">
+                  {t("checklist.suggestedTitle")}
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t("checklist.suggestedDesc")}
+                </p>
+                <ul className="mt-3 flex flex-col gap-2">
+                  {(checklist.suggested_focus ?? []).map((focus) => (
+                    <li
+                      key={focus.item_id}
+                      className="rounded-lg border border-border bg-card p-3"
+                    >
+                      <strong className="text-sm font-semibold">
+                        {t(`checklist.item.${focus.item_id}.title` as MessageKey)}
+                      </strong>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {focus.reason_codes
+                          .map((code) => t(`checklist.reason.${code}` as MessageKey))
+                          .join(" · ")}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="print-hide mb-4 rounded-xl border border-border bg-background p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-heading text-base font-semibold">
+                    {t("checklist.profile.title")}
+                  </h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t("checklist.profile.desc")}
+                  </p>
+                </div>
+                {checklist.canManage && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busyItem !== null}
+                    onClick={() => void saveProfile()}
+                  >
+                    {busyItem === "profile" && <Spinner />}
+                    {busyItem === "profile"
+                      ? t("checklist.profile.saving")
+                      : t("checklist.profile.save")}
+                  </Button>
+                )}
+              </div>
+              {profileSaved && (
+                <p
+                  className="mt-3 text-sm font-medium text-[var(--hb-success)]"
+                  role="status"
+                >
+                  {t("checklist.profile.saved")}
+                </p>
+              )}
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="checklist-profile-sector">{t("checklist.profile.sector")}</Label>
+                  <Select
+                    value={selectValue(profileDraft.sector)}
+                    onValueChange={(value) =>
+                      updateProfileDraft({ sector: value === "none" ? "" : value })
+                    }
+                    disabled={!checklist.canManage}
+                  >
+                    <SelectTrigger id="checklist-profile-sector" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t("checklist.profile.notSelected")}</SelectItem>
+                      {PROFILE_SECTORS.map((sector) => (
+                        <SelectItem key={sector} value={sector}>
+                          {t(`checklist.profile.sector.${sector}` as MessageKey)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="checklist-profile-employees">
+                    {t("checklist.profile.employeeBand")}
+                  </Label>
+                  <Select
+                    value={selectValue(profileDraft.employeeBand)}
+                    onValueChange={(value) =>
+                      updateProfileDraft({ employeeBand: value === "none" ? "" : value })
+                    }
+                    disabled={!checklist.canManage}
+                  >
+                    <SelectTrigger id="checklist-profile-employees" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t("checklist.profile.notSelected")}</SelectItem>
+                      {PROFILE_EMPLOYEE_BANDS.map((band) => (
+                        <SelectItem key={band} value={band}>
+                          {t(`checklist.profile.employee.${band}` as MessageKey)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="checklist-profile-it">{t("checklist.profile.itSupport")}</Label>
+                  <Select
+                    value={selectValue(profileDraft.itSupport)}
+                    onValueChange={(value) =>
+                      updateProfileDraft({ itSupport: value === "none" ? "" : value })
+                    }
+                    disabled={!checklist.canManage}
+                  >
+                    <SelectTrigger id="checklist-profile-it" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t("checklist.profile.notSelected")}</SelectItem>
+                      {PROFILE_IT_SUPPORT.map((support) => (
+                        <SelectItem key={support} value={support}>
+                          {t(`checklist.profile.itSupport.${support}` as MessageKey)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="checklist-profile-cbw">{t("checklist.profile.cbwStatus")}</Label>
+                  <Select
+                    value={selectValue(profileDraft.cbwStatus)}
+                    onValueChange={(value) =>
+                      updateProfileDraft({ cbwStatus: value === "none" ? "" : value })
+                    }
+                    disabled={!checklist.canManage}
+                  >
+                    <SelectTrigger id="checklist-profile-cbw" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t("checklist.profile.notSelected")}</SelectItem>
+                      {PROFILE_CBW_STATUS.map((status) => (
+                        <SelectItem key={status} value={status}>
+                          {t(`checklist.profile.cbw.${status}` as MessageKey)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    {t("checklist.profile.cbwHelp")}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <fieldset>
+                  <legend className="text-sm font-medium">
+                    {t("checklist.profile.tools")}
+                  </legend>
+                  <p className="text-xs text-muted-foreground">
+                    {t("checklist.profile.toolsHint")}
+                  </p>
+                  <div className="mt-2 grid gap-2">
+                    {PROFILE_TOOLS.map((tool) => (
+                      <div key={tool} className="flex items-center gap-2">
+                        <Checkbox
+                          id={`checklist-profile-tool-${tool}`}
+                          checked={profileDraft.tools.includes(tool)}
+                          disabled={!checklist.canManage}
+                          onCheckedChange={(checked) =>
+                            updateProfileDraft({
+                              tools: checked
+                                ? [...new Set([...profileDraft.tools, tool])]
+                                : profileDraft.tools.filter((value) => value !== tool),
+                            })
+                          }
+                        />
+                        <Label
+                          htmlFor={`checklist-profile-tool-${tool}`}
+                          className="font-normal"
+                        >
+                          {t(`checklist.profile.tool.${tool}` as MessageKey)}
+                        </Label>
+                      </div>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend className="text-sm font-medium">
+                    {t("checklist.profile.concerns")}
+                  </legend>
+                  <p className="text-xs text-muted-foreground">
+                    {t("checklist.profile.concernsHint")}
+                  </p>
+                  <div className="mt-2 grid gap-2">
+                    {PROFILE_CONCERNS.map((concern) => (
+                      <div key={concern} className="flex items-center gap-2">
+                        <Checkbox
+                          id={`checklist-profile-concern-${concern}`}
+                          checked={profileDraft.concerns.includes(concern)}
+                          disabled={!checklist.canManage}
+                          onCheckedChange={(checked) =>
+                            updateProfileDraft({
+                              concerns: checked
+                                ? [...new Set([...profileDraft.concerns, concern])]
+                                : profileDraft.concerns.filter((value) => value !== concern),
+                            })
+                          }
+                        />
+                        <Label
+                          htmlFor={`checklist-profile-concern-${concern}`}
+                          className="font-normal"
+                        >
+                          {t(`checklist.profile.concern.${concern}` as MessageKey)}
+                        </Label>
+                      </div>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+
+              <div className="mt-4 grid gap-1.5">
+                <Label htmlFor="checklist-profile-crown-jewels">
+                  {t("checklist.profile.crownJewels")}
+                </Label>
+                <Textarea
+                  id="checklist-profile-crown-jewels"
+                  rows={2}
+                  className="bg-card text-sm"
+                  placeholder={t("checklist.profile.crownJewelsPlaceholder")}
+                  value={profileDraft.crownJewels}
+                  disabled={!checklist.canManage}
+                  onChange={(event) =>
+                    updateProfileDraft({ crownJewels: event.target.value })
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="mb-4 rounded-xl border border-border bg-background p-4 text-xs text-muted-foreground">
+              <p className="text-sm font-medium text-foreground">
+                {t("checklist.sourcesTitle")}
+              </p>
+              <p className="mt-1">{t("checklist.sourcesNote")}</p>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                <a
+                  href="https://www.ncsc.nl/basisprincipes"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-foreground"
+                >
+                  {t("checklist.sourceNcsc")}
+                </a>
+                <a
+                  href="https://www.ncsc.nl/cyberbeveiligingswet-nis2/zorgplicht"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-foreground"
+                >
+                  {t("checklist.sourceCbw")}
+                </a>
+                <a
+                  href="https://www.cisecurity.org/controls/v8-1"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-foreground"
+                >
+                  {t("checklist.sourceCis")}
+                </a>
+              </div>
+              <p className="mt-2">{t("checklist.trademark")}</p>
+            </div>
+
             <div className="flex flex-col gap-4">
               {checklist.sections.map((section) => {
                 const sectionHandled = section.items.filter(
@@ -278,6 +663,12 @@ export function ChecklistPanel({ organizationId }: { organizationId: string }) {
                               </Select>
                             </div>
                             <p className="mt-2 text-sm">{t(howKey)}</p>
+                            {(item.references ?? []).length > 0 && (
+                              <p className="mt-2 text-xs text-muted-foreground">
+                                <span className="font-medium">{t("checklist.basedOn")}:</span>{" "}
+                                {(item.references ?? []).join(" · ")}
+                              </p>
+                            )}
                             <div className="mt-3 grid gap-1.5">
                               <Label
                                 htmlFor={`checklist-note-${item.item_id}`}

@@ -23,6 +23,14 @@ export function registerChecklistRoutes(app: FastifyInstance): void {
     return reply.send(checklist);
   });
 
+  // Update the optional organization profile used for deterministic checklist focus (owner/admin).
+  app.patch("/api/checklist/profile", async (request, reply) => {
+    const actor = await requireTenantActor(app, request);
+    const checklist = await app.securityChecklistService.updateProfile(actor, request.body);
+    reply.header("cache-control", "no-store");
+    return reply.send(checklist);
+  });
+
   // Update one checklist item's status or note (owner/admin).
   app.patch("/api/checklist/:itemId", async (request, reply) => {
     const actor = await requireTenantActor(app, request);

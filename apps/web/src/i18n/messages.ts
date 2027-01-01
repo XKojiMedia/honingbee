@@ -198,8 +198,17 @@ export const messages = {
     "checklist.description":
       "A practical checklist of security basics for your organization. Answers are self-assessed and stored only for this organization.",
     "checklist.selfAttested": "Self-assessed",
+    "checklist.basedOn": "Based on",
     "checklist.disclaimer":
-      "This checklist is a self-assessment, not a certification or audit report.",
+      "This checklist is a self-assessment, not a certification or audit report. It is aligned with the NCSC basic principles, Cbw care-duty topics and CIS Controls v8.1, but does not cover every safeguard.",
+    "checklist.sourcesTitle": "Sources and scope",
+    "checklist.sourcesNote":
+      "Mapped by Honingbee to public frameworks to give structure and credibility. This is not an official NCSC or CIS tool, and completing it does not make your organization compliant or certified.",
+    "checklist.sourceNcsc": "NCSC five basic principles",
+    "checklist.sourceCbw": "Cyberbeveiligingswet care duty (NIS2)",
+    "checklist.sourceCis": "CIS Controls v8.1",
+    "checklist.trademark":
+      "CIS® is a registered trademark of Center for Internet Security, Inc. Framework names are used for reference only; no endorsement is implied.",
     "checklist.readOnly": "You have read-only access to this checklist.",
     "checklist.progress": "{{done}} of {{total}} handled",
     "checklist.notApplicable": "{{count}} not applicable",
@@ -213,6 +222,106 @@ export const messages = {
     "checklist.noteFor": "Note or evidence for {{item}}",
     "checklist.saveNoteFor": "Save note for {{item}}",
     "checklist.updated": "Updated {{date}}",
+    "checklist.profile.title": "Tell us about your organization (optional)",
+    "checklist.profile.desc":
+      "Used only to suggest which checklist items to tackle first. Answers are self-declared and can be changed anytime.",
+    "checklist.profile.sector": "Sector",
+    "checklist.profile.employeeBand": "Number of employees",
+    "checklist.profile.tools": "Tools you use",
+    "checklist.profile.toolsHint": "Select all that apply.",
+    "checklist.profile.itSupport": "IT support",
+    "checklist.profile.concerns": "Main concerns",
+    "checklist.profile.concernsHint": "Optional. Select what worries you most.",
+    "checklist.profile.cbwStatus": "Cyberbeveiligingswet (NIS2)",
+    "checklist.profile.cbwHelp":
+      "Not sure? Check the NCSC scope tool before answering. This checklist is not a compliance assessment.",
+    "checklist.profile.crownJewels": "Most important data or systems (optional)",
+    "checklist.profile.crownJewelsPlaceholder":
+      "For example: customer database, webshop, Microsoft 365 mail",
+    "checklist.profile.save": "Save profile",
+    "checklist.profile.saving": "Saving…",
+    "checklist.profile.saved": "Profile saved.",
+    "checklist.profile.notSelected": "Not selected",
+    "checklist.profile.unsure": "Not sure",
+    "checklist.profile.sector.technology": "Technology",
+    "checklist.profile.sector.professional_services": "Professional services",
+    "checklist.profile.sector.retail_ecommerce": "Retail or e-commerce",
+    "checklist.profile.sector.healthcare": "Healthcare",
+    "checklist.profile.sector.manufacturing": "Manufacturing",
+    "checklist.profile.sector.construction": "Construction",
+    "checklist.profile.sector.hospitality": "Hospitality",
+    "checklist.profile.sector.education": "Education",
+    "checklist.profile.sector.financial": "Finance or insurance",
+    "checklist.profile.sector.transport_logistics": "Transport or logistics",
+    "checklist.profile.sector.other": "Other",
+    "checklist.profile.sector.unsure": "Not sure",
+    "checklist.profile.employee.1-9": "1–9",
+    "checklist.profile.employee.10-49": "10–49",
+    "checklist.profile.employee.50-249": "50–249",
+    "checklist.profile.employee.250+": "250 or more",
+    "checklist.profile.employee.unsure": "Not sure",
+    "checklist.profile.tool.microsoft_365": "Microsoft 365",
+    "checklist.profile.tool.google_workspace": "Google Workspace",
+    "checklist.profile.tool.aws": "AWS",
+    "checklist.profile.tool.website_or_shop": "Website or webshop",
+    "checklist.profile.tool.remote_work_byod": "Remote work or own devices",
+    "checklist.profile.itSupport.in_house": "In-house IT",
+    "checklist.profile.itSupport.it_supplier": "External IT supplier or MSP",
+    "checklist.profile.itSupport.none": "No IT support",
+    "checklist.profile.itSupport.unsure": "Not sure",
+    "checklist.profile.concern.phishing": "Phishing and fake email",
+    "checklist.profile.concern.stolen_credentials": "Stolen passwords or keys",
+    "checklist.profile.concern.ransomware_backups": "Ransomware and backups",
+    "checklist.profile.concern.website_takeover": "Website takeover",
+    "checklist.profile.concern.lost_devices": "Lost or stolen devices",
+    "checklist.profile.cbw.in_scope": "Yes, or we think so",
+    "checklist.profile.cbw.not_in_scope": "No",
+    "checklist.profile.cbw.unsure": "Not sure",
+    "checklist.suggestedTitle": "Suggested focus next",
+    "checklist.suggestedDesc":
+      "Based on your answers, these items may be most useful to tackle first. All checklist items remain available.",
+    "checklist.reason.uses_microsoft_365": "You use Microsoft 365",
+    "checklist.reason.uses_google_workspace": "You use Google Workspace",
+    "checklist.reason.uses_aws": "You use AWS",
+    "checklist.reason.has_website_or_shop": "You have a website or webshop",
+    "checklist.reason.remote_work_byod": "People work remotely or use their own devices",
+    "checklist.reason.no_it_support": "You have no IT support",
+    "checklist.reason.uses_it_supplier": "You work with an IT supplier",
+    "checklist.reason.concern_phishing": "Phishing is a concern for you",
+    "checklist.reason.concern_stolen_credentials":
+      "Stolen credentials are a concern for you",
+    "checklist.reason.concern_ransomware_backups":
+      "Ransomware or backups are a concern for you",
+    "checklist.reason.concern_website_takeover":
+      "Website takeover is a concern for you",
+    "checklist.reason.concern_lost_devices": "Lost devices are a concern for you",
+    "checklist.reason.cbw_may_apply":
+      "The Cyberbeveiligingswet may apply to your organization",
+    "checklist.section.assets.title": "Assets and risks",
+    "checklist.section.assets.desc":
+      "Know what you have, what matters most and what could go wrong.",
+    "checklist.item.assets-inventory.title":
+      "Keep a list of devices, software and key systems",
+    "checklist.item.assets-inventory.why":
+      "You cannot protect assets you do not know exist.",
+    "checklist.item.assets-inventory.how":
+      "Keep a simple list of laptops, phones, servers, cloud accounts, websites and main software, including who owns each item. Update it when something changes.",
+    "checklist.item.assets-crown-jewels.title": "Know your most important data and systems",
+    "checklist.item.assets-crown-jewels.why":
+      "Focus first on the information and systems your business cannot run without.",
+    "checklist.item.assets-crown-jewels.how":
+      "Identify your crown jewels (for example customer data, finance, email, source code or production systems) and note where they are stored and who can access them.",
+    "checklist.item.assets-risk-review.title":
+      "Review risks and supplier dependencies every year",
+    "checklist.item.assets-risk-review.why":
+      "New tools, suppliers and ways of working change your risks.",
+    "checklist.item.assets-risk-review.how":
+      "At least once a year, review what could disrupt or expose your key systems, including your IT supplier, hosting and software vendors, and record what you will improve.",
+    "checklist.item.assets-data-retention.title": "Delete data you no longer need",
+    "checklist.item.assets-data-retention.why":
+      "Keeping old data longer than necessary increases the impact of a leak.",
+    "checklist.item.assets-data-retention.how":
+      "Agree how long you keep customer, finance and HR data, delete what is no longer needed, and remove old backups or exports on a schedule.",
     "checklist.section.accounts.title": "Accounts and sign-in",
     "checklist.section.accounts.desc":
       "Protect the accounts that unlock email, files and cloud tools.",
@@ -260,6 +369,24 @@ export const messages = {
       "Routine work with admin rights makes malware and mistakes more damaging.",
     "checklist.item.devices-admin.how":
       "Have people work in a standard user account and create a separate local admin account with a strong password for installing software.",
+    "checklist.item.devices-default-settings.title":
+      "Change default passwords and switch off unused features",
+    "checklist.item.devices-default-settings.why":
+      "Default settings and passwords are an easy way in.",
+    "checklist.item.devices-default-settings.how":
+      "Change default passwords on routers, printers, cameras and other internet-connected devices, disable services you do not use, and apply secure settings before connecting a device.",
+    "checklist.item.devices-supported-software.title":
+      "Only use supported software and browsers",
+    "checklist.item.devices-supported-software.why":
+      "Older software stops receiving security fixes.",
+    "checklist.item.devices-supported-software.how":
+      "Check that operating systems, browsers and key apps still receive vendor updates, remove unsupported or unused software, and replace end-of-life systems.",
+    "checklist.item.network-firewall.title":
+      "Protect your network with a firewall and secure remote access",
+    "checklist.item.network-firewall.why":
+      "Systems exposed directly to the internet are found and attacked quickly.",
+    "checklist.item.network-firewall.how":
+      "Keep a firewall between your office network and the internet, require MFA for remote access or VPN, and keep routers, firewalls and VPN software updated.",
     "checklist.section.backups.title": "Backups",
     "checklist.section.backups.desc":
       "Make sure you can get your data back after ransomware, theft or a mistake.",
@@ -301,6 +428,20 @@ export const messages = {
       "Invoice fraud often arrives from a real-looking email with changed bank details.",
     "checklist.item.email-payment.how":
       "Require a phone call to a known number before changing bank details or paying an urgent invoice, and separate who approves payments from who can change bank data.",
+    "checklist.section.people.title": "People",
+    "checklist.section.people.desc":
+      "Help people recognise risks and make the safe choice easy.",
+    "checklist.item.people-awareness.title": "Give everyone simple security training",
+    "checklist.item.people-awareness.why":
+      "Most incidents involve a person clicking, approving or sharing something.",
+    "checklist.item.people-awareness.how":
+      "Share short, practical guidance on phishing, payment fraud, passwords and reporting incidents when people join and at least once a year. Keep it short and relevant to their work.",
+    "checklist.item.people-data-handling.title":
+      "Agree how company data and devices are used",
+    "checklist.item.people-data-handling.why":
+      "Clear rules prevent accidental leaks and unsafe habits.",
+    "checklist.item.people-data-handling.how":
+      "Write down simple agreements for storing company files, using personal devices, sharing data with suppliers and handling lost devices, and make sure everyone can find them.",
     "checklist.section.access.title": "Access",
     "checklist.section.access.desc":
       "Know who has access and give no more rights than needed.",
@@ -349,6 +490,11 @@ export const messages = {
       "Create a decoy in Honingbee, plant its AWS key in a repo, config or secret store, and connect Slack or Discord alerts to a channel your team watches.",
     "checklist.section.incident.title": "Incidents",
     "checklist.section.incident.desc": "Prepare what to do when something goes wrong.",
+    "checklist.item.incident-plan.title": "Write a short incident response plan",
+    "checklist.item.incident-plan.why":
+      "A simple plan helps you act quickly instead of deciding from scratch under pressure.",
+    "checklist.item.incident-plan.how":
+      "Write one page covering who leads, how to contain a device or account, who to call and how to communicate. Keep a copy offline and review it annually.",
     "checklist.item.incident-contacts.title": "Know who to call",
     "checklist.item.incident-contacts.why":
       "When an incident happens, you do not want to search for phone numbers.",
@@ -660,8 +806,17 @@ export const messages = {
     "checklist.description":
       "Een praktische checklist met beveiligingsbasis voor je organisatie. De antwoorden zijn zelf beoordeeld en worden alleen voor deze organisatie opgeslagen.",
     "checklist.selfAttested": "Zelf beoordeeld",
+    "checklist.basedOn": "Gebaseerd op",
     "checklist.disclaimer":
-      "Deze checklist is een zelfbeoordeling, geen certificering of auditrapport.",
+      "Deze checklist is een zelfbeoordeling, geen certificering of auditrapport. Hij sluit aan op de NCSC-basisprincipes, de zorgplichtonderwerpen van de Cbw en CIS Controls v8.1, maar dekt niet elke maatregel.",
+    "checklist.sourcesTitle": "Bronnen en reikwijdte",
+    "checklist.sourcesNote":
+      "Door Honingbee gekoppeld aan publieke frameworks om structuur en geloofwaardigheid te geven. Dit is geen officieel NCSC- of CIS-instrument en het invullen maakt je organisatie niet compliant of gecertificeerd.",
+    "checklist.sourceNcsc": "NCSC vijf basisprincipes",
+    "checklist.sourceCbw": "Cyberbeveiligingswet zorgplicht (NIS2)",
+    "checklist.sourceCis": "CIS Controls v8.1",
+    "checklist.trademark":
+      "CIS® is een geregistreerd handelsmerk van Center for Internet Security, Inc. Frameworksnamen worden alleen ter verwijzing gebruikt; er is geen goedkeuring of samenwerking geïmpliceerd.",
     "checklist.readOnly": "Je hebt alleen-lezen toegang tot deze checklist.",
     "checklist.progress": "{{done}} van {{total}} afgehandeld",
     "checklist.notApplicable": "{{count}} niet van toepassing",
@@ -675,6 +830,112 @@ export const messages = {
     "checklist.noteFor": "Notitie of bewijs voor {{item}}",
     "checklist.saveNoteFor": "Notitie opslaan voor {{item}}",
     "checklist.updated": "Bijgewerkt {{date}}",
+    "checklist.profile.title": "Vertel iets over je organisatie (optioneel)",
+    "checklist.profile.desc":
+      "Wordt alleen gebruikt om te adviseren welke checklistitems je het eerst kunt oppakken. Antwoorden zijn zelf verklaard en kun je altijd wijzigen.",
+    "checklist.profile.sector": "Sector",
+    "checklist.profile.employeeBand": "Aantal medewerkers",
+    "checklist.profile.tools": "Tools die je gebruikt",
+    "checklist.profile.toolsHint": "Selecteer alles wat van toepassing is.",
+    "checklist.profile.itSupport": "IT-ondersteuning",
+    "checklist.profile.concerns": "Belangrijkste zorgen",
+    "checklist.profile.concernsHint": "Optioneel. Selecteer waar je je het meeste zorgen over maakt.",
+    "checklist.profile.cbwStatus": "Cyberbeveiligingswet (NIS2)",
+    "checklist.profile.cbwHelp":
+      "Twijfel je? Controleer eerst de NCSC-scopetool voordat je antwoordt. Deze checklist is geen compliance-beoordeling.",
+    "checklist.profile.crownJewels": "Belangrijkste gegevens of systemen (optioneel)",
+    "checklist.profile.crownJewelsPlaceholder":
+      "Bijv. klantdatabase, webshop, Microsoft 365-mail",
+    "checklist.profile.save": "Profiel opslaan",
+    "checklist.profile.saving": "Opslaan…",
+    "checklist.profile.saved": "Profiel opgeslagen.",
+    "checklist.profile.notSelected": "Niet gekozen",
+    "checklist.profile.unsure": "Weet ik niet",
+    "checklist.profile.sector.technology": "Technologie",
+    "checklist.profile.sector.professional_services": "Zakelijke dienstverlening",
+    "checklist.profile.sector.retail_ecommerce": "Retail of e-commerce",
+    "checklist.profile.sector.healthcare": "Zorg",
+    "checklist.profile.sector.manufacturing": "Productie",
+    "checklist.profile.sector.construction": "Bouw",
+    "checklist.profile.sector.hospitality": "Horeca",
+    "checklist.profile.sector.education": "Onderwijs",
+    "checklist.profile.sector.financial": "Financiën of verzekeringen",
+    "checklist.profile.sector.transport_logistics": "Transport of logistiek",
+    "checklist.profile.sector.other": "Overig",
+    "checklist.profile.sector.unsure": "Weet ik niet",
+    "checklist.profile.employee.1-9": "1–9",
+    "checklist.profile.employee.10-49": "10–49",
+    "checklist.profile.employee.50-249": "50–249",
+    "checklist.profile.employee.250+": "250 of meer",
+    "checklist.profile.employee.unsure": "Weet ik niet",
+    "checklist.profile.tool.microsoft_365": "Microsoft 365",
+    "checklist.profile.tool.google_workspace": "Google Workspace",
+    "checklist.profile.tool.aws": "AWS",
+    "checklist.profile.tool.website_or_shop": "Website of webshop",
+    "checklist.profile.tool.remote_work_byod": "Thuiswerken of eigen apparaten",
+    "checklist.profile.itSupport.in_house": "IT in eigen huis",
+    "checklist.profile.itSupport.it_supplier": "Externe IT-leverancier of MSP",
+    "checklist.profile.itSupport.none": "Geen IT-ondersteuning",
+    "checklist.profile.itSupport.unsure": "Weet ik niet",
+    "checklist.profile.concern.phishing": "Phishing en nep-e-mail",
+    "checklist.profile.concern.stolen_credentials":
+      "Gestolen wachtwoorden of sleutels",
+    "checklist.profile.concern.ransomware_backups": "Ransomware en back-ups",
+    "checklist.profile.concern.website_takeover": "Overname van je website",
+    "checklist.profile.concern.lost_devices":
+      "Kwijtgeraakte of gestolen apparaten",
+    "checklist.profile.cbw.in_scope": "Ja, of dat denken we",
+    "checklist.profile.cbw.not_in_scope": "Nee",
+    "checklist.profile.cbw.unsure": "Weet ik niet",
+    "checklist.suggestedTitle": "Voorgestelde focus",
+    "checklist.suggestedDesc":
+      "Op basis van je antwoorden zijn deze items misschien het nuttigst om als eerste op te pakken. Alle checklistitems blijven beschikbaar.",
+    "checklist.reason.uses_microsoft_365": "Je gebruikt Microsoft 365",
+    "checklist.reason.uses_google_workspace": "Je gebruikt Google Workspace",
+    "checklist.reason.uses_aws": "Je gebruikt AWS",
+    "checklist.reason.has_website_or_shop": "Je hebt een website of webshop",
+    "checklist.reason.remote_work_byod":
+      "Er wordt thuisgewerkt of met eigen apparaten gewerkt",
+    "checklist.reason.no_it_support": "Je hebt geen IT-ondersteuning",
+    "checklist.reason.uses_it_supplier": "Je werkt met een IT-leverancier",
+    "checklist.reason.concern_phishing": "Phishing is een zorg voor je",
+    "checklist.reason.concern_stolen_credentials":
+      "Gestolen inloggegevens zijn een zorg voor je",
+    "checklist.reason.concern_ransomware_backups":
+      "Ransomware of back-ups zijn een zorg voor je",
+    "checklist.reason.concern_website_takeover":
+      "Overname van je website is een zorg voor je",
+    "checklist.reason.concern_lost_devices":
+      "Kwijtgeraakte apparaten zijn een zorg voor je",
+    "checklist.reason.cbw_may_apply":
+      "De Cyberbeveiligingswet kan op je organisatie van toepassing zijn",
+    "checklist.section.assets.title": "Assets en risico's",
+    "checklist.section.assets.desc":
+      "Weet wat je hebt, wat het belangrijkst is en wat er mis kan gaan.",
+    "checklist.item.assets-inventory.title":
+      "Houd een lijst bij van apparaten, software en belangrijke systemen",
+    "checklist.item.assets-inventory.why":
+      "Je kunt geen assets beschermen waarvan je niet weet dat ze bestaan.",
+    "checklist.item.assets-inventory.how":
+      "Houd een eenvoudige lijst bij van laptops, telefoons, servers, cloudaccounts, websites en belangrijke software, met per item een eigenaar. Werk de lijst bij als er iets verandert.",
+    "checklist.item.assets-crown-jewels.title":
+      "Ken je belangrijkste gegevens en systemen",
+    "checklist.item.assets-crown-jewels.why":
+      "Richt je als eerste op de informatie en systemen zonder welke je bedrijf niet kan werken.",
+    "checklist.item.assets-crown-jewels.how":
+      "Bepaal je kroonjuwelen (bijvoorbeeld klantgegevens, financiën, e-mail, broncode of productiesystemen) en noteer waar ze staan en wie er toegang toe heeft.",
+    "checklist.item.assets-risk-review.title":
+      "Beoordeel elk jaar je risico's en leveranciersafhankelijkheden",
+    "checklist.item.assets-risk-review.why":
+      "Nieuwe tools, leveranciers en manieren van werken veranderen je risico's.",
+    "checklist.item.assets-risk-review.how":
+      "Loop minstens één keer per jaar na wat je belangrijke systemen kan verstoren of blootleggen, inclusief je IT-leverancier, hosting en softwareleveranciers, en noteer wat je gaat verbeteren.",
+    "checklist.item.assets-data-retention.title":
+      "Verwijder gegevens die je niet meer nodig hebt",
+    "checklist.item.assets-data-retention.why":
+      "Oude gegevens langer bewaren dan nodig vergroot de impact van een datalek.",
+    "checklist.item.assets-data-retention.how":
+      "Spreek af hoe lang je klant-, financiële en HR-gegevens bewaart, verwijder wat niet meer nodig is en ruim oude back-ups of exports volgens een schema op.",
     "checklist.section.accounts.title": "Accounts en aanmelden",
     "checklist.section.accounts.desc":
       "Bescherm de accounts waarmee je e-mail, bestanden en cloudtools opent.",
@@ -723,6 +984,24 @@ export const messages = {
       "Dagelijks werken met beheerrechten maakt malware en fouten schadelijker.",
     "checklist.item.devices-admin.how":
       "Laat mensen werken in een standaard gebruikersaccount en maak een apart lokaal beheeraccount met een sterk wachtwoord voor het installeren van software.",
+    "checklist.item.devices-default-settings.title":
+      "Wijzig standaardwachtwoorden en zet ongebruikte functies uit",
+    "checklist.item.devices-default-settings.why":
+      "Standaardinstellingen en -wachtwoorden zijn een makkelijke ingang.",
+    "checklist.item.devices-default-settings.how":
+      "Wijzig standaardwachtwoorden op routers, printers, camera's en andere apparaten met internet, schakel diensten uit die je niet gebruikt en pas veilige instellingen toe voordat je een apparaat aansluit.",
+    "checklist.item.devices-supported-software.title":
+      "Gebruik alleen ondersteunde software en browsers",
+    "checklist.item.devices-supported-software.why":
+      "Oudere software krijgt geen beveiligingsupdates meer.",
+    "checklist.item.devices-supported-software.how":
+      "Controleer dat besturingssystemen, browsers en belangrijke apps nog updates krijgen, verwijder ongebruikte of niet-ondersteunde software en vervang systemen die aan het einde van hun levensduur zijn.",
+    "checklist.item.network-firewall.title":
+      "Bescherm je netwerk met een firewall en veilige toegang op afstand",
+    "checklist.item.network-firewall.why":
+      "Systemen die direct openstaan op internet worden snel gevonden en aangevallen.",
+    "checklist.item.network-firewall.how":
+      "Houd een firewall tussen je kantoornetwerk en internet, eis MFA voor toegang op afstand of VPN en houd routers, firewalls en VPN-software bijgewerkt.",
     "checklist.section.backups.title": "Back-ups",
     "checklist.section.backups.desc":
       "Zorg dat je je gegevens terug kunt halen na ransomware, diefstal of een vergissing.",
@@ -764,6 +1043,21 @@ export const messages = {
       "Factuurfraude komt vaak uit een echt lijkende e-mail met aangepaste bankgegevens.",
     "checklist.item.email-payment.how":
       "Bel altijd een bekend nummer voordat je bankgegevens wijzigt of een dringende factuur betaalt, en scheid wie betalingen goedkeurt van wie bankgegevens kan wijzigen.",
+    "checklist.section.people.title": "Mensen",
+    "checklist.section.people.desc":
+      "Help mensen risico's te herkennen en maak de veilige keuze makkelijk.",
+    "checklist.item.people-awareness.title":
+      "Geef iedereen korte, praktische beveiligingstraining",
+    "checklist.item.people-awareness.why":
+      "Bij de meeste incidenten klikt, keurt of deelt iemand iets.",
+    "checklist.item.people-awareness.how":
+      "Deel korte, praktische uitleg over phishing, factuurfraude, wachtwoorden en het melden van incidenten bij indiensttreding en minstens één keer per jaar. Houd het kort en relevant voor het werk.",
+    "checklist.item.people-data-handling.title":
+      "Spreek af hoe je met bedrijfsgegevens en apparaten omgaat",
+    "checklist.item.people-data-handling.why":
+      "Duidelijke afspraken voorkomen ongelukken en onveilige gewoontes.",
+    "checklist.item.people-data-handling.how":
+      "Leg kort vast hoe je bedrijfsbestanden opslaat, of persoonlijke apparaten mogen worden gebruikt, hoe je gegevens deelt met leveranciers en wat je doet bij een verloren apparaat. Zorg dat iedereen het kan vinden.",
     "checklist.section.access.title": "Toegang",
     "checklist.section.access.desc":
       "Houd bij wie toegang heeft en geef niet meer rechten dan nodig.",
@@ -813,6 +1107,11 @@ export const messages = {
     "checklist.section.incident.title": "Incidenten",
     "checklist.section.incident.desc":
       "Bereid je voor op wat je doet als er iets misgaat.",
+    "checklist.item.incident-plan.title": "Schrijf een kort incidentresponsplan",
+    "checklist.item.incident-plan.why":
+      "Een eenvoudig plan helpt je snel te handelen in plaats van onder druk nog keuzes te moeten maken.",
+    "checklist.item.incident-plan.how":
+      "Schrijf één pagina over wie de leiding heeft, hoe je een apparaat of account isoleert, wie je belt en hoe je communiceert. Bewaar een kopie offline en loop het plan jaarlijks na.",
     "checklist.item.incident-contacts.title": "Weet wie je moet bellen",
     "checklist.item.incident-contacts.why":
       "Als er iets gebeurt, wil je niet naar telefoonnummers hoeven zoeken.",
