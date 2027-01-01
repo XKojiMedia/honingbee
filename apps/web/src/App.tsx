@@ -6,9 +6,27 @@ import {
   useListOrganizations,
   useSetActiveOrganization,
 } from "@better-auth-ui/react/plugins/organization";
-import { Shield } from "lucide-react";
+import {
+  Activity,
+  BellRing,
+  Building2,
+  ClipboardCheck,
+  CreditCard,
+  KeyRound,
+  Menu,
+  Shield,
+  SlidersHorizontal,
+  Users,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "./api";
 import { Auth } from "./components/auth/auth";
@@ -144,11 +162,17 @@ function Topbar({
   pathname,
   isPlatformAdmin,
   showOrganization = false,
+  showTopnav = true,
+  showOrganizationSwitcher = true,
+  onOpenMenu,
 }: {
   admin?: boolean;
   pathname: string;
   isPlatformAdmin: boolean;
   showOrganization?: boolean;
+  showTopnav?: boolean;
+  showOrganizationSwitcher?: boolean;
+  onOpenMenu?: () => void;
 }) {
   const { t } = useI18n();
   const adminLinks = isPlatformAdmin
@@ -162,30 +186,43 @@ function Topbar({
     : undefined;
 
   return (
-    <header className="topbar">
+    <header className={`topbar${showTopnav ? "" : " topbar-compact"}`}>
       <div className="topbar-left">
+        {onOpenMenu && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="workspace-menu-button"
+            aria-label={t("app.nav.menu")}
+            onClick={onOpenMenu}
+          >
+            <Menu />
+          </Button>
+        )}
         <AppLink href="/" className="brand" aria-label="Honingbee home">
           <img src="/brand/logo-horizontal.svg" alt="Honingbee" className="brand-logo" />
+          <img src="/brand/mark.svg" alt="" className="brand-mark" />
         </AppLink>
         {admin ? (
           isPlatformAdmin ? (
             <span className="muted small">{t("app.nav.admin")}</span>
           ) : null
-        ) : (
+        ) : showOrganizationSwitcher ? (
           <OrganizationSwitcher
             align="start"
             sideOffset={8}
             hidePersonal
             className="h-9 gap-2 rounded-lg px-2.5"
           />
-        )}
+        ) : null}
       </div>
       <div className="topbar-right">
         {admin ? (
           <Button variant="ghost" size="sm" asChild>
             <AppLink href="/">{t("app.nav.workspace")}</AppLink>
           </Button>
-        ) : (
+        ) : showTopnav ? (
           <nav className="topnav" aria-label="Primary">
             <AppLink
               href="/"
@@ -211,7 +248,7 @@ function Topbar({
               </AppLink>
             )}
           </nav>
-        )}
+        ) : null}
         <LanguageSwitcher />
         <UserButton
           size="icon"
@@ -246,6 +283,79 @@ function SignedOutApp({ route, pathname }: { route: Route; pathname: string }) {
   return <AuthPage segment={route.segment} />;
 }
 
+function WorkspaceOrganizationPanel() {
+  const { t } = useI18n();
+  return (
+    <div className="sidebar-panel">
+      <span className="sidebar-label">{t("app.nav.organization")}</span>
+      <OrganizationSwitcher
+        align="start"
+        sideOffset={8}
+        hidePersonal
+        className="workspace-org-switcher"
+      />
+    </div>
+  );
+}
+
+function WorkspaceNavigation({ onNavigate }: { onNavigate?: () => void }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <div className="sidebar-panel">
+        <span className="sidebar-label">{t("app.nav.workspace")}</span>
+        <TabsList className="workspace-tablist" aria-label={t("app.nav.workspace")}>
+          <TabsTrigger value="honeytokens">
+            <KeyRound />
+            {t("app.tab.decoys")}
+          </TabsTrigger>
+          <TabsTrigger value="events">
+            <Activity />
+            {t("app.tab.activity")}
+          </TabsTrigger>
+          <TabsTrigger value="notifications">
+            <BellRing />
+            {t("app.tab.notifications")}
+          </TabsTrigger>
+          <TabsTrigger value="checklist">
+            <ClipboardCheck />
+            {t("app.tab.checklist")}
+          </TabsTrigger>
+          <TabsTrigger value="plan">
+            <CreditCard />
+            {t("app.tab.plan")}
+          </TabsTrigger>
+        </TabsList>
+      </div>
+      <div className="sidebar-panel">
+        <span className="sidebar-label">{t("app.nav.manage")}</span>
+        <nav className="sidebar-links" aria-label={t("app.nav.manage")}>
+          <AppLink
+            href="/organization/people"
+            className="sidebar-link"
+            onClick={onNavigate}
+          >
+            <Users />
+            {t("app.nav.people")}
+          </AppLink>
+          <AppLink
+            href="/settings/organizations"
+            className="sidebar-link"
+            onClick={onNavigate}
+          >
+            <Building2 />
+            {t("app.organizations")}
+          </AppLink>
+          <AppLink href="/settings/account" className="sidebar-link" onClick={onNavigate}>
+            <SlidersHorizontal />
+            {t("app.nav.settings")}
+          </AppLink>
+        </nav>
+      </div>
+    </>
+  );
+}
+
 function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
   const { t } = useI18n();
   const { data: session } = useSession(authClient);
@@ -259,6 +369,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
   const [workspaceTab, setWorkspaceTab] = useState<
     "honeytokens" | "events" | "notifications" | "checklist" | "plan"
   >("honeytokens");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showCreateOrg, setShowCreateOrg] = useState(false);
   const autoSelectedOrgRef = useRef<string | null>(null);
 
@@ -303,6 +414,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
   const activeOrg = activeOrganization ?? organizations?.[0] ?? null;
   useEffect(() => {
     setWorkspaceTab("honeytokens");
+    setMobileMenuOpen(false);
   }, [activeOrg?.id]);
 
   if (route.kind === "auth") {
@@ -385,83 +497,99 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
   }
 
   return (
-    <div className="app-shell">
-      <Topbar pathname={pathname} isPlatformAdmin={isPlatformAdmin} showOrganization={!!activeOrg} />
-      <main className="content">
-        <ErrorBanner message={workspaceError} onDismiss={() => setWorkspaceError(null)} />
-        {organizationsPending ? (
-          <WorkspaceSkeleton />
-        ) : activeOrg ? (
-          <>
-            <div className="org-heading">
-              <div>
-                <h1>{activeOrg.name}</h1>
-                <span className="muted small">
-                  {t("app.signedInAs", { email: session?.user.email ?? "" })}
-                </span>
-              </div>
-              <div className="header-actions">
-                <Button variant="outline" size="sm" asChild>
-                  <AppLink href="/settings/organizations">{t("app.organizations")}</AppLink>
-                </Button>
-                <Button variant="outline" size="sm" asChild>
-                  <AppLink href="/organization/people">{t("app.peopleInvites")}</AppLink>
-                </Button>
-              </div>
-            </div>
-            <Tabs
-              value={workspaceTab}
-              onValueChange={(value) =>
-                setWorkspaceTab(
-                  value as "honeytokens" | "events" | "notifications" | "checklist" | "plan",
-                )
-              }
-              className="gap-4"
-            >
-              <TabsList className="print-hide">
-                <TabsTrigger value="honeytokens">{t("app.tab.decoys")}</TabsTrigger>
-                <TabsTrigger value="events">{t("app.tab.activity")}</TabsTrigger>
-                <TabsTrigger value="notifications">{t("app.tab.notifications")}</TabsTrigger>
-                <TabsTrigger value="checklist">{t("app.tab.checklist")}</TabsTrigger>
-                <TabsTrigger value="plan">{t("app.tab.plan")}</TabsTrigger>
-              </TabsList>
-              <TabsContent value="honeytokens" className="mt-0">
-                <HoneytokensPage key={activeOrg.id} organizationId={activeOrg.id} />
-              </TabsContent>
-              <TabsContent value="events" className="mt-0">
-                <EventsPanel key={`events-${activeOrg.id}`} organizationId={activeOrg.id} />
-              </TabsContent>
-              <TabsContent value="notifications" className="mt-0">
-                <NotificationsPanel
-                  key={`notifications-${activeOrg.id}`}
-                  organizationId={activeOrg.id}
-                />
-              </TabsContent>
-              <TabsContent value="checklist" className="mt-0">
-                <ChecklistPanel
-                  key={`checklist-${activeOrg.id}`}
-                  organizationId={activeOrg.id}
-                />
-              </TabsContent>
-              <TabsContent value="plan" className="mt-0">
-                <PlanPanel key={`plan-${activeOrg.id}`} organizationId={activeOrg.id} />
-              </TabsContent>
-            </Tabs>
-          </>
-        ) : (
-          <>
-            <div className="card narrow-card">
-              <h2>{t("app.createOrgTitle")}</h2>
-              <p className="muted">{t("app.createOrgDesc")}</p>
-              <Button type="button" onClick={() => setShowCreateOrg(true)}>
-                {t("app.createOrg")}
-              </Button>
-            </div>
-            <CreateOrganizationDialog open={showCreateOrg} onOpenChange={setShowCreateOrg} />
-          </>
-        )}
-      </main>
-    </div>
+    <Tabs
+      value={workspaceTab}
+      onValueChange={(value) => {
+        setWorkspaceTab(
+          value as "honeytokens" | "events" | "notifications" | "checklist" | "plan",
+        );
+        setMobileMenuOpen(false);
+      }}
+      orientation="vertical"
+      className="workspace-tabs-root"
+    >
+      <div className="app-shell">
+        <Topbar
+          pathname={pathname}
+          isPlatformAdmin={isPlatformAdmin}
+          showOrganization={!!activeOrg}
+          showTopnav={false}
+          showOrganizationSwitcher={false}
+          onOpenMenu={activeOrg ? () => setMobileMenuOpen(true) : undefined}
+        />
+        <div className="app-body">
+          {activeOrg && (
+            <aside className="workspace-sidebar">
+              <WorkspaceOrganizationPanel />
+              <WorkspaceNavigation />
+            </aside>
+          )}
+          {activeOrg && (
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <SheetContent side="left" className="workspace-sheet gap-0 p-0">
+                <SheetHeader className="workspace-sheet-header">
+                  <SheetTitle>{t("app.nav.menu")}</SheetTitle>
+                  <SheetDescription>{t("app.nav.menuDesc")}</SheetDescription>
+                </SheetHeader>
+                <div className="workspace-sheet-nav">
+                  <WorkspaceOrganizationPanel />
+                  <WorkspaceNavigation onNavigate={() => setMobileMenuOpen(false)} />
+                </div>
+              </SheetContent>
+            </Sheet>
+          )}
+          <main className="content workspace-content">
+            <ErrorBanner message={workspaceError} onDismiss={() => setWorkspaceError(null)} />
+            {organizationsPending ? (
+              <WorkspaceSkeleton />
+            ) : activeOrg ? (
+              <>
+                <div className="org-heading">
+                  <div>
+                    <h1>{activeOrg.name}</h1>
+                    <span className="muted small">
+                      {t("app.signedInAs", { email: session?.user.email ?? "" })}
+                    </span>
+                  </div>
+                </div>
+                <TabsContent value="honeytokens" className="mt-0">
+                  <HoneytokensPage key={activeOrg.id} organizationId={activeOrg.id} />
+                </TabsContent>
+                <TabsContent value="events" className="mt-0">
+                  <EventsPanel key={`events-${activeOrg.id}`} organizationId={activeOrg.id} />
+                </TabsContent>
+                <TabsContent value="notifications" className="mt-0">
+                  <NotificationsPanel
+                    key={`notifications-${activeOrg.id}`}
+                    organizationId={activeOrg.id}
+                  />
+                </TabsContent>
+                <TabsContent value="checklist" className="mt-0">
+                  <ChecklistPanel
+                    key={`checklist-${activeOrg.id}`}
+                    organizationId={activeOrg.id}
+                  />
+                </TabsContent>
+                <TabsContent value="plan" className="mt-0">
+                  <PlanPanel key={`plan-${activeOrg.id}`} organizationId={activeOrg.id} />
+                </TabsContent>
+              </>
+            ) : (
+              <>
+                <div className="card narrow-card">
+                  <h2>{t("app.createOrgTitle")}</h2>
+                  <p className="muted">{t("app.createOrgDesc")}</p>
+                  <Button type="button" onClick={() => setShowCreateOrg(true)}>
+                    {t("app.createOrg")}
+                  </Button>
+                </div>
+                <CreateOrganizationDialog open={showCreateOrg} onOpenChange={setShowCreateOrg} />
+              </>
+            )}
+          </main>
+        </div>
+      </div>
+    </Tabs>
   );
 }
 

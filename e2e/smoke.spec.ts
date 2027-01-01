@@ -219,8 +219,10 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(
     page.getByRole("heading", { name: E2E_ORGANIZATION_NAME, level: 1 }),
   ).toBeVisible();
-  const orgTrigger = page
-    .locator("header")
+  await page.getByRole("button", { name: "Menu" }).click();
+  const mobileNav = page.getByRole("dialog");
+  await expect(mobileNav).toBeVisible();
+  const orgTrigger = mobileNav
     .getByRole("button")
     .filter({ hasText: E2E_ORGANIZATION_NAME })
     .first();
@@ -232,6 +234,13 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);
   await expect(menu.getByText("E2E Owner")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  await expect(mobileNav.getByRole("tab", { name: "Checklist" })).toBeVisible();
+  await mobileNav.getByRole("tab", { name: "Activity" }).click();
+  await expect(mobileNav).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Activity", level: 2 })).toBeVisible();
 
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto("/");
