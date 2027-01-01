@@ -64,7 +64,10 @@ describe("organization plans and limits", () => {
         notificationChannels: 1,
         activityRetentionDays: 7,
       },
+      features: { activityExport: false },
       usage: { decoys: 0, notificationChannels: 0 },
+      canManageBilling: true,
+      billingAvailable: false,
     });
 
     const anonymous = await ctx.app.inject({ method: "GET", url: "/api/plan" });
@@ -83,6 +86,51 @@ describe("organization plans and limits", () => {
       },
     });
     expect(outsiderPlan.statusCode).toBe(403);
+  });
+
+  it("enforces decoy limits by plan", async () => {
+    const workspace = await createWorkspace("decoys");
+    for (let index = 1; index <= 3; index += 1) {
+      const created = await ctx.app.inject({
+        method: "POST",
+        url: "/api/honeytokens",
+        headers: workspace.headers,
+        payload: { name: `Free decoy ${index}` },
+      });
+      expect(created.statusCode).toBe(201);
+    }
+    const freeBlocked = await ctx.app.inject({
+      method: "POST",
+      url: "/api/honeytokens",
+      headers: workspace.headers,
+      payload: { name: "Free decoy 4" },
+    });
+    expect(freeBlocked.statusCode).toBe(409);
+    expect(freeBlocked.json().error.code).toBe("honeytoken_limit_reached");
+
+    await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/admin/organizations/${workspace.organization.id}/plan`,
+      headers: { cookie: adminCookie },
+      payload: { planCode: "essential" },
+    });
+    for (let index = 4; index <= 10; index += 1) {
+      const created = await ctx.app.inject({
+        method: "POST",
+        url: "/api/honeytokens",
+        headers: workspace.headers,
+        payload: { name: `Essential decoy ${index}` },
+      });
+      expect(created.statusCode).toBe(201);
+    }
+    const essentialBlocked = await ctx.app.inject({
+      method: "POST",
+      url: "/api/honeytokens",
+      headers: workspace.headers,
+      payload: { name: "Essential decoy 11" },
+    });
+    expect(essentialBlocked.statusCode).toBe(409);
+    expect(essentialBlocked.json().error.code).toBe("honeytoken_limit_reached");
   });
 
   it("lists organizations and assigns plans as a platform admin with audit logging", async () => {
@@ -136,7 +184,7 @@ describe("organization plans and limits", () => {
       planName: "Essential",
       status: "active",
       source: "admin",
-      limits: { decoys: 3, notificationChannels: 3, activityRetentionDays: 90 },
+      limits: { decoys: 10, notificationChannels: 3, activityRetentionDays: 90 },
     });
 
     const invalid = await ctx.app.inject({
@@ -173,6 +221,7 @@ describe("organization plans and limits", () => {
     const audit = await ctx.db
       .selectFrom("audit_logs")
       .selectAll()
+      .where("organization_id", "=", workspace.organization.id)
       .where("action", "=", "organization_plan.updated")
       .executeTakeFirstOrThrow();
     expect(audit).toMatchObject({
@@ -370,5 +419,65 @@ describe("organization plans and limits", () => {
     });
     expect(essentialEvents.json()).toHaveLength(1);
     expect(essentialEvents.json()[0].operation).toBe("ListUsers");
+
+    const fresh = await createWorkspace("export");
+    const freshProvider = await ctx.db
+      .selectFrom("providers")
+      .select("id")
+      .where("code", "=", "aws")
+      .executeTakeFirstOrThrow();
+    const freshAccount = await ctx.db
+      .insertInto("provider_accounts")
+      .values({
+        provider_id: freshProvider.id,
+        external_id: "123456789013",
+        capacity_limit: 10,
+        metadata: {},
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await ctx.db
+      .insertInto("events")
+      .values({
+        organization_id: fresh.organization.id,
+        provider_account_id: freshAccount.id,
+        credential_id: null,
+        provider_event_id: "export-event",
+        event_type: "aws_api_call",
+        service: "iam.amazonaws.com",
+        operation: "ListUsers",
+        occurred_at: new Date(),
+        outcome: "failure",
+        event_data: { errorCode: "AccessDenied" },
+      })
+      .execute();
+    const freeExport = await ctx.app.inject({
+      method: "GET",
+      url: "/api/events/export",
+      headers: fresh.headers,
+    });
+    expect(freeExport.statusCode).toBe(403);
+    expect(freeExport.json().error.code).toBe("plan_upgrade_required");
+
+    await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/admin/organizations/${fresh.organization.id}/plan`,
+      headers: { cookie: adminCookie },
+      payload: { planCode: "essential" },
+    });
+    const essentialExport = await ctx.app.inject({
+      method: "GET",
+      url: "/api/events/export",
+      headers: fresh.headers,
+    });
+    expect(essentialExport.statusCode).toBe(200);
+    expect(essentialExport.headers["content-type"]).toContain("text/csv");
+    expect(essentialExport.headers["cache-control"]).toBe("no-store");
+    expect(essentialExport.headers["content-disposition"]).toContain("attachment");
+    expect(essentialExport.body).toContain(
+      "occurred_at,received_at,service,operation,outcome,source_ip,region,access_key_id,error_code,credential_id,honeytoken_name",
+    );
+    expect(essentialExport.body).toContain("iam.amazonaws.com,ListUsers,failure");
+    expect(essentialExport.body).toContain("AccessDenied");
   });
 });

@@ -267,7 +267,9 @@ describe("Stripe billing", () => {
       planCode: "essential",
       status: "active",
       source: "billing",
-      limits: { decoys: 3, notificationChannels: 3, activityRetentionDays: 90 },
+      billingAvailable: true,
+      limits: { decoys: 10, notificationChannels: 3, activityRetentionDays: 90 },
+      features: { activityExport: true },
     });
     const stored = await ctx.db
       .selectFrom("organization_plans")

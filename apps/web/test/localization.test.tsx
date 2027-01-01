@@ -60,6 +60,10 @@ describe("localization", () => {
       screen.getByText("Everything you need to cover the security basics"),
     ).toBeTruthy();
     expect(screen.getByText("A practical security checklist")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Simple pricing" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toContain(
+      "mailto:info@honingbee.com",
+    );
     expect(screen.getByRole("heading", { name: "How it works" })).toBeTruthy();
     await user.click(screen.getByRole("link", { name: "Get started with Google" }));
     expect(window.location.pathname).toBe("/auth/sign-in");

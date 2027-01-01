@@ -5,6 +5,7 @@ import {
   type Credential,
   type CredentialAccessResult,
   type Honeytoken,
+  type TenantPlan,
   type UpdateHoneytokenInput,
 } from "../api";
 import { useI18n, type MessageKey } from "../i18n";
@@ -108,6 +109,7 @@ function LocationSelect({
 export function HoneytokensPage({ organizationId }: { organizationId: string }) {
   const { t } = useI18n();
   const [tokens, setTokens] = useState<Honeytoken[]>([]);
+  const [plan, setPlan] = useState<TenantPlan | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -131,7 +133,23 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
   const [editTags, setEditTags] = useState("");
 
   const selected = tokens.find((token) => token.id === selectedId) ?? null;
-  const atLimit = tokens.length >= 3;
+  const decoyLimit = plan?.limits.decoys ?? null;
+  const atLimit = decoyLimit !== null && tokens.length >= decoyLimit;
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getPlan(organizationId)
+      .then((next) => {
+        if (!cancelled) setPlan(next);
+      })
+      .catch(() => {
+        // Server-side enforcement remains authoritative if plan lookup fails.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [organizationId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -199,7 +217,12 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
         (err as { code?: unknown }).code === "honeytoken_limit_reached"
       ) {
         try {
-          setTokens(await api.listHoneytokens(organizationId));
+          const [list, nextPlan] = await Promise.all([
+            api.listHoneytokens(organizationId),
+            api.getPlan(organizationId).catch(() => null),
+          ]);
+          setTokens(list);
+          if (nextPlan) setPlan(nextPlan);
         } catch {
           // Keep the original create error visible.
         }
@@ -276,8 +299,10 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
             </CardHeader>
             <CardContent>
               <ErrorBanner message={showCreate ? null : error} onDismiss={() => setError(null)} />
-              {!loading && atLimit && (
-                <p className="mb-3 text-sm text-muted-foreground">{t("decoys.limitReached")}</p>
+              {!loading && atLimit && decoyLimit !== null && (
+                <p className="mb-3 text-sm text-muted-foreground">
+                  {t("decoys.limitReached", { limit: decoyLimit })}
+                </p>
               )}
               {loading ? (
                 <div className="flex flex-col gap-2" aria-label={t("decoys.loading")}>

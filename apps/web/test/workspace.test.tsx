@@ -8,6 +8,7 @@ import { App } from "../src/App";
 const { apiMock, setActiveOrganization } = vi.hoisted(() => ({
   apiMock: {
     getMe: vi.fn(),
+    getPlan: vi.fn(),
     listHoneytokens: vi.fn(),
     listCredentials: vi.fn(),
     listEvents: vi.fn(),
@@ -64,6 +65,11 @@ describe("workspace app shell", () => {
     window.history.replaceState({}, "", "/");
     setActiveOrganization.mockReset();
     apiMock.getMe.mockReset().mockResolvedValue({ isPlatformAdmin: false });
+    apiMock.getPlan.mockReset().mockResolvedValue({
+      planCode: "free",
+      planName: "Free",
+      limits: { decoys: 3, notificationChannels: 1, activityRetentionDays: 7 },
+    });
     apiMock.listHoneytokens.mockReset().mockResolvedValue([]);
     apiMock.listCredentials.mockReset().mockResolvedValue([]);
     apiMock.listEvents.mockReset().mockResolvedValue([]);

@@ -213,6 +213,10 @@ export class StripeBillingService {
     private readonly config?: StripeBillingConfig,
   ) {}
 
+  isConfigured(): boolean {
+    return this.config !== undefined;
+  }
+
   async createCheckoutSession(
     actor: TenantActor,
     input: { interval: BillingInterval },

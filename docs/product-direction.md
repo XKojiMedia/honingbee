@@ -237,7 +237,7 @@ The tiers should be sold on **outcomes and limits**, not a long list of features
 | **Indicative price** | €0 | ~€29–39 per organization/month (test €29/€39/€49); annual ~€290–390 | ~€59–99 per organization/month | Per-client wholesale or annual agreement; validated with 3–5 partners first |
 | **Security checklist** | All 41 items, framework references, optional org profile, suggested focus, print | Everything in Free | Everything in Free | Everything in Free per client + shared templates/recommendations |
 | **Agent-facing public content** | `llms.txt`, markdown guides, skills, prompts, copy-prompt actions | Everything in Free | Everything in Free | Everything in Free + partner/client context pack (later) |
-| **Decoys** | Up to 3 decoys (current product limit) | Up to 3 decoys (current product limit) | Up to 10 decoys | Per-client allocation with volume tiers |
+| **Decoys** | Up to 3 decoys | Up to 10 decoys | Up to 25 decoys | Per-client allocation with volume tiers |
 | **Providers** | AWS decoy keys | AWS decoy keys | AWS + Microsoft 365/Entra ID + Google Workspace (when built) | Same as Business per client |
 | **Notification channels** | 1 channel (Slack or Discord) | Up to 3 channels (Slack, Discord, email when built) | Up to 10 channels (Slack, Discord, email when built) | Per client; client-specific channels |
 | **Activity and history** | Recent activity (view cutoff 7 days or latest 50 events) | 90-day activity/incident view, event detail and pagination when built | 12-month view | 12-month view per client |
@@ -249,8 +249,8 @@ The tiers should be sold on **outcomes and limits**, not a long list of features
 
 **What drives upgrades**
 
-- **Free → Essential:** need for email alerts alongside Slack/Discord, more than one notification channel, longer than a week of activity, investigation cases, an incident summary to share with an insurer/accountant/IT partner, or authenticated agent access. Both plans allow 3 decoys for now; differentiation is channels, history, reports and agent access.
-- **Essential → Business:** Microsoft 365/Entra ID or Google Workspace coverage, more than 3 decoys, more notification channels, 12-month retention, co-branded or shareable reports, expanded agent/API limits.
+- **Free → Essential:** need for more than 3 decoys (Essential allows 10), email alerts alongside Slack/Discord, more than one notification channel, longer than a week of activity, CSV activity export, investigation cases, an incident summary to share with an insurer/accountant/IT partner, or authenticated agent access.
+- **Essential → Business:** Microsoft 365/Entra ID or Google Workspace coverage, more than 10 decoys, more notification channels, 12-month retention, co-branded or shareable reports, expanded agent/API limits.
 - **Business → Partner:** need to manage multiple client organizations, co-brand reports, reuse checklist templates across clients, or buy wholesale per-client licenses.
 
 **What should not be paywalled**

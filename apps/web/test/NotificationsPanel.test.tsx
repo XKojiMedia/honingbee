@@ -38,7 +38,7 @@ describe("NotificationsPanel", () => {
       planName: "Essential",
       status: "active",
       source: "admin",
-      limits: { decoys: 3, notificationChannels: 3, activityRetentionDays: 90 },
+      limits: { decoys: 10, notificationChannels: 3, activityRetentionDays: 90 },
       usage: { decoys: 0, notificationChannels: 1 },
       currentPeriodEnd: null,
       updatedAt: null,

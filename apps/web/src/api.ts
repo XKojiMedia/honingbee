@@ -259,15 +259,30 @@ export interface PlanUsage {
   notificationChannels: number;
 }
 
+export interface PlanFeatures {
+  activityExport: boolean;
+}
+
 export interface OrganizationPlan {
   planCode: PlanCode;
   planName: string;
   status: string;
   source: string;
   limits: PlanLimits;
+  features: PlanFeatures;
+  pricing: {
+    currency: string;
+    monthlyAmountCents: number;
+    yearlyAmountCents: number;
+  };
   usage: PlanUsage;
   currentPeriodEnd: string | null;
   updatedAt: string | null;
+}
+
+export interface TenantPlan extends OrganizationPlan {
+  billingAvailable: boolean;
+  canManageBilling: boolean;
 }
 
 export interface PlatformOrganizationPlan extends OrganizationPlan {
@@ -367,7 +382,23 @@ export const api = {
     request<SecurityEvent[]>("/api/events", { organizationId }),
 
   getPlan: (organizationId: string) =>
-    request<OrganizationPlan>("/api/plan", { organizationId }),
+    request<TenantPlan>("/api/plan", { organizationId }),
+
+  createBillingCheckout: (organizationId: string, interval: "monthly" | "yearly") =>
+    request<{ url: string }>("/api/billing/checkout", {
+      method: "POST",
+      body: { interval },
+      organizationId,
+    }),
+  createBillingPortal: (organizationId: string) =>
+    request<{ url: string }>("/api/billing/portal", {
+      method: "POST",
+      body: {},
+      organizationId,
+    }),
+
+  exportEventsCsv: (organizationId: string) =>
+    request<string>("/api/events/export", { organizationId }),
 
   getChecklist: (organizationId: string) =>
     request<SecurityChecklist>("/api/checklist", { organizationId }),

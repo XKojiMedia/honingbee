@@ -60,6 +60,11 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(
     page.getByRole("heading", { name: "A practical security checklist" }),
   ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Simple pricing" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Contact us" })).toHaveAttribute(
+    "href",
+    /mailto:info@honingbee\.com/,
+  );
   await page.getByRole("link", { name: "Get started with Google" }).click();
   await expect(page).toHaveURL(/\/auth\/sign-in$/);
   await expect(page.getByRole("button", { name: /Continue with Google/ })).toBeVisible();
@@ -166,6 +171,12 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(
     page.getByLabel("Note or evidence for Turn on MFA for email and admin accounts"),
   ).toHaveValue("Enabled in E2E");
+
+  await page.getByRole("tab", { name: "Plan" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Plan and billing", level: 2 }),
+  ).toBeVisible();
+  await expect(page.getByText("Upgrade to Essential")).toBeVisible();
 
   await page.goto("/settings/account");
   await expect(page.getByText("User profile")).toBeVisible();

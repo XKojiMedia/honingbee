@@ -25,6 +25,7 @@ import { LandingPage } from "./components/LandingPage";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { NotificationsPanel } from "./components/NotificationsPanel";
 import { OrganizationsPlansPanel } from "./components/OrganizationsPlansPanel";
+import { PlanPanel } from "./components/PlanPanel";
 import { ProviderAccountsPage } from "./components/ProviderAccountsPage";
 import { useI18n } from "./i18n";
 import { authClient } from "./lib/auth-client";
@@ -256,7 +257,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
   const [adminLoading, setAdminLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [workspaceTab, setWorkspaceTab] = useState<
-    "honeytokens" | "events" | "notifications" | "checklist"
+    "honeytokens" | "events" | "notifications" | "checklist" | "plan"
   >("honeytokens");
   const [showCreateOrg, setShowCreateOrg] = useState(false);
   const autoSelectedOrgRef = useRef<string | null>(null);
@@ -412,7 +413,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
               value={workspaceTab}
               onValueChange={(value) =>
                 setWorkspaceTab(
-                  value as "honeytokens" | "events" | "notifications" | "checklist",
+                  value as "honeytokens" | "events" | "notifications" | "checklist" | "plan",
                 )
               }
               className="gap-4"
@@ -422,6 +423,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
                 <TabsTrigger value="events">{t("app.tab.activity")}</TabsTrigger>
                 <TabsTrigger value="notifications">{t("app.tab.notifications")}</TabsTrigger>
                 <TabsTrigger value="checklist">{t("app.tab.checklist")}</TabsTrigger>
+                <TabsTrigger value="plan">{t("app.tab.plan")}</TabsTrigger>
               </TabsList>
               <TabsContent value="honeytokens" className="mt-0">
                 <HoneytokensPage key={activeOrg.id} organizationId={activeOrg.id} />
@@ -440,6 +442,9 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
                   key={`checklist-${activeOrg.id}`}
                   organizationId={activeOrg.id}
                 />
+              </TabsContent>
+              <TabsContent value="plan" className="mt-0">
+                <PlanPanel key={`plan-${activeOrg.id}`} organizationId={activeOrg.id} />
               </TabsContent>
             </Tabs>
           </>

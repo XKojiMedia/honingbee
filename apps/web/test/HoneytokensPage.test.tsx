@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HoneytokensPage } from "../src/components/HoneytokensPage";
 
 const apiMock = vi.hoisted(() => ({
+  getPlan: vi.fn(),
   listHoneytokens: vi.fn(),
   createHoneytoken: vi.fn(),
   updateHoneytoken: vi.fn(),
@@ -59,6 +60,11 @@ function accessResult(value: string, generation = 1) {
 describe("HoneytokensPage", () => {
   beforeEach(() => {
     Object.values(apiMock).forEach((fn) => fn.mockReset());
+    apiMock.getPlan.mockResolvedValue({
+      planCode: "free",
+      planName: "Free",
+      limits: { decoys: 3, notificationChannels: 1, activityRetentionDays: 7 },
+    });
     apiMock.listHoneytokens.mockResolvedValue([token]);
     apiMock.listCredentials.mockResolvedValue([credential]);
     apiMock.createHoneytoken.mockResolvedValue({
@@ -123,6 +129,28 @@ describe("HoneytokensPage", () => {
     expect((screen.getByRole("button", { name: "New decoy" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+
+  it("allows more than three decoys on the Essential plan", async () => {
+    const threeTokens = [0, 1, 2].map((index) => ({
+      ...token,
+      id: `token-${index + 1}`,
+      name: `Token ${index + 1}`,
+    }));
+    apiMock.getPlan.mockResolvedValue({
+      planCode: "essential",
+      planName: "Essential",
+      limits: { decoys: 10, notificationChannels: 3, activityRetentionDays: 90 },
+    });
+    apiMock.listHoneytokens.mockResolvedValue(threeTokens);
+    render(<HoneytokensPage organizationId="org-1" />);
+    await screen.findByText(/Version 1/);
+    await waitFor(() =>
+      expect((screen.getByRole("button", { name: "New decoy" }) as HTMLButtonElement).disabled).toBe(
+        false,
+      ),
+    );
+    expect(screen.queryByText(/limit of 3 decoys/)).toBeNull();
   });
 
   it("refreshes decoys when create returns a stale 409 limit error", async () => {

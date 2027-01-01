@@ -3,6 +3,8 @@ import type { Kysely } from "kysely";
 import type { Database, JsonObject } from "@honingbee/database";
 import type { OrganizationAuthorizer, TenantActor } from "../authorization";
 import { resolveOrganizationPlan } from "../billing/service";
+import { formatCsvRow } from "../csv";
+import { ForbiddenError } from "../errors";
 import {
   emitPlatformEvent,
   noopPlatformEventSink,
@@ -247,6 +249,78 @@ export class SecurityEventService {
         honeytoken_name: row.honeytoken_name,
       };
     });
+  }
+
+  async exportCsv(actor: TenantActor, limit = 5000): Promise<string> {
+    await this.authorizer.assertHoneytokenPermission({
+      userId: actor.userId,
+      organizationId: actor.organizationId,
+      action: "read",
+    });
+    const { definition: plan } = await resolveOrganizationPlan(this.db, actor.organizationId);
+    if (!plan.features.activityExport) {
+      throw new ForbiddenError(
+        "This feature is available on the Essential plan",
+        "plan_upgrade_required",
+      );
+    }
+    const cutoff = new Date(
+      Date.now() - plan.limits.activityRetentionDays * 24 * 60 * 60 * 1000,
+    );
+    const rows = await this.db
+      .selectFrom("events")
+      .leftJoin("credentials", "credentials.id", "events.credential_id")
+      .leftJoin("honeytokens", "honeytokens.id", "credentials.honeytoken_id")
+      .select([
+        "events.occurred_at",
+        "events.received_at",
+        "events.service",
+        "events.operation",
+        "events.outcome",
+        "events.source_ip",
+        "events.region",
+        "events.event_data",
+        "events.credential_id",
+        "honeytokens.name as honeytoken_name",
+      ])
+      .where("events.organization_id", "=", actor.organizationId)
+      .where("events.occurred_at", ">=", cutoff)
+      .orderBy("events.occurred_at", "desc")
+      .limit(Math.min(Math.max(limit, 1), 10_000))
+      .execute();
+    const header = [
+      "occurred_at",
+      "received_at",
+      "service",
+      "operation",
+      "outcome",
+      "source_ip",
+      "region",
+      "access_key_id",
+      "error_code",
+      "credential_id",
+      "honeytoken_name",
+    ];
+    const lines = [formatCsvRow(header)];
+    for (const row of rows) {
+      const data = row.event_data as Record<string, unknown>;
+      lines.push(
+        formatCsvRow([
+          row.occurred_at.toISOString(),
+          row.received_at.toISOString(),
+          row.service,
+          row.operation,
+          row.outcome,
+          row.source_ip,
+          row.region,
+          typeof data.accessKeyId === "string" ? data.accessKeyId : null,
+          typeof data.errorCode === "string" ? data.errorCode : null,
+          row.credential_id,
+          row.honeytoken_name,
+        ]),
+      );
+    }
+    return `${lines.join("\n")}\n`;
   }
 }
 

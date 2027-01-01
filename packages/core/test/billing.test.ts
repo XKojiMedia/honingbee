@@ -13,9 +13,12 @@ describe("plan catalog", () => {
       activityRetentionDays: 7,
     });
     expect(PLAN_CATALOG.essential.limits).toEqual({
-      decoys: 3,
+      decoys: 10,
       notificationChannels: 3,
       activityRetentionDays: 90,
     });
+    expect(PLAN_CATALOG.free.features).toEqual({ activityExport: false });
+    expect(PLAN_CATALOG.essential.features).toEqual({ activityExport: true });
+    expect(PLAN_CATALOG.essential.currency).toBe("eur");
   });
 });

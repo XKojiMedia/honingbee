@@ -7,6 +7,9 @@ export function registerPlanRoutes(app: FastifyInstance): void {
     const actor = await requireTenantActor(app, request);
     const plan = await app.organizationPlanService.getForTenant(actor);
     reply.header("cache-control", "no-store");
-    return reply.send(plan);
+    return reply.send({
+      ...plan,
+      billingAvailable: app.stripeBillingService.isConfigured(),
+    });
   });
 }

@@ -35,7 +35,7 @@ describe("OrganizationsPlansPanel", () => {
       planCode: "essential",
       planName: "Essential",
       source: "admin",
-      limits: { decoys: 3, notificationChannels: 3, activityRetentionDays: 90 },
+      limits: { decoys: 10, notificationChannels: 3, activityRetentionDays: 90 },
     });
   });
 
@@ -57,7 +57,7 @@ describe("OrganizationsPlansPanel", () => {
     );
     expect(await screen.findByText("Plan updated.")).toBeTruthy();
     expect(
-      screen.getByText("Limits: 3 decoys · 3 channels · 90-day activity history"),
+      screen.getByText("Limits: 10 decoys · 3 channels · 90-day activity history"),
     ).toBeTruthy();
   });
 });

@@ -7,13 +7,14 @@ import type {
   PlatformAdminAuthorizer,
   TenantActor,
 } from "../authorization";
-import { NotFoundError, ValidationError } from "../errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import {
   DEFAULT_PLAN_CODE,
   PLAN_CATALOG,
   isPlanCode,
   type PlanCode,
   type PlanDefinition,
+  type PlanFeatures,
   type PlanLimits,
   type PlanSource,
   type PlanStatus,
@@ -30,9 +31,19 @@ export interface OrganizationPlanView {
   status: PlanStatus;
   source: PlanSource;
   limits: PlanLimits;
+  features: PlanFeatures;
+  pricing: {
+    currency: string;
+    monthlyAmountCents: number;
+    yearlyAmountCents: number;
+  };
   usage: PlanUsage;
   currentPeriodEnd: Date | null;
   updatedAt: Date | null;
+}
+
+export interface TenantPlanView extends OrganizationPlanView {
+  canManageBilling: boolean;
 }
 
 export interface PlatformOrganizationPlanView extends OrganizationPlanView {
@@ -83,6 +94,12 @@ function planView(
     status: record?.status ?? "active",
     source: record?.source ?? "default",
     limits: { ...definition.limits },
+    features: { ...definition.features },
+    pricing: {
+      currency: definition.currency,
+      monthlyAmountCents: definition.monthlyPriceCents,
+      yearlyAmountCents: definition.yearlyPriceCents,
+    },
     usage,
     currentPeriodEnd: record?.current_period_end ?? null,
     updatedAt: record?.updated_at ?? null,
@@ -115,13 +132,27 @@ export class OrganizationPlanService {
     private readonly platformAdminAuthorizer: PlatformAdminAuthorizer,
   ) {}
 
-  async getForTenant(actor: TenantActor): Promise<OrganizationPlanView> {
+  async getForTenant(actor: TenantActor): Promise<TenantPlanView> {
     await this.organizationAuthorizer.assertBillingPermission({
       userId: actor.userId,
       organizationId: actor.organizationId,
       action: "read",
     });
-    return this.getView(actor.organizationId);
+    let canManageBilling = true;
+    try {
+      await this.organizationAuthorizer.assertBillingPermission({
+        userId: actor.userId,
+        organizationId: actor.organizationId,
+        action: "manage",
+      });
+    } catch (error) {
+      if (error instanceof ForbiddenError) {
+        canManageBilling = false;
+      } else {
+        throw error;
+      }
+    }
+    return { ...(await this.getView(actor.organizationId)), canManageBilling };
   }
 
   async listOrganizations(actor: PlatformActor): Promise<PlatformOrganizationPlanView[]> {

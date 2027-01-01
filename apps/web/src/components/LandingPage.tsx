@@ -97,6 +97,87 @@ export function LandingPage() {
           </div>
         </section>
 
+        <section className="landing-section" id="pricing">
+          <div className="landing-section-heading">
+            <h2>{t("landing.pricingTitle")}</h2>
+            <p>{t("landing.pricingDesc")}</p>
+          </div>
+          <div className="landing-feature-grid">
+            <article className="landing-feature-card flex flex-col">
+              <h3>{t("plan.free.name")}</h3>
+              <div className="mt-1 font-heading text-2xl font-semibold">
+                {t("landing.planFreePrice")}
+              </div>
+              <ul className="mt-3 flex flex-1 flex-col gap-2 text-sm text-muted-foreground">
+                {[
+                  t("landing.planFreeFeature1"),
+                  t("landing.planFreeFeature2"),
+                  t("landing.planFreeFeature3"),
+                  t("landing.planFreeFeature4"),
+                ].map((feature) => (
+                  <li key={feature} className="flex items-start gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-[var(--hb-success)]" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+              <Button asChild className="mt-4 w-full">
+                <AppLink href="/auth/sign-in">{t("landing.planFreeCta")}</AppLink>
+              </Button>
+            </article>
+            <article className="landing-feature-card flex flex-col">
+              <h3>{t("plan.essential.name")}</h3>
+              <div className="mt-1 font-heading text-2xl font-semibold">
+                {t("landing.planEssentialPrice")}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("landing.planEssentialYearly")}
+              </p>
+              <ul className="mt-3 flex flex-1 flex-col gap-2 text-sm text-muted-foreground">
+                {[
+                  t("landing.planEssentialFeature1"),
+                  t("landing.planEssentialFeature2"),
+                  t("landing.planEssentialFeature3"),
+                  t("landing.planEssentialFeature4"),
+                ].map((feature) => (
+                  <li key={feature} className="flex items-start gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-[var(--hb-success)]" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+              <Button asChild className="mt-4 w-full">
+                <AppLink href="/auth/sign-in">{t("landing.planEssentialCta")}</AppLink>
+              </Button>
+            </article>
+            <article className="landing-feature-card flex flex-col">
+              <h3>{t("landing.businessName")}</h3>
+              <div className="mt-1 font-heading text-2xl font-semibold">
+                {t("landing.planBusinessPrice")}
+              </div>
+              <ul className="mt-3 flex flex-1 flex-col gap-2 text-sm text-muted-foreground">
+                {[
+                  t("landing.planBusinessFeature1"),
+                  t("landing.planBusinessFeature2"),
+                  t("landing.planBusinessFeature3"),
+                ].map((feature) => (
+                  <li key={feature} className="flex items-start gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-[var(--hb-success)]" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+              <Button asChild variant="outline" className="mt-4 w-full">
+                <a
+                  href={`mailto:info@honingbee.com?subject=${encodeURIComponent(t("plan.contactSubject"))}`}
+                >
+                  {t("landing.planBusinessCta")}
+                </a>
+              </Button>
+            </article>
+          </div>
+        </section>
+
         <section className="landing-section" id="how-it-works">
           <div className="landing-section-heading">
             <h2>{t("landing.stepsTitle")}</h2>

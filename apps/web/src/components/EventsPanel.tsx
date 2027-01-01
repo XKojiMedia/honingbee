@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, Search } from "lucide-react";
+import { Download, RefreshCw, Search } from "lucide-react";
 import { api, type SecurityEvent } from "../api";
 import { getCurrentLocaleTag, useI18n } from "../i18n";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
   const [events, setEvents] = useState<SecurityEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState("all");
   const [query, setQuery] = useState("");
@@ -59,6 +60,27 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
     } finally {
       setLoading(false);
       setRefreshing(false);
+    }
+  }
+
+  async function exportCsv() {
+    setError(null);
+    setExporting(true);
+    try {
+      const csv = await api.exportEventsCsv(organizationId);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `honingbee-activity-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -106,16 +128,28 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
             </CardTitle>
             <CardDescription className="mt-1">{t("activity.description")}</CardDescription>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={refreshing}
-            onClick={() => void load({ silent: true })}
-          >
-            {refreshing ? <Spinner /> : <RefreshCw />}
-            {refreshing ? t("activity.refreshing") : t("activity.refresh")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={exporting}
+              onClick={() => void exportCsv()}
+            >
+              {exporting ? <Spinner /> : <Download />}
+              {exporting ? t("activity.exporting") : t("activity.export")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={refreshing}
+              onClick={() => void load({ silent: true })}
+            >
+              {refreshing ? <Spinner /> : <RefreshCw />}
+              {refreshing ? t("activity.refreshing") : t("activity.refresh")}
+            </Button>
+          </div>
         </div>
       </CardHeader>
 

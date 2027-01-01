@@ -7,4 +7,17 @@ export function registerEventRoutes(app: FastifyInstance): void {
     const actor = await requireTenantActor(app, request);
     return app.securityEventService.listRecent(actor);
   });
+
+  // Export recent detection events as CSV (Essential plan feature, owner/admin/member read).
+  app.get("/api/events/export", async (request, reply) => {
+    const actor = await requireTenantActor(app, request);
+    const csv = await app.securityEventService.exportCsv(actor);
+    reply.header("content-type", "text/csv; charset=utf-8");
+    reply.header(
+      "content-disposition",
+      `attachment; filename="honingbee-activity-${new Date().toISOString().slice(0, 10)}.csv"`,
+    );
+    reply.header("cache-control", "no-store");
+    return reply.send(csv);
+  });
 }

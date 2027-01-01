@@ -13,6 +13,10 @@ export interface PlanLimits {
   activityRetentionDays: number;
 }
 
+export interface PlanFeatures {
+  activityExport: boolean;
+}
+
 export interface PlanDefinition {
   code: PlanCode;
   name: string;
@@ -21,6 +25,7 @@ export interface PlanDefinition {
   yearlyPriceCents: number;
   currency: string;
   limits: PlanLimits;
+  features: PlanFeatures;
 }
 
 export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
@@ -35,6 +40,9 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
       notificationChannels: 1,
       activityRetentionDays: 7,
     },
+    features: {
+      activityExport: false,
+    },
   },
   essential: {
     code: "essential",
@@ -43,9 +51,12 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
     yearlyPriceCents: 39000,
     currency: "eur",
     limits: {
-      decoys: 3,
+      decoys: 10,
       notificationChannels: 3,
       activityRetentionDays: 90,
+    },
+    features: {
+      activityExport: true,
     },
   },
 };
