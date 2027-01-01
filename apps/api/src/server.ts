@@ -4,6 +4,7 @@ import {
   DiscordWebhookPlatformEventSink,
   ProviderRegistry,
   cleanupOrphanedCredentials,
+  createDefaultNotificationProviderRegistry,
   emitPlatformEvent,
   errorIdentifier,
   loadCredentialKeyringFromEnv,
@@ -83,6 +84,11 @@ const app = buildApp({
   auth,
   platformAdminUserIds: config.PLATFORM_ADMIN_USER_IDS,
   providerRegistry,
+  notificationProviderRegistry: createDefaultNotificationProviderRegistry(
+    config.RESEND_API_KEY && config.RESEND_FROM_EMAIL
+      ? { email: { apiKey: config.RESEND_API_KEY, from: config.RESEND_FROM_EMAIL } }
+      : undefined,
+  ),
   credentialKeyring,
   platformEventSink,
   detectionIngestApiKey: config.DETECTION_INGEST_API_KEY,

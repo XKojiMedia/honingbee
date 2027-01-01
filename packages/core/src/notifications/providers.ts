@@ -3,6 +3,7 @@ import { ValidationError } from "../errors";
 import {
   escapeDiscordMarkdown,
   escapeSlackMrkdwn,
+  stripControlCharacters,
   truncateText,
 } from "../text-formatting";
 
@@ -19,15 +20,22 @@ export interface NotificationMessage {
 }
 
 export interface NotificationProviderConfig {
-  webhookUrl: string;
+  webhookUrl?: string;
+  email?: string;
 }
 
 export interface NotificationProvider {
   readonly providerCode: string;
   readonly displayName: string;
   readonly helpText: string;
+  readonly secretComponentType: string | null;
   validateConfig(input: unknown): NotificationProviderConfig;
   describeDestination(config: NotificationProviderConfig): string;
+  extractSecret(config: NotificationProviderConfig): string | null;
+  restoreConfig(
+    destination: string,
+    secret: string | null,
+  ): NotificationProviderConfig;
   send(
     config: NotificationProviderConfig,
     message: NotificationMessage,
@@ -35,11 +43,18 @@ export interface NotificationProvider {
   ): Promise<void>;
 }
 
+export interface ResendEmailConfig {
+  apiKey: string;
+  from: string;
+}
+
 const webhookConfigSchema = z.object({
   webhookUrl: z.string().trim().min(1).max(2048),
 });
 
-const DISCORD_TIMEOUT_MS = 8_000;
+const NOTIFICATION_TIMEOUT_MS = 8_000;
+const RESEND_EMAIL_ENDPOINT = "https://api.resend.com/emails";
+const EMAIL_ADDRESS_PATTERN = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;
 
 function parseUrl(raw: string, providerName: string): URL {
   let url: URL;
@@ -75,6 +90,31 @@ function parseWebhookConfig(input: unknown, providerName: string): NotificationP
   return { webhookUrl: parsed.data.webhookUrl };
 }
 
+function parseEmailAddress(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (
+    !trimmed ||
+    trimmed.length > 320 ||
+    /[\r\n\t]/.test(trimmed) ||
+    !EMAIL_ADDRESS_PATTERN.test(trimmed)
+  ) {
+    return null;
+  }
+  return trimmed;
+}
+
+function parseEmailConfig(input: unknown): NotificationProviderConfig {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new ValidationError("Email address is required", "invalid_email");
+  }
+  const email = parseEmailAddress((input as { email?: unknown }).email);
+  if (!email) {
+    throw new ValidationError("Email address is invalid", "invalid_email");
+  }
+  return { email };
+}
+
 function deliveryError(code: string): Error {
   return Object.assign(new Error("Notification provider request failed"), {
     name: "NotificationDeliveryError",
@@ -86,14 +126,15 @@ async function postJson(
   url: string,
   payload: Record<string, unknown>,
   options: { signal?: AbortSignal } = {},
+  headers: Record<string, string> = {},
 ): Promise<void> {
-  const timeout = AbortSignal.timeout(DISCORD_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(NOTIFICATION_TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   let response: Response;
   try {
     response = await fetch(url, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(payload),
       redirect: "error",
       signal,
@@ -115,11 +156,12 @@ export class SlackNotificationProvider implements NotificationProvider {
   readonly providerCode = "slack";
   readonly displayName = "Slack";
   readonly helpText = "Incoming webhook from your Slack app settings.";
+  readonly secretComponentType = "webhook_url";
   readonly destinationLabel = "Slack webhook";
 
   validateConfig(input: unknown): NotificationProviderConfig {
     const config = parseWebhookConfig(input, this.displayName);
-    const url = parseUrl(config.webhookUrl, this.displayName);
+    const url = parseUrl(config.webhookUrl ?? "", this.displayName);
     const validHost = url.hostname === "hooks.slack.com";
     const validPath = /^\/services\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(
       url.pathname,
@@ -137,6 +179,17 @@ export class SlackNotificationProvider implements NotificationProvider {
     return this.destinationLabel;
   }
 
+  extractSecret(config: NotificationProviderConfig): string | null {
+    return config.webhookUrl ?? null;
+  }
+
+  restoreConfig(
+    _destination: string,
+    secret: string | null,
+  ): NotificationProviderConfig {
+    return this.validateConfig({ webhookUrl: secret ?? "" });
+  }
+
   async send(
     config: NotificationProviderConfig,
     message: NotificationMessage,
@@ -149,7 +202,11 @@ export class SlackNotificationProvider implements NotificationProvider {
         (field) => `*${escapeSlackMrkdwn(field.name)}:* ${escapeSlackMrkdwn(field.value)}`,
       ),
     ];
-    await postJson(config.webhookUrl, { text: truncateText(lines.join("\n"), 3900) }, options);
+    await postJson(
+      config.webhookUrl ?? "",
+      { text: truncateText(lines.join("\n"), 3900) },
+      options,
+    );
   }
 }
 
@@ -157,11 +214,12 @@ export class DiscordNotificationProvider implements NotificationProvider {
   readonly providerCode = "discord";
   readonly displayName = "Discord";
   readonly helpText = "Incoming webhook from your Discord channel settings.";
+  readonly secretComponentType = "webhook_url";
   readonly destinationLabel = "Discord webhook";
 
   validateConfig(input: unknown): NotificationProviderConfig {
     const config = parseWebhookConfig(input, this.displayName);
-    const url = parseUrl(config.webhookUrl, this.displayName);
+    const url = parseUrl(config.webhookUrl ?? "", this.displayName);
     const validHost = url.hostname === "discord.com" || url.hostname === "discordapp.com";
     const validPath = /^\/api\/webhooks\/[0-9]+\/[A-Za-z0-9_.-]+$/.test(url.pathname);
     if (!validHost || !validPath) {
@@ -177,13 +235,24 @@ export class DiscordNotificationProvider implements NotificationProvider {
     return this.destinationLabel;
   }
 
+  extractSecret(config: NotificationProviderConfig): string | null {
+    return config.webhookUrl ?? null;
+  }
+
+  restoreConfig(
+    _destination: string,
+    secret: string | null,
+  ): NotificationProviderConfig {
+    return this.validateConfig({ webhookUrl: secret ?? "" });
+  }
+
   async send(
     config: NotificationProviderConfig,
     message: NotificationMessage,
     options: { signal?: AbortSignal } = {},
   ): Promise<void> {
     await postJson(
-      config.webhookUrl,
+      config.webhookUrl ?? "",
       {
         allowed_mentions: { parse: [] },
         embeds: [
@@ -201,6 +270,76 @@ export class DiscordNotificationProvider implements NotificationProvider {
         ],
       },
       options,
+    );
+  }
+}
+
+export class ResendEmailNotificationProvider implements NotificationProvider {
+  readonly providerCode = "email";
+  readonly displayName = "Email";
+  readonly helpText = "Send alerts to an email address. Delivery is powered by Resend.";
+  readonly secretComponentType = null;
+  private readonly apiKey: string;
+  private readonly from: string;
+
+  constructor(config: ResendEmailConfig) {
+    const apiKey = config.apiKey.trim();
+    const from = config.from.trim();
+    if (!apiKey || apiKey.length > 512 || /[\r\n]/.test(apiKey)) {
+      throw new ValidationError("Resend API key is invalid", "invalid_resend_config");
+    }
+    if (!from || from.length > 320 || /[\r\n]/.test(from)) {
+      throw new ValidationError("Resend sender address is invalid", "invalid_resend_config");
+    }
+    this.apiKey = apiKey;
+    this.from = from;
+  }
+
+  validateConfig(input: unknown): NotificationProviderConfig {
+    return parseEmailConfig(input);
+  }
+
+  describeDestination(config: NotificationProviderConfig): string {
+    return config.email ?? "Email";
+  }
+
+  extractSecret(_config: NotificationProviderConfig): string | null {
+    return null;
+  }
+
+  restoreConfig(
+    destination: string,
+    _secret: string | null,
+  ): NotificationProviderConfig {
+    return this.validateConfig({ email: destination });
+  }
+
+  async send(
+    config: NotificationProviderConfig,
+    message: NotificationMessage,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<void> {
+    const to = parseEmailAddress(config.email);
+    if (!to) {
+      throw new ValidationError("Email address is invalid", "invalid_email");
+    }
+    const fields = message.fields.map(
+      (field) => `${stripControlCharacters(field.name)}: ${stripControlCharacters(field.value)}`,
+    );
+    const text = truncateText(
+      [stripControlCharacters(message.text), "", ...fields].join("\n").trim(),
+      10_000,
+    );
+    await postJson(
+      RESEND_EMAIL_ENDPOINT,
+      {
+        from: this.from,
+        to: [to],
+        subject: truncateText(stripControlCharacters(message.title), 200),
+        text,
+      },
+      options,
+      { authorization: `Bearer ${this.apiKey}` },
     );
   }
 }
@@ -235,9 +374,18 @@ export class NotificationProviderRegistry {
   }
 }
 
-export function createDefaultNotificationProviderRegistry(): NotificationProviderRegistry {
+export interface NotificationProviderRegistryOptions {
+  email?: ResendEmailConfig;
+}
+
+export function createDefaultNotificationProviderRegistry(
+  options: NotificationProviderRegistryOptions = {},
+): NotificationProviderRegistry {
   const registry = new NotificationProviderRegistry();
   registry.register(new SlackNotificationProvider());
   registry.register(new DiscordNotificationProvider());
+  if (options.email) {
+    registry.register(new ResendEmailNotificationProvider(options.email));
+  }
   return registry;
 }

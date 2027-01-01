@@ -140,7 +140,7 @@ export interface NotificationChannelsTable {
   id: Generated<string>;
   organization_id: string;
   name: string;
-  provider_code: "slack" | "discord";
+  provider_code: "slack" | "discord" | "email";
   destination: string;
   enabled: Generated<boolean>;
   created_by_user_id: string | null;

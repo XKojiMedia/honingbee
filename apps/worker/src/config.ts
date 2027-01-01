@@ -42,6 +42,18 @@ const workerConfigSchema = z.object({
     .max(365)
     .default(30),
   PLATFORM_ADMIN_DISCORD_WEBHOOK_URL: discordWebhookUrlSchema,
+  RESEND_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
+  RESEND_FROM_EMAIL: z
+    .string()
+    .trim()
+    .max(320)
+    .optional()
+    .transform((value) => value || undefined)
+    .refine((value) => !value || !/[\r\n]/.test(value), "must not contain line breaks"),
 });
 
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;
@@ -53,6 +65,11 @@ export function loadWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerCo
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
       .join("; ");
     throw new Error(`Invalid worker environment configuration: ${details}`);
+  }
+  if (Boolean(parsed.data.RESEND_API_KEY) !== Boolean(parsed.data.RESEND_FROM_EMAIL)) {
+    throw new Error(
+      "Invalid worker environment configuration: RESEND_API_KEY and RESEND_FROM_EMAIL must be set together",
+    );
   }
   return parsed.data;
 }

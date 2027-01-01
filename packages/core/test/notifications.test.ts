@@ -94,4 +94,61 @@ describe("notification providers", () => {
       code: "http_429",
     });
   });
+
+  it("validates and sends Resend email notifications without exposing the API key", async () => {
+    const registry = createDefaultNotificationProviderRegistry({
+      email: { apiKey: "re_test_notify_key", from: "Honingbee <alerts@honingbee.test>" },
+    });
+    expect(registry.list().map((provider) => provider.providerCode)).toEqual([
+      "slack",
+      "discord",
+      "email",
+    ]);
+    const email = registry.get("email");
+    expect(email.validateConfig({ email: " security@example.com " })).toEqual({
+      email: "security@example.com",
+    });
+    for (const bad of ["", "not-an-email", "a@b", "user@example.com\r\nBcc: evil@example.com"]) {
+      expect(() => email.validateConfig({ email: bad })).toThrow(ValidationError);
+    }
+    expect(() => email.validateConfig({ webhookUrl: slackUrl })).toThrow(ValidationError);
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    const config = email.validateConfig({ email: "security@example.com" });
+    await email.send(config, {
+      title: "Decoy key used",
+      text: "Docs decoy was used \u202Ewith hidden text.",
+      fields: [{ name: "Action", value: "ListUsers on iam.amazonaws.com" }],
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.resend.com/emails",
+      expect.objectContaining({
+        method: "POST",
+        redirect: "error",
+        headers: expect.objectContaining({
+          "content-type": "application/json",
+          authorization: "Bearer re_test_notify_key",
+        }),
+      }),
+    );
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body).toMatchObject({
+      from: "Honingbee <alerts@honingbee.test>",
+      to: ["security@example.com"],
+      subject: "Decoy key used",
+    });
+    expect(body.text).toContain("Docs decoy was used");
+    expect(body.text).toContain("Action: ListUsers on iam.amazonaws.com");
+    expect(body.text).not.toContain("\u202E");
+
+    fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
+    await expect(
+      email.send(config, { title: "Test", text: "Test", fields: [] }),
+    ).rejects.toMatchObject({
+      name: "NotificationDeliveryError",
+      code: "http_500",
+    });
+  });
 });

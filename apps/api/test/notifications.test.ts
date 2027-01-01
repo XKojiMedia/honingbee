@@ -29,6 +29,9 @@ describe("notification channels and delivery", () => {
     ctx = await createTestContext({
       credentialProvider: new AwsIamCredentialProvider(fakeAws.client),
       detectionIngestApiKey: INGEST_KEY,
+      notificationProviderRegistry: createDefaultNotificationProviderRegistry({
+        email: { apiKey: "re_test_notify_key", from: "Honingbee <alerts@honingbee.test>" },
+      }),
     });
   });
 
@@ -142,6 +145,7 @@ describe("notification channels and delivery", () => {
     expect(providerList.json().map((provider: { providerCode: string }) => provider.providerCode)).toEqual([
       "slack",
       "discord",
+      "email",
     ]);
 
     const invalid = await ctx.app.inject({
@@ -308,6 +312,83 @@ describe("notification channels and delivery", () => {
     expect(
       await ctx.db.selectFrom("notification_channels").selectAll().execute(),
     ).toHaveLength(0);
+  });
+
+  it("creates Resend email channels without storing webhook secrets and sends test emails", async () => {
+    const workspace = await createWorkspace("email");
+    const invalid = await ctx.app.inject({
+      method: "POST",
+      url: "/api/notifications/channels",
+      headers: workspace.headers,
+      payload: { name: "Bad email", providerCode: "email", email: "not-an-email" },
+    });
+    expect(invalid.statusCode).toBe(400);
+
+    const created = await ctx.app.inject({
+      method: "POST",
+      url: "/api/notifications/channels",
+      headers: workspace.headers,
+      payload: { name: "Security email", providerCode: "email", email: " security@example.com " },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.headers["cache-control"]).toBe("no-store");
+    expect(created.body).not.toContain("re_test_notify_key");
+    const channel = created.json();
+    expect(channel).toMatchObject({
+      provider_code: "email",
+      destination: "security@example.com",
+    });
+    const components = await ctx.db
+      .selectFrom("notification_channel_components")
+      .selectAll()
+      .where("channel_id", "=", channel.id)
+      .execute();
+    expect(components).toHaveLength(0);
+
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    const tested = await ctx.app.inject({
+      method: "POST",
+      url: `/api/notifications/channels/${channel.id}/test`,
+      headers: workspace.headers,
+    });
+    expect(tested.statusCode).toBe(200);
+    expect(tested.json()).toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.resend.com/emails",
+      expect.objectContaining({
+        method: "POST",
+        redirect: "error",
+        headers: expect.objectContaining({ authorization: "Bearer re_test_notify_key" }),
+      }),
+    );
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body).toMatchObject({
+      from: "Honingbee <alerts@honingbee.test>",
+      to: ["security@example.com"],
+      subject: "Test notification",
+    });
+    expect(body.text).toContain("This is a test alert from Honingbee.");
+    const delivery = await ctx.db
+      .selectFrom("notifications")
+      .selectAll()
+      .where("notification_channel_id", "=", channel.id)
+      .executeTakeFirstOrThrow();
+    expect(delivery).toMatchObject({
+      channel: "email",
+      destination: "security@example.com",
+      status: "sent",
+    });
+
+    const updated = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/notifications/channels/${channel.id}`,
+      headers: workspace.headers,
+      payload: { email: "alerts@example.com" },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json()).toMatchObject({ destination: "alerts@example.com" });
   });
 
   it("rate-limits synchronous test sends per organization", async () => {

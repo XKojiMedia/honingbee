@@ -430,7 +430,7 @@ export const api = {
     request<NotificationChannel[]>("/api/notifications/channels", { organizationId }),
   createNotificationChannel: (
     organizationId: string,
-    input: { name: string; providerCode: string; webhookUrl: string },
+    input: { name: string; providerCode: string; webhookUrl?: string; email?: string },
   ) =>
     request<NotificationChannel>("/api/notifications/channels", {
       method: "POST",
@@ -440,7 +440,7 @@ export const api = {
   updateNotificationChannel: (
     organizationId: string,
     id: string,
-    patch: { name?: string; enabled?: boolean; webhookUrl?: string },
+    patch: { name?: string; enabled?: boolean; webhookUrl?: string; email?: string },
   ) =>
     request<NotificationChannel>(`/api/notifications/channels/${id}`, {
       method: "PATCH",

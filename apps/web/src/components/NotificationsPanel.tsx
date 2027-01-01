@@ -46,6 +46,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
   const [name, setName] = useState("");
   const [providerCode, setProviderCode] = useState("slack");
   const [webhookUrl, setWebhookUrl] = useState("");
+  const [email, setEmail] = useState("");
   const [pendingDelete, setPendingDelete] = useState<NotificationChannel | null>(null);
 
   const selectedProvider = providers.find((provider) => provider.providerCode === providerCode);
@@ -90,10 +91,11 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
       await api.createNotificationChannel(organizationId, {
         name,
         providerCode,
-        webhookUrl,
+        ...(providerCode === "email" ? { email } : { webhookUrl }),
       });
       setName("");
       setWebhookUrl("");
+      setEmail("");
       setNotice(t("notif.addedToast"));
       await load();
     } catch (err) {
@@ -214,22 +216,37 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                       <p className="text-xs text-muted-foreground">{selectedProvider.helpText}</p>
                     )}
                   </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="notification-webhook">{t("notif.webhook")}</Label>
-                    <Input
-                      id="notification-webhook"
-                      required
-                      type="password"
-                      autoComplete="off"
-                      value={webhookUrl}
-                      onChange={(event) => setWebhookUrl(event.target.value)}
-                      placeholder={
-                        providerCode === "discord"
-                          ? "https://discord.com/api/webhooks/..."
-                          : "https://hooks.slack.com/services/..."
-                      }
-                    />
-                  </div>
+                  {providerCode === "email" ? (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="notification-email">{t("notif.email")}</Label>
+                      <Input
+                        id="notification-email"
+                        required
+                        type="email"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        placeholder={t("notif.emailPlaceholder")}
+                      />
+                    </div>
+                  ) : (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="notification-webhook">{t("notif.webhook")}</Label>
+                      <Input
+                        id="notification-webhook"
+                        required
+                        type="password"
+                        autoComplete="off"
+                        value={webhookUrl}
+                        onChange={(event) => setWebhookUrl(event.target.value)}
+                        placeholder={
+                          providerCode === "discord"
+                            ? "https://discord.com/api/webhooks/..."
+                            : "https://hooks.slack.com/services/..."
+                        }
+                      />
+                    </div>
+                  )}
                   <Button className="w-full" type="submit" disabled={busy !== null || loading}>
                     {busy === "create" ? <Spinner /> : <Plus />}
                     {busy === "create" ? t("notif.adding") : t("notif.add")}

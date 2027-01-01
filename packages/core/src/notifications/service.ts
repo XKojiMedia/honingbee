@@ -63,13 +63,15 @@ export interface NotificationDeliveryView {
 export interface CreateNotificationChannelInput {
   name: string;
   providerCode: string;
-  webhookUrl: string;
+  webhookUrl?: string;
+  email?: string;
 }
 
 export interface UpdateNotificationChannelInput {
   name?: string;
   enabled?: boolean;
   webhookUrl?: string;
+  email?: string;
 }
 
 interface DecryptedChannel {
@@ -155,32 +157,38 @@ async function loadDecryptedChannel(
   if (!channel) {
     throw new NotFoundError("Notification channel not found");
   }
-  const component = await db
-    .selectFrom("notification_channel_components")
-    .selectAll()
-    .where("channel_id", "=", channelId)
-    .where("component_type", "=", WEBHOOK_COMPONENT_TYPE)
-    .executeTakeFirst();
-  if (!component) {
-    throw deliveryError("channel_secret_missing");
-  }
-  const webhookUrl = decryptCredentialComponent({
-    ciphertext: component.ciphertext,
-    nonce: component.nonce,
-    keyVersion: component.key_version,
-    encryptionAlgorithm: component.encryption_algorithm,
-    aad: notificationSecretAad({
-      organizationId,
-      channelId,
-      providerCode: channel.provider_code,
-      componentType: WEBHOOK_COMPONENT_TYPE,
-    }),
-    keyring,
-  });
   const provider = providers.get(channel.provider_code);
+  let secret: string | null = null;
+  if (provider.secretComponentType) {
+    const component = await db
+      .selectFrom("notification_channel_components")
+      .selectAll()
+      .where("channel_id", "=", channelId)
+      .where("component_type", "=", provider.secretComponentType)
+      .executeTakeFirst();
+    if (!component) {
+      throw deliveryError("channel_secret_missing");
+    }
+    secret = decryptCredentialComponent({
+      ciphertext: component.ciphertext,
+      nonce: component.nonce,
+      keyVersion: component.key_version,
+      encryptionAlgorithm: component.encryption_algorithm,
+      aad: notificationSecretAad({
+        organizationId,
+        channelId,
+        providerCode: channel.provider_code,
+        componentType: provider.secretComponentType,
+      }),
+      keyring,
+    });
+  }
   // Re-validate at send time so every outbound request enforces the provider
-  // host/HTTPS allowlist even if stored data was modified outside the API.
-  return { channel, config: provider.validateConfig({ webhookUrl }) };
+  // allowlist even if stored data was modified outside the API.
+  return {
+    channel,
+    config: provider.restoreConfig(channel.destination, secret),
+  };
 }
 
 function selectChannelViews(db: Kysely<Database>, organizationId: string) {
@@ -241,7 +249,10 @@ export class NotificationChannelService {
   ): Promise<NotificationChannelView> {
     await this.assertPermission(actor, "manage");
     const provider = this.providers.get(input.providerCode);
-    const config = provider.validateConfig({ webhookUrl: input.webhookUrl });
+    const config = provider.validateConfig({
+      webhookUrl: input.webhookUrl,
+      email: input.email,
+    });
     const destination = provider.describeDestination(config);
     const channelId = randomUUID();
     const now = new Date();
@@ -249,16 +260,20 @@ export class NotificationChannelService {
     if (!name) {
       throw new ValidationError("Channel name is required");
     }
-    const encrypted = encryptCredentialComponent({
-      plaintext: config.webhookUrl,
-      aad: notificationSecretAad({
-        organizationId: actor.organizationId,
-        channelId,
-        providerCode: provider.providerCode,
-        componentType: WEBHOOK_COMPONENT_TYPE,
-      }),
-      keyring: this.keyring,
-    });
+    const secret = provider.extractSecret(config);
+    const encrypted =
+      secret !== null
+        ? encryptCredentialComponent({
+            plaintext: secret,
+            aad: notificationSecretAad({
+              organizationId: actor.organizationId,
+              channelId,
+              providerCode: provider.providerCode,
+              componentType: provider.secretComponentType ?? WEBHOOK_COMPONENT_TYPE,
+            }),
+            keyring: this.keyring,
+          })
+        : null;
 
     try {
       await this.db.transaction().execute(async (trx) => {
@@ -290,7 +305,7 @@ export class NotificationChannelService {
             id: channelId,
             organization_id: actor.organizationId,
             name,
-            provider_code: provider.providerCode as "slack" | "discord",
+            provider_code: provider.providerCode as "slack" | "discord" | "email",
             destination,
             enabled: true,
             created_by_user_id: actor.userId,
@@ -298,19 +313,21 @@ export class NotificationChannelService {
             updated_at: now,
           })
           .execute();
-        await trx
-          .insertInto("notification_channel_components")
-          .values({
-            channel_id: channelId,
-            component_type: WEBHOOK_COMPONENT_TYPE,
-            ciphertext: encrypted.ciphertext,
-            nonce: encrypted.nonce,
-            encryption_algorithm: encrypted.encryptionAlgorithm,
-            key_version: encrypted.keyVersion,
-            created_at: now,
-            updated_at: now,
-          })
-          .execute();
+        if (encrypted && provider.secretComponentType) {
+          await trx
+            .insertInto("notification_channel_components")
+            .values({
+              channel_id: channelId,
+              component_type: provider.secretComponentType,
+              ciphertext: encrypted.ciphertext,
+              nonce: encrypted.nonce,
+              encryption_algorithm: encrypted.encryptionAlgorithm,
+              key_version: encrypted.keyVersion,
+              created_at: now,
+              updated_at: now,
+            })
+            .execute();
+        }
         await recordAudit(trx, {
           organizationId: actor.organizationId,
           actorUserId: actor.userId,
@@ -353,20 +370,28 @@ export class NotificationChannelService {
     const now = new Date();
     let destination: string | null = null;
     let encrypted: ReturnType<typeof encryptCredentialComponent> | null = null;
-    if (patch.webhookUrl !== undefined) {
+    let secretComponentType: string | null = null;
+    if (patch.webhookUrl !== undefined || patch.email !== undefined) {
       const provider = this.providers.get(existing.provider_code);
-      const config = provider.validateConfig({ webhookUrl: patch.webhookUrl });
-      destination = provider.describeDestination(config);
-      encrypted = encryptCredentialComponent({
-        plaintext: config.webhookUrl,
-        aad: notificationSecretAad({
-          organizationId: actor.organizationId,
-          channelId,
-          providerCode: provider.providerCode,
-          componentType: WEBHOOK_COMPONENT_TYPE,
-        }),
-        keyring: this.keyring,
+      const config = provider.validateConfig({
+        webhookUrl: patch.webhookUrl,
+        email: patch.email,
       });
+      destination = provider.describeDestination(config);
+      const secret = provider.extractSecret(config);
+      if (secret !== null && provider.secretComponentType) {
+        secretComponentType = provider.secretComponentType;
+        encrypted = encryptCredentialComponent({
+          plaintext: secret,
+          aad: notificationSecretAad({
+            organizationId: actor.organizationId,
+            channelId,
+            providerCode: provider.providerCode,
+            componentType: provider.secretComponentType,
+          }),
+          keyring: this.keyring,
+        });
+      }
     }
 
     try {
@@ -382,12 +407,12 @@ export class NotificationChannelService {
           .where("id", "=", channelId)
           .where("organization_id", "=", actor.organizationId)
           .execute();
-        if (encrypted) {
+        if (encrypted && secretComponentType) {
           const existingComponent = await trx
             .selectFrom("notification_channel_components")
             .select("id")
             .where("channel_id", "=", channelId)
-            .where("component_type", "=", WEBHOOK_COMPONENT_TYPE)
+            .where("component_type", "=", secretComponentType)
             .executeTakeFirst();
           if (existingComponent) {
             await trx
@@ -406,7 +431,7 @@ export class NotificationChannelService {
               .insertInto("notification_channel_components")
               .values({
                 channel_id: channelId,
-                component_type: WEBHOOK_COMPONENT_TYPE,
+                component_type: secretComponentType,
                 ciphertext: encrypted.ciphertext,
                 nonce: encrypted.nonce,
                 encryption_algorithm: encrypted.encryptionAlgorithm,

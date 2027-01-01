@@ -49,9 +49,14 @@ const platformEventSink = config.PLATFORM_ADMIN_DISCORD_WEBHOOK_URL
   : noopPlatformEventSink;
 const ingestion = new EventIngestionService(db, providerRegistry, platformEventSink);
 const credentialKeyring = loadCredentialKeyringFromEnv();
+const notificationProviderRegistry = createDefaultNotificationProviderRegistry(
+  config.RESEND_API_KEY && config.RESEND_FROM_EMAIL
+    ? { email: { apiKey: config.RESEND_API_KEY, from: config.RESEND_FROM_EMAIL } }
+    : undefined,
+);
 const notificationDelivery = new NotificationDeliveryService(
   db,
-  createDefaultNotificationProviderRegistry(),
+  notificationProviderRegistry,
   credentialKeyring,
 );
 const s3 = new S3Client({ region: config.AWS_REGION });

@@ -46,9 +46,9 @@ export const messages = {
     "landing.feature2Title": "Activity you can act on",
     "landing.feature2Desc":
       "See who used a key, which AWS action they tried, from where and when — including failed denied attempts.",
-    "landing.feature3Title": "Alerts in Slack or Discord",
+    "landing.feature3Title": "Alerts in Slack, Discord or email",
     "landing.feature3Desc":
-      "Send alerts to the channels your team already watches, with webhook URLs stored encrypted at rest.",
+      "Send alerts to the channels your team already watches or to an email address. Chat webhook URLs are stored encrypted at rest.",
     "landing.feature4Title": "A practical security checklist",
     "landing.feature4Desc":
       "Work through the basics for assets, accounts, devices, backups, email, people, access, cloud, incidents and websites. Track progress and keep short notes in Dutch or English.",
@@ -644,12 +644,14 @@ export const messages = {
       "Your {{plan}} plan includes up to {{limit}} notification channel(s). Remove one or upgrade to add another.",
     "notif.addTitle": "Add notification channel",
     "notif.addDesc":
-      "Get alerted in Slack or Discord when a decoy key is used. Webhook URLs are stored encrypted and never shown again.",
+      "Get alerted in Slack, Discord or by email when a decoy key is used. Webhook URLs are stored encrypted and never shown again.",
     "notif.name": "Channel name",
     "notif.namePlaceholder": "Security alerts",
     "notif.provider": "Provider",
     "notif.selectProvider": "Select a provider",
     "notif.webhook": "Webhook URL",
+    "notif.email": "Email address",
+    "notif.emailPlaceholder": "security@yourcompany.nl",
     "notif.add": "Add channel",
     "notif.adding": "Adding…",
     "notif.manageNote":
@@ -658,7 +660,7 @@ export const messages = {
     "notif.channelsDesc": "Enabled channels receive an alert whenever a decoy key is used.",
     "notif.loadingChannels": "Loading notification channels",
     "notif.emptyTitle": "No notification channels yet.",
-    "notif.emptyDesc": "Add Slack or Discord to get alerted when a decoy key is used.",
+    "notif.emptyDesc": "Add Slack, Discord or email to get alerted when a decoy key is used.",
     "notif.sendTest": "Send test",
     "notif.sending": "Sending…",
     "notif.disable": "Disable",
@@ -839,9 +841,9 @@ export const messages = {
     "landing.feature2Title": "Activiteit waar je iets mee kunt",
     "landing.feature2Desc":
       "Zie wie een sleutel gebruikte, welke AWS-actie werd geprobeerd, vanaf waar en wanneer — ook mislukte pogingen met AccessDenied.",
-    "landing.feature3Title": "Meldingen in Slack of Discord",
+    "landing.feature3Title": "Meldingen in Slack, Discord of e-mail",
     "landing.feature3Desc":
-      "Stuur meldingen naar de kanalen waar je team al kijkt, met webhook-URL's versleuteld opgeslagen.",
+      "Stuur meldingen naar de kanalen waar je team al kijkt of naar een e-mailadres. Webhook-URL's voor chat worden versleuteld opgeslagen.",
     "landing.feature4Title": "Een praktische beveiligingschecklist",
     "landing.feature4Desc":
       "Werk de basis door voor assets, accounts, apparaten, back-ups, e-mail, mensen, toegang, cloud, incidenten en websites. Houd voortgang bij en bewaar korte notities in het Nederlands of Engels.",
@@ -1448,12 +1450,14 @@ export const messages = {
       "Je {{plan}}-plan bevat maximaal {{limit}} meldingskanaal. Verwijder er een of upgrade om er nog een toe te voegen.",
     "notif.addTitle": "Meldingskanaal toevoegen",
     "notif.addDesc":
-      "Ontvang meldingen in Slack of Discord wanneer een decoy-sleutel wordt gebruikt. Webhook-URL's worden versleuteld opgeslagen en nooit meer getoond.",
+      "Ontvang meldingen in Slack, Discord of per e-mail wanneer een decoy-sleutel wordt gebruikt. Webhook-URL's worden versleuteld opgeslagen en nooit meer getoond.",
     "notif.name": "Kanaalnaam",
     "notif.namePlaceholder": "Beveiligingsmeldingen",
     "notif.provider": "Aanbieder",
     "notif.selectProvider": "Selecteer een aanbieder",
     "notif.webhook": "Webhook-URL",
+    "notif.email": "E-mailadres",
+    "notif.emailPlaceholder": "beveiliging@jouwbedrijf.nl",
     "notif.add": "Kanaal toevoegen",
     "notif.adding": "Toevoegen…",
     "notif.manageNote":
@@ -1462,7 +1466,7 @@ export const messages = {
     "notif.channelsDesc": "Ingeschakelde kanalen ontvangen een melding wanneer een decoy-sleutel wordt gebruikt.",
     "notif.loadingChannels": "Meldingskanalen laden",
     "notif.emptyTitle": "Nog geen meldingskanalen.",
-    "notif.emptyDesc": "Voeg Slack of Discord toe om meldingen te ontvangen wanneer een decoy-sleutel wordt gebruikt.",
+    "notif.emptyDesc": "Voeg Slack, Discord of e-mail toe om meldingen te ontvangen wanneer een decoy-sleutel wordt gebruikt.",
     "notif.sendTest": "Test versturen",
     "notif.sending": "Verzenden…",
     "notif.disable": "Uitschakelen",

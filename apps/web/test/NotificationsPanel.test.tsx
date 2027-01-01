@@ -121,6 +121,39 @@ describe("NotificationsPanel", () => {
     );
   });
 
+  it("creates email notification channels with an email address", async () => {
+    const user = userEvent.setup();
+    apiMock.listNotificationProviders.mockResolvedValue([
+      {
+        providerCode: "slack",
+        displayName: "Slack",
+        helpText: "Incoming webhook from your Slack app settings.",
+      },
+      {
+        providerCode: "email",
+        displayName: "Email",
+        helpText: "Send alerts to an email address. Delivery is powered by Resend.",
+      },
+    ]);
+    render(<NotificationsPanel organizationId="org-1" />);
+    expect((await screen.findAllByText("Slack alerts")).length).toBeGreaterThan(0);
+
+    await user.type(screen.getByLabelText("Channel name"), "Security email");
+    await user.click(screen.getByRole("combobox", { name: "Provider" }));
+    await user.click(await screen.findByRole("option", { name: "Email" }));
+    expect(screen.getByLabelText("Email address")).toBeTruthy();
+    expect(screen.queryByLabelText("Webhook URL")).toBeNull();
+    await user.type(screen.getByLabelText("Email address"), "security@example.com");
+    await user.click(screen.getByRole("button", { name: "Add channel" }));
+    await waitFor(() =>
+      expect(apiMock.createNotificationChannel).toHaveBeenCalledWith("org-1", {
+        name: "Security email",
+        providerCode: "email",
+        email: "security@example.com",
+      }),
+    );
+  });
+
   it("hides channel management controls for read-only members", async () => {
     apiMock.getNotificationAccess.mockResolvedValue({ canManage: false });
     render(<NotificationsPanel organizationId="org-1" />);

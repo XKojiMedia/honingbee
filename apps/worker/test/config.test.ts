@@ -87,4 +87,20 @@ describe("worker config", () => {
       BILLING_WEBHOOK_EVENT_RETENTION_DAYS: 365,
     });
   });
+
+  it("validates optional Resend email configuration only when both values are set", () => {
+    expect(() =>
+      loadWorkerConfig({ ...baseEnv, RESEND_API_KEY: "re_test_example" }),
+    ).toThrow("RESEND_API_KEY and RESEND_FROM_EMAIL must be set together");
+    expect(() =>
+      loadWorkerConfig({ ...baseEnv, RESEND_FROM_EMAIL: "Honingbee <alerts@example.com>" }),
+    ).toThrow("RESEND_API_KEY and RESEND_FROM_EMAIL must be set together");
+    const config = loadWorkerConfig({
+      ...baseEnv,
+      RESEND_API_KEY: " re_test_example ",
+      RESEND_FROM_EMAIL: " Honingbee <alerts@example.com> ",
+    });
+    expect(config.RESEND_API_KEY).toBe("re_test_example");
+    expect(config.RESEND_FROM_EMAIL).toBe("Honingbee <alerts@example.com>");
+  });
 });

@@ -8,7 +8,8 @@ const createChannelSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
     providerCode: z.string().trim().min(1).max(50),
-    webhookUrl: z.string().trim().min(1).max(2048),
+    webhookUrl: z.string().trim().min(1).max(2048).optional(),
+    email: z.string().trim().min(1).max(320).optional(),
   })
   .strict();
 
@@ -17,6 +18,7 @@ const updateChannelSchema = z
     name: z.string().trim().min(1).max(100).optional(),
     enabled: z.boolean().optional(),
     webhookUrl: z.string().trim().min(1).max(2048).optional(),
+    email: z.string().trim().min(1).max(320).optional(),
   })
   .strict()
   .refine((patch) => Object.keys(patch).length > 0, "At least one field is required");
@@ -49,7 +51,7 @@ export function registerNotificationRoutes(app: FastifyInstance): void {
     return reply.status(201).send(channel);
   });
 
-  // Update a channel name, enabled state, or webhook URL (owner/admin).
+  // Update a channel name, enabled state, webhook URL, or email destination (owner/admin).
   app.patch("/api/notifications/channels/:id", async (request, reply) => {
     const actor = await requireTenantActor(app, request);
     const { id } = paramsSchema.parse(request.params);
@@ -67,7 +69,7 @@ export function registerNotificationRoutes(app: FastifyInstance): void {
     return reply.status(204).send();
   });
 
-  // Send a test notification synchronously using the channel's decrypted webhook URL (owner/admin).
+  // Send a test notification synchronously using the channel's destination (owner/admin).
   app.post("/api/notifications/channels/:id/test", async (request) => {
     const actor = await requireTenantActor(app, request);
     const { id } = paramsSchema.parse(request.params);

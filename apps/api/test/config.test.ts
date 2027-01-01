@@ -175,4 +175,31 @@ describe("API config", () => {
     expect(config.STRIPE_WEBHOOK_SECRET).toBe("whsec_example");
     expect(loadConfig({ ...baseEnv, STRIPE_SECRET_KEY: "  " }).STRIPE_SECRET_KEY).toBeUndefined();
   });
+
+  it("validates optional Resend email configuration only when both values are set", () => {
+    expect(() =>
+      loadConfig({ ...baseEnv, RESEND_API_KEY: "re_test_example" }),
+    ).toThrow("RESEND_API_KEY and RESEND_FROM_EMAIL must be set together");
+    expect(() =>
+      loadConfig({ ...baseEnv, RESEND_FROM_EMAIL: "Honingbee <alerts@example.com>" }),
+    ).toThrow("RESEND_API_KEY and RESEND_FROM_EMAIL must be set together");
+    expect(() =>
+      loadConfig({
+        ...baseEnv,
+        RESEND_API_KEY: "re_test_example",
+        RESEND_FROM_EMAIL: "bad\nfrom@example.com",
+      }),
+    ).toThrow("RESEND_FROM_EMAIL");
+    const config = loadConfig({
+      ...baseEnv,
+      RESEND_API_KEY: " re_test_example ",
+      RESEND_FROM_EMAIL: " Honingbee <alerts@example.com> ",
+    });
+    expect(config.RESEND_API_KEY).toBe("re_test_example");
+    expect(config.RESEND_FROM_EMAIL).toBe("Honingbee <alerts@example.com>");
+    expect(loadConfig({ ...baseEnv, RESEND_API_KEY: " ", RESEND_FROM_EMAIL: " " })).toMatchObject({
+      RESEND_API_KEY: undefined,
+      RESEND_FROM_EMAIL: undefined,
+    });
+  });
 });

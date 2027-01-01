@@ -66,6 +66,18 @@ const configSchema = z.object({
     .trim()
     .optional()
     .transform((value) => value || undefined),
+  RESEND_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined),
+  RESEND_FROM_EMAIL: z
+    .string()
+    .trim()
+    .max(320)
+    .optional()
+    .transform((value) => value || undefined)
+    .refine((value) => !value || !/[\r\n]/.test(value), "must not contain line breaks"),
   AUTH_EMAIL_PASSWORD_ENABLED: z
     .enum(["true", "false"])
     .default("false")
@@ -103,6 +115,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (Boolean(parsed.data.STRIPE_SECRET_KEY) !== Boolean(parsed.data.STRIPE_WEBHOOK_SECRET)) {
     throw new Error(
       "Invalid environment configuration: STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set together",
+    );
+  }
+  if (Boolean(parsed.data.RESEND_API_KEY) !== Boolean(parsed.data.RESEND_FROM_EMAIL)) {
+    throw new Error(
+      "Invalid environment configuration: RESEND_API_KEY and RESEND_FROM_EMAIL must be set together",
     );
   }
   if (parsed.data.WEB_ORIGINS.length === 0) {

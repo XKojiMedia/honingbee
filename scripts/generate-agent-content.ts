@@ -155,7 +155,7 @@ function renderProductOverview(): string {
     "- Sign-in is Google-only. There is no public self-service API, MCP server or authenticated agent connection yet. Agents can use the public guides, prompts and skills to explain and draft, but a person signs in at https://honingbee.com to change an organization.",
     "- Decoys are AWS decoy access keys. Honingbee detects **AWS CloudTrail management API calls** made with a planted decoy key (for example `sts:GetCallerIdentity`, IAM/EC2 describe or list calls, S3 bucket-level `ListBuckets`).",
     "- S3 object/data-plane calls (for example `GetObject`, `PutObject`, `ListObjectsV2`) are not logged by the current trail and will not appear in Activity. Honingbee does not detect local file access, canary tokens, GitHub scanning or endpoint activity. A quiet Activity view does not prove a key was not used.",
-    "- Only AWS decoy keys are supported today. Microsoft 365/Entra ID, Google Workspace and email alert channels are not built yet.",
+    "- Only AWS decoy keys are supported today. Microsoft 365/Entra ID and Google Workspace are not built yet. Email notification channels are available through Resend when configured by the platform.",
     "- The security checklist is self-assessed: organization answers are their own statements, not a certification or audit result.",
     "- Framework references (NCSC, Cbw, CIS Controls v8.1) are orientation only; see the checklist caveats.",
     "",
