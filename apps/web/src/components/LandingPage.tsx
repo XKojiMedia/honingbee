@@ -1,6 +1,7 @@
 import { Activity, BellRing, Check, ClipboardCheck, KeyRound, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LanguageSwitcher } from "./LanguageSwitcher";
+import { PublicFooter } from "./PublicFooter";
+import { PublicHeader } from "./PublicHeader";
 import { useI18n } from "../i18n";
 import { AppLink } from "../lib/navigation";
 
@@ -25,17 +26,7 @@ export function LandingPage() {
 
   return (
     <div className="landing">
-      <header className="landing-header">
-        <AppLink href="/" className="brand" aria-label="Honingbee home">
-          <img src="/brand/logo-horizontal.svg" alt="Honingbee" className="brand-logo" />
-        </AppLink>
-        <div className="landing-header-actions">
-          <LanguageSwitcher />
-          <Button asChild variant="outline" size="sm">
-            <AppLink href="/auth/sign-in">{t("landing.nav.signIn")}</AppLink>
-          </Button>
-        </div>
-      </header>
+      <PublicHeader />
 
       <main className="landing-main">
         <section className="landing-hero">
@@ -195,6 +186,23 @@ export function LandingPage() {
           </ol>
         </section>
 
+        <section className="landing-section" id="ai-assistants">
+          <div className="landing-agent-card">
+            <div>
+              <h2>{t("landing.agentsTitle")}</h2>
+              <p>{t("landing.agentsDesc")}</p>
+            </div>
+            <div className="landing-agent-actions">
+              <Button asChild>
+                <AppLink href="/agents">{t("landing.agentsCta")}</AppLink>
+              </Button>
+              <Button asChild variant="outline">
+                <a href="/llms.txt">{t("landing.agentsLlms")}</a>
+              </Button>
+            </div>
+          </div>
+        </section>
+
         <section className="landing-bottom-cta">
           <div>
             <h2>{t("landing.bottomTitle")}</h2>
@@ -209,12 +217,7 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="landing-footer">
-        <span>{t("landing.footer")}</span>
-        <div className="landing-footer-links">
-          <AppLink href="/auth/sign-in">{t("landing.nav.signIn")}</AppLink>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

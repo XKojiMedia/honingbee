@@ -38,7 +38,7 @@ describe("agent-friendly public content", () => {
     const outputs = generateAgentContent();
     const llms = outputs["llms.txt"] ?? "";
     const generatedPaths = new Set(Object.keys(outputs));
-    const allowedRoutes = new Set(["", "/", "/auth/sign-in"]);
+    const allowedRoutes = new Set(["", "/", "/auth/sign-in", "/agents"]);
     const urls = [...llms.matchAll(/https:\/\/honingbee\.com(\/[^\s)]*)/g)].map((match) =>
       (match[1] ?? "").replace(/[.,;]+$/, ""),
     );

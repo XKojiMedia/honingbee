@@ -62,7 +62,7 @@ vi.mock("../src/components/auth/organization/organization", () => ({ Organizatio
 
 describe("workspace app shell", () => {
   beforeEach(() => {
-    window.history.replaceState({}, "", "/");
+    window.history.replaceState({}, "", "/dashboard");
     setActiveOrganization.mockReset();
     apiMock.getMe.mockReset().mockResolvedValue({ isPlatformAdmin: false });
     apiMock.getPlan.mockReset().mockResolvedValue({

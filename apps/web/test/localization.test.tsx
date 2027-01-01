@@ -41,6 +41,23 @@ describe("localization", () => {
     document.documentElement.lang = "en";
   });
 
+  it("renders the public landing page at root immediately without waiting for the auth session", () => {
+    window.history.replaceState({}, "", "/");
+    render(
+      <AppProviders>
+        <App />
+      </AppProviders>,
+    );
+
+    expect(
+      screen.getByRole("heading", {
+        name: "Practical security for small businesses.",
+        level: 1,
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Loading your workspace…")).toBeNull();
+  });
+
   it("shows the public landing page at root for signed-out visitors", async () => {
     window.history.replaceState({}, "", "/");
     const user = userEvent.setup();

@@ -36,6 +36,23 @@ describe("Better Auth UI auth routes", () => {
     vi.unstubAllGlobals();
   });
 
+  it("redirects a signed-out dashboard visit to sign-in with a dashboard return URL", async () => {
+    window.history.replaceState({}, "", "/dashboard");
+    render(
+      <AppProviders>
+        <App />
+      </AppProviders>,
+    );
+
+    await waitFor(() =>
+      expect(window.location.pathname).toBe("/auth/sign-in"),
+    );
+    expect(window.location.search).toBe("?redirectTo=%2Fdashboard");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Continue with Google/ })).toBeTruthy(),
+    );
+  });
+
   it("renders Google sign-in and redirects sign-up to the Google-only sign-in view", async () => {
     render(
       <AppProviders>

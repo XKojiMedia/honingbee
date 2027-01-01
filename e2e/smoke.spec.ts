@@ -62,10 +62,52 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
     page.getByRole("heading", { name: "A practical security checklist" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Simple pricing" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Works with your AI assistant" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Explore AI assistant resources" }),
+  ).toHaveAttribute("href", "/agents");
+  await expect(page.getByRole("link", { name: "Open llms.txt" })).toHaveAttribute(
+    "href",
+    "/llms.txt",
+  );
   await expect(page.getByRole("link", { name: "Contact us" })).toHaveAttribute(
     "href",
     /mailto:info@honingbee\.com/,
   );
+  await expect(page.getByRole("link", { name: "Privacy policy" })).toHaveAttribute(
+    "href",
+    "/privacy",
+  );
+  await expect(page.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
+    "href",
+    "/terms",
+  );
+  await expect(page.getByRole("link", { name: "AI assistants" })).toHaveAttribute(
+    "href",
+    "/agents",
+  );
+  await page.getByRole("link", { name: "Privacy policy" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Privacy policy", level: 1 }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Terms of service" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Terms of service", level: 1 }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Honingbee home" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("link", { name: "AI assistants" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Honingbee for AI assistants", level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: /honingbee-setup/ })).toHaveAttribute(
+    "href",
+    "/skills/honingbee-setup/SKILL.md",
+  );
+  await page.getByRole("link", { name: "Honingbee home" }).click();
+  await expect(page).toHaveURL(/\/$/);
 
   for (const [path, expected] of [
     ["/llms.txt", "https://honingbee.com/guides/security-checklist.md"],
@@ -87,6 +129,11 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(page.getByRole("button", { name: /Continue with Google/ })).toBeVisible();
   await expect(page.getByText("Practical security for small businesses.")).toBeVisible();
 
+  // The marketing page is separate from the dashboard: signed-out dashboard
+  // visits redirect to sign-in and signed-in visits to / stay on marketing.
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/auth\/sign-in\?redirectTo=%2Fdashboard$/);
+
   // E2E API runs with test-only email/password enabled so the smoke test can
   // create a session without a real Google OAuth flow; the web UI remains Google-only.
   const signUpResponse = await page.request.post(`${E2E_API_URL}/api/auth/sign-up/email`, {
@@ -94,7 +141,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
     data: { name: "E2E Owner", email: E2E_OWNER_EMAIL, password: E2E_OWNER_PASSWORD },
   });
   expect(signUpResponse.status()).toBe(200);
-  await page.goto("/");
+  await page.goto("/dashboard");
 
   await expect(page.getByRole("button", { name: "Create organization" })).toBeVisible();
   await page.getByRole("button", { name: "Create organization" }).click();
@@ -215,7 +262,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(page.getByText("Admin", { exact: true })).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/dashboard");
   await expect(
     page.getByRole("heading", { name: E2E_ORGANIZATION_NAME, level: 1 }),
   ).toBeVisible();
@@ -243,7 +290,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(page.getByRole("heading", { name: "Activity", level: 2 })).toBeVisible();
 
   await page.setViewportSize({ width: 1440, height: 960 });
-  await page.goto("/");
+  await page.goto("/dashboard");
   await page.getByRole("button", { name: "Language" }).click();
   await expect(page.getByRole("tab", { name: "Meldingen" })).toBeVisible();
   await page.getByRole("tab", { name: "Activiteit" }).click();

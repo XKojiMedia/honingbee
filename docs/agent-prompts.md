@@ -29,7 +29,7 @@ Ask me first about:
 
 Then draft a short placement plan. Explain that each Honingbee decoy gives one live AWS access key (Free allows 3 decoys, Essential allows 10) and that Honingbee only detects AWS CloudTrail management API calls made with that key, not local file access or S3 object/data-plane calls.
 
-For each placement, explain how to plant the key safely (for example a separate local AWS profile, a protected GitHub Environment secret or a private-repo decoy .env), how to verify detection with `aws sts get-caller-identity --profile decoy-local`, and when to rotate the decoy. Do not ask me to paste real credentials. Tell me what I need to do in the Honingbee app myself after signing in at https://honingbee.com.
+For each placement, explain how to plant the key safely using realistic file, profile, variable and environment names (for example a separate local AWS profile named `work` rather than `decoy-local`, a protected GitHub Environment named like a normal deployment environment rather than `honeypot-prod`, or a realistic private-repo `.env`), how to verify detection with `aws sts get-caller-identity --profile work`, and when to rotate the decoy. Do not label planted profiles, files, environments or secrets as decoys; keep the placement record in Honingbee instead. Do not ask me to paste real credentials. Tell me what I need to do in the Honingbee app myself after signing in at https://honingbee.com.
 ```
 
 ## 2. Review my checklist and tell me the next three things to fix

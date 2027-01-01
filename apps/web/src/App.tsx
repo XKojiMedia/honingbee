@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "./api";
+import { AgentsPage } from "./components/AgentsPage";
 import { Auth } from "./components/auth/auth";
 import { Organization } from "./components/auth/organization/organization";
 import { OrganizationSwitcher } from "./components/auth/organization/organization-switcher";
@@ -41,21 +42,31 @@ import { errorMessage, ErrorBanner, LoadingBlock } from "./components/Common";
 import { HoneytokensPage } from "./components/HoneytokensPage";
 import { LandingPage } from "./components/LandingPage";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
+import { LegalPage } from "./components/LegalPage";
 import { NotificationsPanel } from "./components/NotificationsPanel";
 import { OrganizationsPlansPanel } from "./components/OrganizationsPlansPanel";
 import { PlanPanel } from "./components/PlanPanel";
 import { ProviderAccountsPage } from "./components/ProviderAccountsPage";
 import { useI18n } from "./i18n";
+import type { LegalPageId } from "./legalContent";
 import { authClient } from "./lib/auth-client";
 import { AppLink, navigate, usePathname } from "./lib/navigation";
 
 type Route =
+  | { kind: "landing" }
+  | { kind: "legal"; page: LegalPageId }
+  | { kind: "agents" }
   | { kind: "workspace" }
   | { kind: "admin" }
   | { kind: "auth"; segment: string }
   | { kind: "settings"; segment: string }
   | { kind: "organization"; segment: string }
   | { kind: "notFound" };
+
+type SignedInRoute = Exclude<
+  Route,
+  { kind: "landing" } | { kind: "legal" } | { kind: "agents" }
+>;
 
 const AUTH_SEGMENTS = new Set([...Object.values(viewPaths.auth), "accept-invitation"]);
 const SETTINGS_SEGMENTS = new Set([...Object.values(viewPaths.settings), "organizations"]);
@@ -66,7 +77,12 @@ function parseRoute(pathname: string): Route {
     .split("/")
     .filter(Boolean)
     .map((segment) => decodeURIComponent(segment));
-  if (segments.length === 0) return { kind: "workspace" };
+  if (segments.length === 0) return { kind: "landing" };
+  if (segments.length === 1 && segments[0] === "dashboard") return { kind: "workspace" };
+  if (segments.length === 1 && (segments[0] === "privacy" || segments[0] === "terms")) {
+    return { kind: "legal", page: segments[0] };
+  }
+  if (segments.length === 1 && segments[0] === "agents") return { kind: "agents" };
   if (segments[0] === "admin") return { kind: "admin" };
   if (segments[0] === "auth" && segments[1] && segments.length === 2) {
     return AUTH_SEGMENTS.has(segments[1]) ? { kind: "auth", segment: segments[1] } : { kind: "notFound" };
@@ -175,6 +191,7 @@ function Topbar({
   onOpenMenu?: () => void;
 }) {
   const { t } = useI18n();
+  const homeHref = admin ? "/admin" : "/dashboard";
   const adminLinks = isPlatformAdmin
     ? [
         {
@@ -200,7 +217,7 @@ function Topbar({
             <Menu />
           </Button>
         )}
-        <AppLink href="/" className="brand" aria-label="Honingbee home">
+        <AppLink href={homeHref} className="brand" aria-label="Honingbee home">
           <img src="/brand/logo-horizontal.svg" alt="Honingbee" className="brand-logo" />
           <img src="/brand/mark.svg" alt="" className="brand-mark" />
         </AppLink>
@@ -220,14 +237,14 @@ function Topbar({
       <div className="topbar-right">
         {admin ? (
           <Button variant="ghost" size="sm" asChild>
-            <AppLink href="/">{t("app.nav.workspace")}</AppLink>
+            <AppLink href="/dashboard">{t("app.nav.workspace")}</AppLink>
           </Button>
         ) : showTopnav ? (
           <nav className="topnav" aria-label="Primary">
             <AppLink
-              href="/"
-              className={`topnav-link ${pathname === "/" ? "active" : ""}`}
-              aria-current={pathname === "/" ? "page" : undefined}
+              href="/dashboard"
+              className={`topnav-link ${pathname === "/dashboard" ? "active" : ""}`}
+              aria-current={pathname === "/dashboard" ? "page" : undefined}
             >
               {t("app.nav.workspace")}
             </AppLink>
@@ -261,17 +278,17 @@ function Topbar({
   );
 }
 
-function SignedOutApp({ route, pathname }: { route: Route; pathname: string }) {
+function SignedOutApp({ route, pathname }: { route: SignedInRoute; pathname: string }) {
   const { t } = useI18n();
   useEffect(() => {
-    if (route.kind === "auth" || route.kind === "workspace") return;
+    if (route.kind === "auth") return;
+    // Guard against StrictMode's double effect after the first redirect updates
+    // window.location before the route state re-renders.
+    if (window.location.pathname.startsWith("/auth/")) return;
     const target = `${pathname}${window.location.search}`;
     navigate(`/auth/sign-in?redirectTo=${encodeURIComponent(target)}`, { replace: true });
   }, [route.kind, pathname]);
 
-  if (route.kind === "workspace") {
-    return <LandingPage />;
-  }
   if (route.kind !== "auth") {
     return (
       <div className="auth-page">
@@ -356,7 +373,7 @@ function WorkspaceNavigation({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
+function SignedInApp({ route, pathname }: { route: SignedInRoute; pathname: string }) {
   const { t } = useI18n();
   const { data: session } = useSession(authClient);
   const { data: organizations, isPending: organizationsPending } =
@@ -399,7 +416,7 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
 
   useEffect(() => {
     if (route.kind === "auth" && route.segment !== "accept-invitation" && route.segment !== "sign-out") {
-      navigate("/", { replace: true });
+      navigate("/dashboard", { replace: true });
     }
   }, [route]);
 
@@ -593,10 +610,14 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
   );
 }
 
-export function App() {
+function AuthenticatedApp({
+  route,
+  pathname,
+}: {
+  route: SignedInRoute;
+  pathname: string;
+}) {
   const { t } = useI18n();
-  const pathname = usePathname();
-  const route = parseRoute(pathname);
   const { data: session, isPending } = useSession(authClient);
 
   if (isPending) {
@@ -616,4 +637,21 @@ export function App() {
   }
 
   return <SignedInApp route={route} pathname={pathname} />;
+}
+
+export function App() {
+  const pathname = usePathname();
+  const route = parseRoute(pathname);
+
+  if (route.kind === "landing") {
+    return <LandingPage />;
+  }
+  if (route.kind === "legal") {
+    return <LegalPage page={route.page} />;
+  }
+  if (route.kind === "agents") {
+    return <AgentsPage />;
+  }
+
+  return <AuthenticatedApp route={route} pathname={pathname} />;
 }

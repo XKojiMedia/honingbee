@@ -14,7 +14,7 @@ function ConfiguredAuthProvider({ children }: { children: ReactNode }) {
     <AuthProvider
       authClient={authClient}
       baseURL={typeof window !== "undefined" ? window.location.origin : ""}
-      redirectTo="/"
+      redirectTo="/dashboard"
       navigate={({ to, replace }) => navigate(to, { replace })}
       Link={AppLink}
       locale={locale === "nl" ? dutchAuthLocale : undefined}

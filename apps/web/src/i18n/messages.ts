@@ -66,6 +66,15 @@ export const messages = {
       "Sign in with Google to plant your first decoy and start the security checklist in under a minute.",
     "landing.bottomCta": "Sign in with Google",
     "landing.footer": "Honingbee — practical security for small businesses.",
+    "landing.footerPrivacy": "Privacy policy",
+    "landing.footerTerms": "Terms of service",
+    "landing.footerAgents": "AI assistants",
+    "landing.footerContact": "Contact",
+    "landing.agentsTitle": "Works with your AI assistant",
+    "landing.agentsDesc":
+      "Open or install our free Agent Skills, copy ready-made prompts, or point your assistant to llms.txt. It can explain security basics, plan where to plant decoys and help prepare incident summaries — no account connection needed.",
+    "landing.agentsCta": "Explore AI assistant resources",
+    "landing.agentsLlms": "Open llms.txt",
     "landing.pricingTitle": "Simple pricing",
     "landing.pricingDesc":
       "Start free, upgrade to Essential when you need more, or contact us for larger and partner needs.",
@@ -471,13 +480,13 @@ export const messages = {
     "checklist.item.devices-laptop-decoys.why":
       "Attackers who get onto a laptop often search developer folders and cloud config files for credentials.",
     "checklist.item.devices-laptop-decoys.how":
-      "Add a Honingbee decoy AWS key as a separate local profile (for example in ~/.aws/credentials and ~/.aws/config) or in a decoy .env/config file, keep it clearly separate from real profiles, and confirm that using it creates Activity (for example `aws sts get-caller-identity --profile decoy-local`). Honingbee detects AWS CloudTrail management API calls with the key, not local file access or S3 object/data-plane calls.",
+      "Add a Honingbee decoy AWS key as a separate local profile (for example in ~/.aws/credentials and ~/.aws/config) using a realistic innocuous name such as `work`, not `decoy-local`, or in a realistic .env/config file. Keep it clearly separate from real profiles, do not label the profile, file or variables as a decoy, and record the placement in Honingbee instead. Confirm that using it creates Activity (for example `aws sts get-caller-identity --profile work`). Honingbee detects AWS CloudTrail management API calls with the key, not local file access or S3 object/data-plane calls.",
     "checklist.item.devices-github-decoys.title":
       "Use decoy keys in GitHub environments and repositories",
     "checklist.item.devices-github-decoys.why":
       "A stolen repository or CI environment can expose deployment secrets; a decoy reveals that misuse.",
     "checklist.item.devices-github-decoys.how":
-      "Create a protected GitHub Environment (for example for decoys) with a Honingbee decoy AWS key as environment secrets or in a private-repo decoy .env. Restrict access, document that it is a decoy, rotate it after exposure, and avoid committing decoy keys to public repos because secret scanning or push protection may block or flag them. Honingbee detects AWS CloudTrail management API calls with the key; data-plane-only usage is not covered by the current trail.",
+      "Create a realistic protected GitHub Environment (for example `staging` or `preview`, not `honeypot-prod`) with a Honingbee decoy AWS key as environment secrets or in a realistic private-repo .env file. Restrict access, do not label the environment, repository, workflow or secrets as a decoy, keep the placement record in Honingbee instead, rotate it after exposure, and avoid committing decoy keys to public repos because secret scanning or push protection may block or flag them. Honingbee detects AWS CloudTrail management API calls with the key; data-plane-only usage is not covered by the current trail.",
     "checklist.section.backups.title": "Backups",
     "checklist.section.backups.desc":
       "Make sure you can get your data back after ransomware, theft or a mistake.",
@@ -578,7 +587,7 @@ export const messages = {
     "checklist.item.cloud-decoy.why":
       "A decoy key that should never be used gives you an early warning of stolen credentials.",
     "checklist.item.cloud-decoy.how":
-      "Create a decoy in Honingbee, plant its AWS key in a repo, config or secret store, and connect Slack or Discord alerts to a channel your team watches.",
+      "Create a decoy in Honingbee, plant its AWS key in a repo, config or secret store using realistic file, profile, variable and environment names (not `decoy`, `honeypot` or `canary`), keep the placement record in Honingbee, and connect Slack or Discord alerts to a channel your team watches.",
     "checklist.section.incident.title": "Incidents",
     "checklist.section.incident.desc": "Prepare what to do when something goes wrong.",
     "checklist.item.incident-plan.title": "Write a short incident response plan",
@@ -842,6 +851,15 @@ export const messages = {
       "Log in met Google om binnen een minuut je eerste decoy te plaatsen en de beveiligingschecklist te starten.",
     "landing.bottomCta": "Inloggen met Google",
     "landing.footer": "Honingbee — praktische beveiliging voor het mkb.",
+    "landing.footerPrivacy": "Privacyverklaring",
+    "landing.footerTerms": "Algemene voorwaarden",
+    "landing.footerAgents": "AI-assistenten",
+    "landing.footerContact": "Contact",
+    "landing.agentsTitle": "Werkt met je AI-assistent",
+    "landing.agentsDesc":
+      "Open of installeer onze gratis Agent Skills, kopieer kant-en-klare prompts of wijs je assistent naar llms.txt. Die kan de beveiligingsbasis uitleggen, helpen bepalen waar je decoys plaatst en incidentsamenvattingen voorbereiden — zonder koppeling met je account.",
+    "landing.agentsCta": "Bekijk AI-assistentbronnen",
+    "landing.agentsLlms": "Open llms.txt",
     "landing.pricingTitle": "Eenvoudige prijzen",
     "landing.pricingDesc":
       "Start gratis, upgrade naar Essential als je meer nodig hebt, of neem contact op voor grotere en partnerbehoeften.",
@@ -1255,13 +1273,13 @@ export const messages = {
     "checklist.item.devices-laptop-decoys.why":
       "Aanvallers die toegang krijgen tot een laptop zoeken vaak in developer-mappen en cloudconfiguraties naar inloggegevens.",
     "checklist.item.devices-laptop-decoys.how":
-      "Voeg een Honingbee-decoy-AWS-sleutel toe als apart lokaal profiel (bijvoorbeeld in ~/.aws/credentials en ~/.aws/config) of in een decoy-.env/configbestand, houd deze duidelijk gescheiden van echte profielen en controleer dat gebruik Activity oplevert (bijvoorbeeld `aws sts get-caller-identity --profile decoy-local`). Honingbee detecteert AWS CloudTrail-management-API-calls met de sleutel, niet lokale bestandstoegang of S3-object-/dataplane-calls.",
+      "Voeg een Honingbee-decoy-AWS-sleutel toe als apart lokaal profiel (bijvoorbeeld in ~/.aws/credentials en ~/.aws/config) met een realistische onopvallende naam zoals `work`, niet `decoy-local`, of in een realistisch .env-/configbestand. Houd deze duidelijk gescheiden van echte profielen, noem het profiel, bestand of de variabelen niet 'decoy' en leg de plaatsing vast in Honingbee. Controleer dat gebruik Activity oplevert (bijvoorbeeld `aws sts get-caller-identity --profile work`). Honingbee detecteert AWS CloudTrail-management-API-calls met de sleutel, niet lokale bestandstoegang of S3-object-/dataplane-calls.",
     "checklist.item.devices-github-decoys.title":
       "Gebruik decoy-sleutels in GitHub-omgevingen en repositories",
     "checklist.item.devices-github-decoys.why":
       "Een gestolen repository of CI-omgeving kan deploymentgeheimen blootleggen; een decoy maakt misbruik zichtbaar.",
     "checklist.item.devices-github-decoys.how":
-      "Maak een beschermde GitHub Environment (bijvoorbeeld voor decoys) met een Honingbee-decoy-AWS-sleutel als environment secret of in een decoy-.env in een privé-repository. Beperk de toegang, noteer dat het een decoy is, vervang hem na blootstelling en vermijd decoy-sleutels in openbare repositories omdat secret scanning of push protection ze kan blokkeren of markeren. Honingbee detecteert AWS CloudTrail-management-API-calls met de sleutel; alleen dataplane-gebruik wordt niet gedekt door de huidige trail.",
+      "Maak een realistische beschermde GitHub Environment (bijvoorbeeld `staging` of `preview`, niet `honeypot-prod`) met een Honingbee-decoy-AWS-sleutel als environment secret of in een realistisch .env-bestand in een privé-repository. Beperk de toegang, noem de environment, repository, workflow of secrets niet 'decoy', leg de plaatsing vast in Honingbee, vervang hem na blootstelling en vermijd decoy-sleutels in openbare repositories omdat secret scanning of push protection ze kan blokkeren of markeren. Honingbee detecteert AWS CloudTrail-management-API-calls met de sleutel; alleen dataplane-gebruik wordt niet gedekt door de huidige trail.",
     "checklist.section.backups.title": "Back-ups",
     "checklist.section.backups.desc":
       "Zorg dat je je gegevens terug kunt halen na ransomware, diefstal of een vergissing.",
@@ -1363,7 +1381,7 @@ export const messages = {
     "checklist.item.cloud-decoy.why":
       "Een decoy-sleutel die nooit gebruikt hoort te worden, geeft je een vroege waarschuwing bij gestolen inloggegevens.",
     "checklist.item.cloud-decoy.how":
-      "Maak een decoy aan in Honingbee, plaats de AWS-sleutel in een repo, configuratie of geheime opslag en koppel Slack- of Discord-meldingen aan een kanaal dat je team volgt.",
+      "Maak een decoy aan in Honingbee, plaats de AWS-sleutel in een repo, configuratie of geheime opslag met realistische bestands-, profiel-, variabele- en omgevingsnamen (niet `decoy`, `honeypot` of `canary`), leg de plaatsing vast in Honingbee en koppel Slack- of Discord-meldingen aan een kanaal dat je team volgt.",
     "checklist.section.incident.title": "Incidenten",
     "checklist.section.incident.desc":
       "Bereid je voor op wat je doet als er iets misgaat.",
