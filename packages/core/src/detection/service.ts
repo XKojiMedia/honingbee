@@ -2,6 +2,7 @@ import { isIP } from "node:net";
 import type { Kysely } from "kysely";
 import type { Database, JsonObject } from "@honingbee/database";
 import type { OrganizationAuthorizer, TenantActor } from "../authorization";
+import { resolveOrganizationPlan } from "../billing/service";
 import {
   emitPlatformEvent,
   noopPlatformEventSink,
@@ -200,6 +201,11 @@ export class SecurityEventService {
       organizationId: actor.organizationId,
       action: "read",
     });
+    const { definition: plan } = await resolveOrganizationPlan(this.db, actor.organizationId);
+    // Retention is a view-level cutoff; old rows remain stored until a cleanup job deletes them.
+    const cutoff = new Date(
+      Date.now() - plan.limits.activityRetentionDays * 24 * 60 * 60 * 1000,
+    );
 
     const rows = await this.db
       .selectFrom("events")
@@ -219,6 +225,7 @@ export class SecurityEventService {
         "honeytokens.name as honeytoken_name",
       ])
       .where("events.organization_id", "=", actor.organizationId)
+      .where("events.occurred_at", ">=", cutoff)
       .orderBy("events.occurred_at", "desc")
       .limit(Math.min(Math.max(limit, 1), 200))
       .execute();

@@ -74,6 +74,7 @@ export async function resetTestData(db: Kysely<Database>): Promise<void> {
     .raw(
       `TRUNCATE TABLE
         audit_logs,
+        organization_plans,
         organization_security_profiles,
         security_checklist_items,
         notifications,

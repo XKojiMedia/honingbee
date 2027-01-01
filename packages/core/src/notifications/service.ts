@@ -7,6 +7,7 @@ import type {
 } from "@honingbee/database";
 import { recordAudit } from "../audit";
 import type { NotificationAction, OrganizationAuthorizer, TenantActor } from "../authorization";
+import { resolveOrganizationPlan } from "../billing/service";
 import {
   decryptCredentialComponent,
   encryptCredentialComponent,
@@ -261,6 +262,28 @@ export class NotificationChannelService {
 
     try {
       await this.db.transaction().execute(async (trx) => {
+        await sql`SET TRANSACTION ISOLATION LEVEL READ COMMITTED`.execute(trx);
+        const organization = await trx
+          .selectFrom("organization")
+          .select("id")
+          .where("id", "=", actor.organizationId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!organization) {
+          throw new NotFoundError("Organization not found");
+        }
+        const { definition: plan } = await resolveOrganizationPlan(trx, actor.organizationId);
+        const countRow = await trx
+          .selectFrom("notification_channels")
+          .select(({ fn }) => fn.countAll<string>().as("count"))
+          .where("organization_id", "=", actor.organizationId)
+          .executeTakeFirstOrThrow();
+        if (Number(countRow.count) >= plan.limits.notificationChannels) {
+          throw new ConflictError(
+            `Your ${plan.name} plan allows at most ${plan.limits.notificationChannels} notification channels`,
+            "notification_channel_limit_reached",
+          );
+        }
         await trx
           .insertInto("notification_channels")
           .values({

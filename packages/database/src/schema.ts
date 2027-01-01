@@ -178,6 +178,23 @@ export interface NotificationsTable {
   updated_at: Generated<Date>;
 }
 
+export interface OrganizationPlansTable {
+  id: Generated<string>;
+  organization_id: string;
+  plan_code: Generated<"free" | "essential">;
+  status: Generated<"active" | "trialing" | "past_due" | "canceled">;
+  source: Generated<"default" | "admin" | "billing">;
+  provider: string | null;
+  provider_customer_id: string | null;
+  provider_subscription_id: string | null;
+  current_period_end: Date | null;
+  assigned_by_user_id: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export type OrganizationPlanRecord = Selectable<OrganizationPlansTable>;
+
 export interface OrganizationSecurityProfilesTable {
   id: Generated<string>;
   organization_id: string;
@@ -272,6 +289,7 @@ export interface Database {
   notifications: NotificationsTable;
   security_checklist_items: SecurityChecklistItemsTable;
   organization_security_profiles: OrganizationSecurityProfilesTable;
+  organization_plans: OrganizationPlansTable;
   audit_logs: AuditLogsTable;
   user: BetterAuthUserTable;
   organization: BetterAuthOrganizationsTable;

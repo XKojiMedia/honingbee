@@ -12,6 +12,7 @@ import {
   EventIngestionService,
   NotificationChannelService,
   NotificationProviderRegistry,
+  OrganizationPlanService,
   ProviderAccountService,
   HoneytokenService,
   ProviderRegistry,
@@ -32,6 +33,8 @@ import { registerEventRoutes } from "./routes/events";
 import { registerChecklistRoutes } from "./routes/checklist";
 import { registerIngestRoutes } from "./routes/ingest";
 import { registerNotificationRoutes } from "./routes/notifications";
+import { registerPlanRoutes } from "./routes/plan";
+import { registerAdminOrganizationRoutes } from "./routes/admin-organizations";
 import { requireSession } from "./request-context";
 
 export interface AppDependencies {
@@ -58,6 +61,7 @@ declare module "fastify" {
     eventIngestionService: EventIngestionService;
     notificationChannelService: NotificationChannelService;
     securityChecklistService: SecurityChecklistService;
+    organizationPlanService: OrganizationPlanService;
     platformAdminAuthorizer: PlatformAdminAuthorizer;
     providerRegistry: ProviderRegistry;
   }
@@ -109,6 +113,14 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   app.decorate(
     "securityChecklistService",
     new SecurityChecklistService(deps.db, organizationAuthorizer),
+  );
+  app.decorate(
+    "organizationPlanService",
+    new OrganizationPlanService(
+      deps.db,
+      organizationAuthorizer,
+      platformAdminAuthorizer,
+    ),
   );
   app.decorate(
     "eventIngestionService",
@@ -183,7 +195,9 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   registerChecklistRoutes(app);
   registerIngestRoutes(app, { apiKey: deps.detectionIngestApiKey });
   registerNotificationRoutes(app);
+  registerPlanRoutes(app);
   registerProviderAccountRoutes(app);
+  registerAdminOrganizationRoutes(app);
 
   return app;
 }

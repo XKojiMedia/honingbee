@@ -2,6 +2,7 @@ import { sql, type Kysely } from "kysely";
 import type { Database, Honeytoken, HoneytokenStatus, HoneytokenUpdate } from "@honingbee/database";
 import { recordAudit } from "../audit";
 import type { OrganizationAuthorizer, TenantActor } from "../authorization";
+import { resolveOrganizationPlan } from "../billing/service";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import {
   emitPlatformEvent,
@@ -10,7 +11,6 @@ import {
 } from "../platform-events";
 
 const HONEYTOKEN_STATUSES: readonly HoneytokenStatus[] = ["active", "disabled", "archived"];
-export const MAX_HONEYTOKENS_PER_ORGANIZATION = 3;
 
 export interface CreateHoneytokenInput {
   name: string;
@@ -59,14 +59,16 @@ export class HoneytokenService {
       if (!organization) {
         throw new NotFoundError("Organization not found");
       }
+      const { definition: plan } = await resolveOrganizationPlan(trx, actor.organizationId);
+      const decoyLimit = plan.limits.decoys;
       const countRow = await trx
         .selectFrom("honeytokens")
         .select(({ fn }) => fn.countAll<string>().as("count"))
         .where("organization_id", "=", actor.organizationId)
         .executeTakeFirstOrThrow();
-      if (Number(countRow.count) >= MAX_HONEYTOKENS_PER_ORGANIZATION) {
+      if (Number(countRow.count) >= decoyLimit) {
         throw new ConflictError(
-          `Organizations can have at most ${MAX_HONEYTOKENS_PER_ORGANIZATION} decoys`,
+          `Your ${plan.name} plan allows at most ${decoyLimit} decoys`,
           "honeytoken_limit_reached",
         );
       }

@@ -2,11 +2,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Plus, Send, Trash2 } from "lucide-react";
 import {
   api,
+  ApiError,
   type NotificationChannel,
   type NotificationDelivery,
   type NotificationProviderInfo,
+  type OrganizationPlan,
 } from "../api";
-import { useI18n } from "../i18n";
+import { useI18n, type MessageKey } from "../i18n";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -33,6 +35,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
   const [providers, setProviders] = useState<NotificationProviderInfo[]>([]);
   const [channels, setChannels] = useState<NotificationChannel[]>([]);
   const [deliveries, setDeliveries] = useState<NotificationDelivery[]>([]);
+  const [plan, setPlan] = useState<OrganizationPlan | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -51,6 +54,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
     setLoading(true);
     setError(null);
     try {
+      const planPromise = api.getPlan(organizationId).catch(() => null);
       const [nextProviders, nextChannels, nextDeliveries, access] = await Promise.all([
         api.listNotificationProviders(organizationId),
         api.listNotificationChannels(organizationId),
@@ -61,6 +65,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
       setChannels(nextChannels);
       setDeliveries(nextDeliveries);
       setCanManage(access.canManage);
+      setPlan(await planPromise);
       if (!nextProviders.some((provider) => provider.providerCode === providerCode)) {
         setProviderCode(nextProviders[0]?.providerCode ?? "slack");
       }
@@ -93,6 +98,9 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
       await load();
     } catch (err) {
       setActionError(errorMessage(err));
+      if (err instanceof ApiError && err.code === "notification_channel_limit_reached") {
+        await load();
+      }
     } finally {
       setBusy(null);
     }
@@ -167,6 +175,15 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                 <div className="empty-card">
                   <p className="text-sm text-muted-foreground">{t("notif.manageNote")}</p>
                 </div>
+              ) : !loading && plan && channels.length >= plan.limits.notificationChannels ? (
+                <div className="empty-card">
+                  <p className="text-sm text-muted-foreground">
+                    {t("notif.limitReached", {
+                      plan: t(`plan.${plan.planCode}.name` as MessageKey),
+                      limit: plan.limits.notificationChannels,
+                    })}
+                  </p>
+                </div>
               ) : (
                 <form className="flex flex-col gap-4" onSubmit={(event) => void createChannel(event)}>
                   <div className="grid gap-1.5">
@@ -233,7 +250,9 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                   </CardTitle>
                   <CardDescription className="mt-1">{t("notif.channelsDesc")}</CardDescription>
                 </div>
-                <span className="text-sm font-medium text-muted-foreground">{channels.length}</span>
+                <span className="text-sm font-medium text-muted-foreground">
+                  {plan ? `${channels.length} / ${plan.limits.notificationChannels}` : channels.length}
+                </span>
               </div>
             </CardHeader>
             <CardContent>

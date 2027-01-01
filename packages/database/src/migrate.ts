@@ -5,6 +5,7 @@ import * as migration0002 from "../migrations/0002_one_live_credential";
 import * as migration0003 from "../migrations/0003_notifications";
 import * as migration0004 from "../migrations/0004_security_checklist";
 import * as migration0005 from "../migrations/0005_organization_security_profiles";
+import * as migration0006 from "../migrations/0006_organization_plans";
 
 const migrations: Record<string, Migration> = {
   "0001_initial": migration0001,
@@ -12,6 +13,7 @@ const migrations: Record<string, Migration> = {
   "0003_notifications": migration0003,
   "0004_security_checklist": migration0004,
   "0005_organization_security_profiles": migration0005,
+  "0006_organization_plans": migration0006,
 };
 
 const provider: MigrationProvider = {

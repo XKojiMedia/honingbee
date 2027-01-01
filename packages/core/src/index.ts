@@ -15,5 +15,7 @@ export * from "./notifications/service";
 export * from "./checklist/template";
 export * from "./checklist/profile";
 export * from "./checklist/service";
+export * from "./billing/plans";
+export * from "./billing/service";
 export * from "./text-formatting";
 export * from "./platform-events";

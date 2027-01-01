@@ -24,6 +24,7 @@ import { HoneytokensPage } from "./components/HoneytokensPage";
 import { LandingPage } from "./components/LandingPage";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { NotificationsPanel } from "./components/NotificationsPanel";
+import { OrganizationsPlansPanel } from "./components/OrganizationsPlansPanel";
 import { ProviderAccountsPage } from "./components/ProviderAccountsPage";
 import { useI18n } from "./i18n";
 import { authClient } from "./lib/auth-client";
@@ -333,6 +334,9 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
                 <h1>{t("admin.accountsTitle")}</h1>
               </div>
               <ProviderAccountsPage />
+              <div className="mt-6">
+                <OrganizationsPlansPanel />
+              </div>
             </>
           ) : (
             <NotFound />

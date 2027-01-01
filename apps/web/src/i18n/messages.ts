@@ -547,6 +547,8 @@ export const messages = {
       "Every extra website admin is another account an attacker can try to steal.",
     "checklist.item.websites-admin.how":
       "Give each person their own account, use MFA on your website login, remove old users and limit admin roles to people who need them.",
+    "notif.limitReached":
+      "Your {{plan}} plan includes up to {{limit}} notification channel(s). Remove one or upgrade to add another.",
     "notif.addTitle": "Add notification channel",
     "notif.addDesc":
       "Get alerted in Slack or Discord when a decoy key is used. Webhook URLs are stored encrypted and never shown again.",
@@ -602,6 +604,20 @@ export const messages = {
     "admin.externalIdLabel": "External ID",
     "admin.statusLabel": "Status",
     "admin.unavailable": "This section is unavailable.",
+    "admin.organizationsTitle": "Organizations and plans",
+    "admin.organizationsDesc":
+      "Assign Free or Essential to each customer organization. Limits apply on the organization's next action.",
+    "admin.organizationsLoading": "Loading organizations",
+    "admin.organizationsEmpty": "No organizations yet.",
+    "admin.organizationPlan": "Plan",
+    "admin.savePlan": "Save plan",
+    "admin.savingPlan": "Saving…",
+    "admin.planSaved": "Plan updated.",
+    "admin.planLimits":
+      "Limits: {{decoys}} decoys · {{channels}} channels · {{days}}-day activity history",
+    "admin.planUsage": "In use: {{decoys}} decoys · {{channels}} channels",
+    "plan.free.name": "Free",
+    "plan.essential.name": "Essential",
     "lang.en": "English",
     "lang.nl": "Nederlands",
     "error.permission_denied": "You don't have permission to do this.",
@@ -614,6 +630,8 @@ export const messages = {
     "error.capacity_exhausted": "No cloud account capacity is available right now.",
     "error.not_found": "Resource not found.",
     "error.honeytoken_limit_reached": "Organizations can have at most 3 decoys.",
+    "error.notification_channel_limit_reached":
+      "Your plan's notification channel limit has been reached.",
   },
   nl: {
     "app.tagline": "Praktische beveiliging voor het mkb.",
@@ -1173,6 +1191,8 @@ export const messages = {
       "Elke extra websitebeheerder is een extra account dat een aanvaller kan proberen te stelen.",
     "checklist.item.websites-admin.how":
       "Geef iedereen een eigen account, gebruik MFA op je website-login, verwijder oude gebruikers en beperk beheerdersrollen tot wie ze nodig heeft.",
+    "notif.limitReached":
+      "Je {{plan}}-plan bevat maximaal {{limit}} meldingskanaal. Verwijder er een of upgrade om er nog een toe te voegen.",
     "notif.addTitle": "Meldingskanaal toevoegen",
     "notif.addDesc":
       "Ontvang meldingen in Slack of Discord wanneer een decoy-sleutel wordt gebruikt. Webhook-URL's worden versleuteld opgeslagen en nooit meer getoond.",
@@ -1228,6 +1248,20 @@ export const messages = {
     "admin.externalIdLabel": "Externe ID",
     "admin.statusLabel": "Status",
     "admin.unavailable": "Dit gedeelte is niet beschikbaar.",
+    "admin.organizationsTitle": "Organisaties en plannen",
+    "admin.organizationsDesc":
+      "Wijs Free of Essential toe aan elke klantorganisatie. Limieten gelden bij de volgende actie van de organisatie.",
+    "admin.organizationsLoading": "Organisaties laden",
+    "admin.organizationsEmpty": "Nog geen organisaties.",
+    "admin.organizationPlan": "Plan",
+    "admin.savePlan": "Plan opslaan",
+    "admin.savingPlan": "Opslaan…",
+    "admin.planSaved": "Plan bijgewerkt.",
+    "admin.planLimits":
+      "Limieten: {{decoys}} decoys · {{channels}} kanalen · {{days}} dagen activiteitsgeschiedenis",
+    "admin.planUsage": "In gebruik: {{decoys}} decoys · {{channels}} kanalen",
+    "plan.free.name": "Free",
+    "plan.essential.name": "Essential",
     "lang.en": "English",
     "lang.nl": "Nederlands",
     "error.permission_denied": "Je hebt geen toestemming om dit te doen.",
@@ -1240,6 +1274,8 @@ export const messages = {
     "error.capacity_exhausted": "Er is momenteel geen cloudaccountcapaciteit beschikbaar.",
     "error.not_found": "Bron niet gevonden.",
     "error.honeytoken_limit_reached": "Organisaties kunnen maximaal 3 decoys hebben.",
+    "error.notification_channel_limit_reached":
+      "De limiet voor meldingskanalen van je plan is bereikt.",
   },
 } as const;
 

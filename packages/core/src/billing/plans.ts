@@ -1,0 +1,62 @@
+export const PLAN_CODES = ["free", "essential"] as const;
+export type PlanCode = (typeof PLAN_CODES)[number];
+
+export const PLAN_STATUSES = ["active", "trialing", "past_due", "canceled"] as const;
+export type PlanStatus = (typeof PLAN_STATUSES)[number];
+
+export const PLAN_SOURCES = ["default", "admin", "billing"] as const;
+export type PlanSource = (typeof PLAN_SOURCES)[number];
+
+export interface PlanLimits {
+  decoys: number;
+  notificationChannels: number;
+  activityRetentionDays: number;
+}
+
+export interface PlanDefinition {
+  code: PlanCode;
+  name: string;
+  // Provisional list prices until live billing is wired; amounts are in EUR cents.
+  monthlyPriceCents: number;
+  yearlyPriceCents: number;
+  limits: PlanLimits;
+}
+
+export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
+  free: {
+    code: "free",
+    name: "Free",
+    monthlyPriceCents: 0,
+    yearlyPriceCents: 0,
+    limits: {
+      decoys: 3,
+      notificationChannels: 1,
+      activityRetentionDays: 7,
+    },
+  },
+  essential: {
+    code: "essential",
+    name: "Essential",
+    monthlyPriceCents: 3900,
+    yearlyPriceCents: 39000,
+    limits: {
+      decoys: 3,
+      notificationChannels: 3,
+      activityRetentionDays: 90,
+    },
+  },
+};
+
+export const DEFAULT_PLAN_CODE: PlanCode = "free";
+
+export function isPlanCode(value: string): value is PlanCode {
+  return (PLAN_CODES as readonly string[]).includes(value);
+}
+
+export function isPlanStatus(value: string): value is PlanStatus {
+  return (PLAN_STATUSES as readonly string[]).includes(value);
+}
+
+export function getPlanDefinition(code: PlanCode): PlanDefinition {
+  return PLAN_CATALOG[code];
+}

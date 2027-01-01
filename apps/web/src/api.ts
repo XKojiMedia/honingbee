@@ -246,6 +246,37 @@ export interface UpdateOrganizationSecurityProfileInput {
   crownJewels?: string | null;
 }
 
+export type PlanCode = "free" | "essential";
+
+export interface PlanLimits {
+  decoys: number;
+  notificationChannels: number;
+  activityRetentionDays: number;
+}
+
+export interface PlanUsage {
+  decoys: number;
+  notificationChannels: number;
+}
+
+export interface OrganizationPlan {
+  planCode: PlanCode;
+  planName: string;
+  status: string;
+  source: string;
+  limits: PlanLimits;
+  usage: PlanUsage;
+  currentPeriodEnd: string | null;
+  updatedAt: string | null;
+}
+
+export interface PlatformOrganizationPlan extends OrganizationPlan {
+  organizationId: string;
+  organizationName: string;
+  organizationSlug: string;
+  organizationCreatedAt: string;
+}
+
 export interface CreateHoneytokenInput {
   name: string;
   description?: string | null;
@@ -335,6 +366,9 @@ export const api = {
   listEvents: (organizationId: string) =>
     request<SecurityEvent[]>("/api/events", { organizationId }),
 
+  getPlan: (organizationId: string) =>
+    request<OrganizationPlan>("/api/plan", { organizationId }),
+
   getChecklist: (organizationId: string) =>
     request<SecurityChecklist>("/api/checklist", { organizationId }),
   updateChecklistProfile: (
@@ -396,6 +430,13 @@ export const api = {
     request<NotificationDelivery[]>("/api/notifications/deliveries", { organizationId }),
 
   listProviderAccounts: () => request<ProviderAccount[]>("/api/admin/provider-accounts"),
+  listAdminOrganizations: () =>
+    request<PlatformOrganizationPlan[]>("/api/admin/organizations"),
+  updateOrganizationPlan: (organizationId: string, planCode: PlanCode) =>
+    request<PlatformOrganizationPlan>(
+      `/api/admin/organizations/${encodeURIComponent(organizationId)}/plan`,
+      { method: "PATCH", body: { planCode } },
+    ),
   registerProviderAccount: (input: RegisterProviderAccountInput) =>
     request<ProviderAccount>("/api/admin/provider-accounts", { method: "POST", body: input }),
   updateProviderAccount: (

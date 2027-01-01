@@ -237,10 +237,10 @@ The tiers should be sold on **outcomes and limits**, not a long list of features
 | **Indicative price** | €0 | ~€29–39 per organization/month (test €29/€39/€49); annual ~€290–390 | ~€59–99 per organization/month | Per-client wholesale or annual agreement; validated with 3–5 partners first |
 | **Security checklist** | All 41 items, framework references, optional org profile, suggested focus, print | Everything in Free | Everything in Free | Everything in Free per client + shared templates/recommendations |
 | **Agent-facing public content** | `llms.txt`, markdown guides, skills, prompts, copy-prompt actions | Everything in Free | Everything in Free | Everything in Free + partner/client context pack (later) |
-| **Decoys** | 1 live decoy | Up to 3 decoys (current product limit) | Up to 10 decoys | Per-client allocation with volume tiers |
+| **Decoys** | Up to 3 decoys (current product limit) | Up to 3 decoys (current product limit) | Up to 10 decoys | Per-client allocation with volume tiers |
 | **Providers** | AWS decoy keys | AWS decoy keys | AWS + Microsoft 365/Entra ID + Google Workspace (when built) | Same as Business per client |
 | **Notification channels** | 1 channel (Slack or Discord) | Up to 3 channels (Slack, Discord, email when built) | Up to 10 channels (Slack, Discord, email when built) | Per client; client-specific channels |
-| **Activity and history** | Recent activity (for example 7 days or latest 50 events) | 90-day activity/incident history, event detail and pagination when built | 12-month history | 12-month history per client |
+| **Activity and history** | Recent activity (view cutoff 7 days or latest 50 events) | 90-day activity/incident view, event detail and pagination when built | 12-month view | 12-month view per client |
 | **Investigations workflow** | — | Yes, when built (grouping, case status, linked timeline) | Yes | Yes, across client organizations |
 | **Incident summary and reports** | Basic activity view and checklist print | PDF/print incident summary for insurer, accountant or IT partner | Essential + co-branded/partner-branded reports and shareable read-only report links (when built) | Client-branded reports, consolidated client overview, shared checklist templates |
 | **Authenticated agent/API/MCP access** | — (public content only) | Included with fair-use limits, when built | Included with expanded rate limits | Scoped multi-client access for the partner |
@@ -249,7 +249,7 @@ The tiers should be sold on **outcomes and limits**, not a long list of features
 
 **What drives upgrades**
 
-- **Free → Essential:** need for a second/third decoy, email alerts alongside Slack/Discord, longer than a week of activity, investigation cases, an incident summary to share with an insurer/accountant/IT partner, or authenticated agent access.
+- **Free → Essential:** need for email alerts alongside Slack/Discord, more than one notification channel, longer than a week of activity, investigation cases, an incident summary to share with an insurer/accountant/IT partner, or authenticated agent access. Both plans allow 3 decoys for now; differentiation is channels, history, reports and agent access.
 - **Essential → Business:** Microsoft 365/Entra ID or Google Workspace coverage, more than 3 decoys, more notification channels, 12-month retention, co-branded or shareable reports, expanded agent/API limits.
 - **Business → Partner:** need to manage multiple client organizations, co-brand reports, reuse checklist templates across clients, or buy wholesale per-client licenses.
 
@@ -286,7 +286,7 @@ Initial conclusions:
 
 - **Essential at €29–39/month per organization is credible and likely conservative**, not overpriced. Test €29 vs €39 vs €49 rather than starting below €25; below that may signal "toy" and leave too little room for support and channel margin. Annual pricing around €290–390 (roughly two months free) is reasonable.
 - **Business at €59–99/month is plausible** for SMEs that need Microsoft 365/Entra ID or Google Workspace coverage, more decoys/channels, longer retention and co-branded reports. Keep it feature-led; do not promise managed SOC or incident response at this price.
-- **Free tier needs discipline.** Since basic canary tokens are free, a free decoy allowance is a marketing cost, not a moat. Keep Free to checklist + agent content + at most one limited decoy/channel; be ready to make live decoys trial-only if AWS/abuse costs or conversion do not justify it.
+- **Free tier needs discipline.** Since basic canary tokens are free, a free decoy allowance is a marketing cost, not a moat. Keep Free to checklist + agent content + 3 decoys with 1 notification channel and 7-day history; be ready to tighten limits if AWS/abuse costs or conversion do not justify it.
 - **Partner pricing should be wholesale, not public.** Comparable vendors are channel-first and quote-based. Start with a per-client partner price roughly 25–40% below self-service, annual commitment and volume thresholds, and validate with 3–5 Dutch MSPs before publishing anything.
 - **Charge per organization with explicit limits.** The comparables support the decision to avoid per-seat pricing for SMEs; €25–39 lands well below per-employee training platforms while remaining easy to approve. Keep no per-alert fees and include agent/API usage with fair-use limits.
 - **Biggest pricing risk:** an SME may see only "a few decoy keys" and compare it to free Canarytokens. Packaging and messaging must sell the outcome: fast detection of stolen credentials, a guided checklist with framework references, incident evidence for insurer/accountant/IT partner, and agent-friendly guidance — all in plain Dutch.

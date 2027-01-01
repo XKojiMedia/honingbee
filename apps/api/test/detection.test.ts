@@ -25,20 +25,21 @@ function cloudTrailEnvelope(input: {
   sourceIp?: string;
   occurredAt?: string;
 }) {
+  const occurredAt = input.occurredAt ?? new Date().toISOString();
   return {
     version: "0",
     id: `eventbridge-${input.eventId}`,
     "detail-type": "AWS API Call via CloudTrail",
     source: "aws.s3",
     account: input.accountId,
-    time: input.occurredAt ?? "2026-12-26T10:00:00Z",
+    time: occurredAt,
     region: "us-east-1",
     detail: {
       eventVersion: "1.09",
       eventID: input.eventId,
       eventSource: "s3.amazonaws.com",
       eventName: input.eventName ?? "ListBuckets",
-      eventTime: input.occurredAt ?? "2026-12-26T10:00:00Z",
+      eventTime: occurredAt,
       awsRegion: "us-east-1",
       recipientAccountId: input.accountId,
       sourceIPAddress: input.sourceIp ?? "203.0.113.10",

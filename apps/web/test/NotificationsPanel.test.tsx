@@ -14,6 +14,7 @@ const apiMock = vi.hoisted(() => ({
   updateNotificationChannel: vi.fn(),
   deleteNotificationChannel: vi.fn(),
   testNotificationChannel: vi.fn(),
+  getPlan: vi.fn(),
 }));
 
 vi.mock("../src/api", () => ({ api: apiMock }));
@@ -32,6 +33,16 @@ const channel = {
 describe("NotificationsPanel", () => {
   beforeEach(() => {
     Object.values(apiMock).forEach((fn) => fn.mockReset());
+    apiMock.getPlan.mockResolvedValue({
+      planCode: "essential",
+      planName: "Essential",
+      status: "active",
+      source: "admin",
+      limits: { decoys: 3, notificationChannels: 3, activityRetentionDays: 90 },
+      usage: { decoys: 0, notificationChannels: 1 },
+      currentPeriodEnd: null,
+      updatedAt: null,
+    });
     apiMock.getNotificationAccess.mockResolvedValue({ canManage: true });
     apiMock.listNotificationProviders.mockResolvedValue([
       {
@@ -117,5 +128,33 @@ describe("NotificationsPanel", () => {
     expect(screen.queryByLabelText("Channel name")).toBeNull();
     expect(screen.queryByRole("button", { name: "Send test" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  });
+
+  it("keeps notifications usable if the plan endpoint fails", async () => {
+    apiMock.getPlan.mockRejectedValue(new Error("plan unavailable"));
+    render(<NotificationsPanel organizationId="org-1" />);
+    expect((await screen.findAllByText("Slack alerts")).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Channel name")).toBeTruthy();
+  });
+
+  it("shows the plan channel limit instead of the add form when reached", async () => {
+    apiMock.getPlan.mockResolvedValue({
+      planCode: "free",
+      planName: "Free",
+      status: "active",
+      source: "default",
+      limits: { decoys: 3, notificationChannels: 1, activityRetentionDays: 7 },
+      usage: { decoys: 0, notificationChannels: 1 },
+      currentPeriodEnd: null,
+      updatedAt: null,
+    });
+    render(<NotificationsPanel organizationId="org-1" />);
+    expect(
+      await screen.findByText(
+        "Your Free plan includes up to 1 notification channel(s). Remove one or upgrade to add another.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Channel name")).toBeNull();
+    expect(screen.getByText("1 / 1")).toBeTruthy();
   });
 });
