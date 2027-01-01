@@ -17,6 +17,8 @@ export interface PlanLimits {
 
 export interface PlanFeatures {
   activityExport: boolean;
+  emailAlerts: boolean;
+  investigations: boolean;
 }
 
 export interface PlanDefinition {
@@ -44,6 +46,8 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
     },
     features: {
       activityExport: false,
+      emailAlerts: false,
+      investigations: false,
     },
   },
   essential: {
@@ -59,6 +63,8 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
     },
     features: {
       activityExport: true,
+      emailAlerts: true,
+      investigations: true,
     },
   },
 };

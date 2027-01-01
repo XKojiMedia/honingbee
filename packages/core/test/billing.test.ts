@@ -17,8 +17,16 @@ describe("plan catalog", () => {
       notificationChannels: 3,
       activityRetentionDays: 90,
     });
-    expect(PLAN_CATALOG.free.features).toEqual({ activityExport: false });
-    expect(PLAN_CATALOG.essential.features).toEqual({ activityExport: true });
+    expect(PLAN_CATALOG.free.features).toEqual({
+      activityExport: false,
+      emailAlerts: false,
+      investigations: false,
+    });
+    expect(PLAN_CATALOG.essential.features).toEqual({
+      activityExport: true,
+      emailAlerts: true,
+      investigations: true,
+    });
     expect(PLAN_CATALOG.essential.currency).toBe("eur");
   });
 });

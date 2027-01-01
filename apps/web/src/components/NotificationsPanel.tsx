@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDialog, errorMessage, ErrorBanner, formatDate, StatusBadge } from "./Common";
@@ -49,7 +50,18 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
   const [email, setEmail] = useState("");
   const [pendingDelete, setPendingDelete] = useState<NotificationChannel | null>(null);
 
-  const selectedProvider = providers.find((provider) => provider.providerCode === providerCode);
+  const emailAllowed = plan?.features.emailAlerts === true;
+  const isProviderAllowed = (provider: NotificationProviderInfo) =>
+    provider.providerCode !== "email" || emailAllowed;
+  const availableProviders = providers.filter(isProviderAllowed);
+  const activeProviderCode = availableProviders.some(
+    (provider) => provider.providerCode === providerCode,
+  )
+    ? providerCode
+    : (availableProviders[0]?.providerCode ?? "slack");
+  const selectedProvider = providers.find(
+    (provider) => provider.providerCode === activeProviderCode,
+  );
 
   async function load() {
     setLoading(true);
@@ -90,8 +102,8 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
     try {
       await api.createNotificationChannel(organizationId, {
         name,
-        providerCode,
-        ...(providerCode === "email" ? { email } : { webhookUrl }),
+        providerCode: activeProviderCode,
+        ...(activeProviderCode === "email" ? { email } : { webhookUrl }),
       });
       setName("");
       setWebhookUrl("");
@@ -200,23 +212,46 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                   </div>
                   <div className="grid gap-1.5">
                     <Label htmlFor="notification-provider">{t("notif.provider")}</Label>
-                    <Select value={providerCode} onValueChange={setProviderCode}>
+                    <Select value={activeProviderCode} onValueChange={setProviderCode}>
                       <SelectTrigger id="notification-provider" className="w-full">
                         <SelectValue placeholder={t("notif.selectProvider")} />
                       </SelectTrigger>
                       <SelectContent>
-                        {providers.map((provider) => (
-                          <SelectItem key={provider.providerCode} value={provider.providerCode}>
-                            {provider.displayName}
-                          </SelectItem>
-                        ))}
+                        {providers.map((provider) => {
+                          const locked = !isProviderAllowed(provider);
+                          return (
+                            <SelectItem
+                              key={provider.providerCode}
+                              value={provider.providerCode}
+                              disabled={locked}
+                            >
+                              <span className="flex items-center gap-2">
+                                {provider.displayName}
+                                {locked && (
+                                  <Badge
+                                    variant="secondary"
+                                    className="border-transparent bg-[var(--hb-wax)] px-1.5 py-0 text-[10px] font-semibold text-[var(--hb-link)]"
+                                  >
+                                    {t("plan.essential.name")}
+                                  </Badge>
+                                )}
+                              </span>
+                            </SelectItem>
+                          );
+                        })}
                       </SelectContent>
                     </Select>
                     {selectedProvider && (
                       <p className="text-xs text-muted-foreground">{selectedProvider.helpText}</p>
                     )}
+                    {!emailAllowed &&
+                      providers.some((provider) => provider.providerCode === "email") && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("notif.emailUpgrade")}
+                        </p>
+                      )}
                   </div>
-                  {providerCode === "email" ? (
+                  {activeProviderCode === "email" ? (
                     <div className="grid gap-1.5">
                       <Label htmlFor="notification-email">{t("notif.email")}</Label>
                       <Input
@@ -240,7 +275,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                         value={webhookUrl}
                         onChange={(event) => setWebhookUrl(event.target.value)}
                         placeholder={
-                          providerCode === "discord"
+                          activeProviderCode === "discord"
                             ? "https://discord.com/api/webhooks/..."
                             : "https://hooks.slack.com/services/..."
                         }
@@ -287,7 +322,10 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                 </div>
               ) : (
                 <div className="item-list">
-                  {channels.map((channel) => (
+                  {channels.map((channel) => {
+                    const needsUpgrade =
+                      channel.provider_code === "email" && !emailAllowed;
+                    return (
                     <div
                       className="rounded-xl border border-border bg-background p-4"
                       key={channel.id}
@@ -303,6 +341,11 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                             )?.displayName ?? channel.provider_code}{" "}
                             · {channel.destination}
                           </div>
+                          {needsUpgrade && (
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              {t("notif.emailNeedsEssential")}
+                            </div>
+                          )}
                         </div>
                         <StatusBadge status={channel.enabled ? "active" : "disabled"} />
                       </div>
@@ -312,7 +355,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                           variant="outline"
                           size="sm"
                           type="button"
-                          disabled={busy !== null}
+                          disabled={busy !== null || needsUpgrade}
                           onClick={() => void testChannel(channel)}
                         >
                           {busy === `test-${channel.id}` ? <Spinner /> : <Send />}
@@ -322,7 +365,7 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                           variant="outline"
                           size="sm"
                           type="button"
-                          disabled={busy !== null}
+                          disabled={busy !== null || (needsUpgrade && !channel.enabled)}
                           onClick={() => void toggleChannel(channel)}
                         >
                           {busy === `toggle-${channel.id}` && <Spinner />}
@@ -341,7 +384,8 @@ export function NotificationsPanel({ organizationId }: { organizationId: string 
                       </div>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </CardContent>

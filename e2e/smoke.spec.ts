@@ -174,6 +174,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await keyDialog.getByRole("button", { name: "Done" }).click();
 
   await page.getByRole("tab", { name: "Activity" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/activity$/);
   await expect(page.getByText("ListUsers · IAM")).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy AI prompt" })).toBeVisible();
   await expect(page.getByText("ListBuckets · S3")).toBeVisible();
@@ -187,6 +188,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await page.getByRole("option", { name: "All results" }).click();
 
   await page.getByRole("tab", { name: "Investigations" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/investigations$/);
   await expect(
     page.getByRole("heading", { name: "Investigations", level: 2 }),
   ).toBeVisible();
@@ -201,6 +203,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(page.getByText("Investigation updated.")).toBeVisible();
 
   await page.getByRole("tab", { name: "Notifications" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/notifications$/);
   await expect(
     page.getByRole("heading", { name: "Notification channels", level: 2 }),
   ).toBeVisible();
@@ -212,6 +215,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(page.getByText("E2E Slack alerts")).toBeVisible();
 
   await page.getByRole("tab", { name: "Checklist" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/checklist$/);
   await expect(
     page.getByRole("heading", { name: "Security checklist", level: 2 }),
   ).toBeVisible();
@@ -258,10 +262,13 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   ).toHaveValue("Enabled in E2E");
 
   await page.getByRole("tab", { name: "Plan" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/plan$/);
   await expect(
     page.getByRole("heading", { name: "Plan and billing", level: 2 }),
   ).toBeVisible();
-  await expect(page.getByText("Upgrade to Essential")).toBeVisible();
+  await expect(
+    page.getByText("This plan was assigned by a platform administrator."),
+  ).toBeVisible();
 
   await page.goto("/settings/account");
   await expect(page.getByText("User profile")).toBeVisible();
@@ -307,6 +314,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(mobileNav.getByRole("tab", { name: "Checklist" })).toBeVisible();
   await mobileNav.getByRole("tab", { name: "Activity" }).click();
   await expect(mobileNav).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard\/activity$/);
   await expect(page.getByRole("heading", { name: "Activity", level: 2 })).toBeVisible();
 
   await page.setViewportSize({ width: 1440, height: 960 });
@@ -314,6 +322,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await page.getByRole("button", { name: "Language" }).click();
   await expect(page.getByRole("tab", { name: "Meldingen" })).toBeVisible();
   await page.getByRole("tab", { name: "Activiteit" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/activity$/);
   await expect(page.getByLabel("Activiteit zoeken")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Activiteit", level: 2 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.lang)).toBe("nl-NL");

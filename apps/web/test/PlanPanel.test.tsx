@@ -19,7 +19,7 @@ const freePlan = {
   status: "active",
   source: "default",
   limits: { decoys: 3, notificationChannels: 1, activityRetentionDays: 7 },
-  features: { activityExport: false },
+  features: { activityExport: false, emailAlerts: false, investigations: false },
   pricing: { currency: "eur", monthlyAmountCents: 3900, yearlyAmountCents: 39000 },
   usage: { decoys: 1, notificationChannels: 1 },
   currentPeriodEnd: null,
@@ -34,7 +34,7 @@ const essentialPlan = {
   planName: "Essential",
   source: "billing",
   limits: { decoys: 10, notificationChannels: 3, activityRetentionDays: 90 },
-  features: { activityExport: true },
+  features: { activityExport: true, emailAlerts: true, investigations: true },
   currentPeriodEnd: "2027-02-01T10:00:00.000Z",
 };
 
@@ -64,7 +64,9 @@ describe("PlanPanel", () => {
       expect(screen.getByText("1 of 3 decoys")).toBeTruthy();
       expect(screen.getByText("1 of 1 notification channels")).toBeTruthy();
       expect(screen.getByText("7 days of activity history")).toBeTruthy();
-      expect(screen.getByText("Not included")).toBeTruthy();
+      expect(screen.getAllByText("Not included")).toHaveLength(3);
+      expect(screen.getByText("Email alerts")).toBeTruthy();
+      expect(screen.getByText("Investigations")).toBeTruthy();
       expect(screen.getByText("10 decoys (up from 3)")).toBeTruthy();
       expect(screen.getByText("Save €78 with yearly billing")).toBeTruthy();
       expect(screen.getByText(/€39 \/ month/)).toBeTruthy();
@@ -98,7 +100,7 @@ describe("PlanPanel", () => {
     try {
       render(<PlanPanel organizationId="org-1" />);
       expect(await screen.findByText("90 days of activity history")).toBeTruthy();
-      expect(screen.getAllByText("Included")).toHaveLength(1);
+      expect(screen.getAllByText("Included")).toHaveLength(3);
       await user.click(screen.getByRole("button", { name: "Manage billing" }));
       await waitFor(() => expect(apiMock.createBillingPortal).toHaveBeenCalledWith("org-1"));
       expect(assign).toHaveBeenCalledWith("https://billing.stripe.com/session/bps_1");

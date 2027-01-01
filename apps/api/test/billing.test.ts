@@ -277,7 +277,11 @@ describe("Stripe billing", () => {
       source: "billing",
       billingAvailable: true,
       limits: { decoys: 10, notificationChannels: 3, activityRetentionDays: 90 },
-      features: { activityExport: true },
+      features: {
+        activityExport: true,
+        emailAlerts: true,
+        investigations: true,
+      },
     });
     const stored = await ctx.db
       .selectFrom("organization_plans")

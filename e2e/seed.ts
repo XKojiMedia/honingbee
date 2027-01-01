@@ -34,6 +34,14 @@ export async function seedDetectionEvents(input: {
       throw new Error(`Organization not found for E2E seed: ${input.organizationName}`);
     }
 
+    await client.query(
+      `INSERT INTO organization_plans (organization_id, plan_code, status, source)
+       VALUES ($1, 'essential', 'active', 'admin')
+       ON CONFLICT (organization_id) DO UPDATE
+       SET plan_code = 'essential', status = 'active', source = 'admin', updated_at = now()`,
+      [organizationId],
+    );
+
     const honeytoken = await client.query<{ id: string }>(
       "SELECT id FROM honeytokens WHERE organization_id = $1 AND name = $2 LIMIT 1",
       [organizationId, input.honeytokenName],

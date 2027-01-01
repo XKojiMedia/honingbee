@@ -136,6 +136,7 @@ export function LandingPage() {
                   t("landing.planEssentialFeature2"),
                   t("landing.planEssentialFeature3"),
                   t("landing.planEssentialFeature4"),
+                  t("landing.planEssentialFeature5"),
                 ].map((feature) => (
                   <li key={feature} className="flex items-start gap-2">
                     <Check className="mt-0.5 size-4 shrink-0 text-[var(--hb-success)]" />

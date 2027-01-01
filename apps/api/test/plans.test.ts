@@ -64,7 +64,11 @@ describe("organization plans and limits", () => {
         notificationChannels: 1,
         activityRetentionDays: 7,
       },
-      features: { activityExport: false },
+      features: {
+        activityExport: false,
+        emailAlerts: false,
+        investigations: false,
+      },
       usage: { decoys: 0, notificationChannels: 0 },
       canManageBilling: true,
       billingAvailable: false,

@@ -19,6 +19,7 @@ import {
   SlidersHorizontal,
   Users,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -29,7 +30,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api } from "./api";
+import { api, type OrganizationPlan } from "./api";
 import { AgentsPage } from "./components/AgentsPage";
 import { Auth } from "./components/auth/auth";
 import { Organization } from "./components/auth/organization/organization";
@@ -54,11 +55,19 @@ import type { LegalPageId } from "./legalContent";
 import { authClient } from "./lib/auth-client";
 import { AppLink, navigate, usePathname } from "./lib/navigation";
 
+type WorkspaceTab =
+  | "honeytokens"
+  | "events"
+  | "investigations"
+  | "notifications"
+  | "checklist"
+  | "plan";
+
 type Route =
   | { kind: "landing" }
   | { kind: "legal"; page: LegalPageId }
   | { kind: "agents" }
-  | { kind: "workspace" }
+  | { kind: "workspace"; tab: WorkspaceTab }
   | { kind: "admin" }
   | { kind: "auth"; segment: string }
   | { kind: "settings"; segment: string }
@@ -73,6 +82,21 @@ type SignedInRoute = Exclude<
 const AUTH_SEGMENTS = new Set([...Object.values(viewPaths.auth), "accept-invitation"]);
 const SETTINGS_SEGMENTS = new Set([...Object.values(viewPaths.settings), "organizations"]);
 const ORGANIZATION_SEGMENTS = new Set(["settings", "people"]);
+const WORKSPACE_TAB_PATHS: Record<WorkspaceTab, string> = {
+  honeytokens: "/dashboard",
+  events: "/dashboard/activity",
+  investigations: "/dashboard/investigations",
+  notifications: "/dashboard/notifications",
+  checklist: "/dashboard/checklist",
+  plan: "/dashboard/plan",
+};
+const WORKSPACE_SEGMENT_TABS = new Map<string, WorkspaceTab>([
+  ["activity", "events"],
+  ["investigations", "investigations"],
+  ["notifications", "notifications"],
+  ["checklist", "checklist"],
+  ["plan", "plan"],
+]);
 
 function parseRoute(pathname: string): Route {
   const segments = pathname
@@ -80,7 +104,14 @@ function parseRoute(pathname: string): Route {
     .filter(Boolean)
     .map((segment) => decodeURIComponent(segment));
   if (segments.length === 0) return { kind: "landing" };
-  if (segments.length === 1 && segments[0] === "dashboard") return { kind: "workspace" };
+  if (segments[0] === "dashboard") {
+    if (segments.length === 1) return { kind: "workspace", tab: "honeytokens" };
+    if (segments.length === 2) {
+      const tab = WORKSPACE_SEGMENT_TABS.get(segments[1]!);
+      if (tab) return { kind: "workspace", tab };
+    }
+    return { kind: "notFound" };
+  }
   if (segments.length === 1 && (segments[0] === "privacy" || segments[0] === "terms")) {
     return { kind: "legal", page: segments[0] };
   }
@@ -317,7 +348,13 @@ function WorkspaceOrganizationPanel() {
   );
 }
 
-function WorkspaceNavigation({ onNavigate }: { onNavigate?: () => void }) {
+function WorkspaceNavigation({
+  onNavigate,
+  investigationsLocked = false,
+}: {
+  onNavigate?: () => void;
+  investigationsLocked?: boolean;
+}) {
   const { t } = useI18n();
   return (
     <>
@@ -332,9 +369,17 @@ function WorkspaceNavigation({ onNavigate }: { onNavigate?: () => void }) {
             <Activity />
             {t("app.tab.activity")}
           </TabsTrigger>
-          <TabsTrigger value="investigations">
+          <TabsTrigger value="investigations" disabled={investigationsLocked}>
             <ShieldAlert />
             {t("app.tab.investigations")}
+            {investigationsLocked && (
+              <Badge
+                variant="secondary"
+                className="ml-auto border-transparent bg-[var(--hb-wax)] px-1.5 py-0 text-[10px] font-semibold text-[var(--hb-link)]"
+              >
+                {t("plan.essential.name")}
+              </Badge>
+            )}
           </TabsTrigger>
           <TabsTrigger value="notifications">
             <BellRing />
@@ -389,9 +434,7 @@ function SignedInApp({ route, pathname }: { route: SignedInRoute; pathname: stri
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [adminLoading, setAdminLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
-  const [workspaceTab, setWorkspaceTab] = useState<
-    "honeytokens" | "events" | "investigations" | "notifications" | "checklist" | "plan"
-  >("honeytokens");
+  const [workspacePlan, setWorkspacePlan] = useState<OrganizationPlan | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showCreateOrg, setShowCreateOrg] = useState(false);
   const autoSelectedOrgRef = useRef<string | null>(null);
@@ -435,9 +478,27 @@ function SignedInApp({ route, pathname }: { route: SignedInRoute; pathname: stri
   }, [activeOrganization, organizations, setActiveOrganization]);
 
   const activeOrg = activeOrganization ?? organizations?.[0] ?? null;
+  const investigationsLocked = workspacePlan?.features.investigations === false;
   useEffect(() => {
-    setWorkspaceTab("honeytokens");
     setMobileMenuOpen(false);
+  }, [activeOrg?.id]);
+  useEffect(() => {
+    if (!activeOrg?.id) {
+      setWorkspacePlan(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .getPlan(activeOrg.id)
+      .then((next) => {
+        if (!cancelled) setWorkspacePlan(next);
+      })
+      .catch(() => {
+        if (!cancelled) setWorkspacePlan(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [activeOrg?.id]);
 
   if (route.kind === "auth") {
@@ -521,17 +582,10 @@ function SignedInApp({ route, pathname }: { route: SignedInRoute; pathname: stri
 
   return (
     <Tabs
-      value={workspaceTab}
+      value={route.tab}
       onValueChange={(value) => {
-        setWorkspaceTab(
-          value as
-            | "honeytokens"
-            | "events"
-            | "investigations"
-            | "notifications"
-            | "checklist"
-            | "plan",
-        );
+        const path = WORKSPACE_TAB_PATHS[value as WorkspaceTab];
+        if (path) navigate(path);
         setMobileMenuOpen(false);
       }}
       orientation="vertical"
@@ -550,7 +604,7 @@ function SignedInApp({ route, pathname }: { route: SignedInRoute; pathname: stri
           {activeOrg && (
             <aside className="workspace-sidebar">
               <WorkspaceOrganizationPanel />
-              <WorkspaceNavigation />
+              <WorkspaceNavigation investigationsLocked={investigationsLocked} />
             </aside>
           )}
           {activeOrg && (
@@ -562,7 +616,10 @@ function SignedInApp({ route, pathname }: { route: SignedInRoute; pathname: stri
                 </SheetHeader>
                 <div className="workspace-sheet-nav">
                   <WorkspaceOrganizationPanel />
-                  <WorkspaceNavigation onNavigate={() => setMobileMenuOpen(false)} />
+                  <WorkspaceNavigation
+                    onNavigate={() => setMobileMenuOpen(false)}
+                    investigationsLocked={investigationsLocked}
+                  />
                 </div>
               </SheetContent>
             </Sheet>

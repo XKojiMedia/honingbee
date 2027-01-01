@@ -316,6 +316,8 @@ export interface PlanUsage {
 
 export interface PlanFeatures {
   activityExport: boolean;
+  emailAlerts: boolean;
+  investigations: boolean;
 }
 
 export interface OrganizationPlan {

@@ -188,6 +188,45 @@ export async function createTestContext(options: CreateTestContextOptions = {}):
   };
 }
 
+export async function setTestOrganizationPlan(
+  db: Kysely<Database>,
+  organizationId: string,
+  planCode: "free" | "essential",
+  status: "active" | "trialing" | "past_due" | "canceled" = "active",
+): Promise<void> {
+  const now = new Date();
+  await db
+    .insertInto("organization_plans")
+    .values({
+      organization_id: organizationId,
+      plan_code: planCode,
+      status,
+      source: "admin",
+      provider: null,
+      provider_customer_id: null,
+      provider_subscription_id: null,
+      current_period_end: null,
+      last_provider_event_created_at: null,
+      pending_checkout_id: null,
+      pending_checkout_expires_at: null,
+      assigned_by_user_id: null,
+      updated_at: now,
+    })
+    .onConflict((oc) =>
+      oc.columns(["organization_id"]).doUpdateSet({
+        plan_code: planCode,
+        status,
+        source: "admin",
+        provider: null,
+        provider_customer_id: null,
+        provider_subscription_id: null,
+        current_period_end: null,
+        updated_at: now,
+      }),
+    )
+    .execute();
+}
+
 export function cookieFrom(response: { headers: Record<string, unknown> }): string {
   const raw = response.headers["set-cookie"];
   const cookies = Array.isArray(raw) ? raw : raw ? [String(raw)] : [];

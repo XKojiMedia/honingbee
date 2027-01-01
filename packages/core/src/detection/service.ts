@@ -145,12 +145,16 @@ export class EventIngestionService {
         region: event.region,
       });
 
-      const channels = await trx
+      const { definition: plan } = await resolveOrganizationPlan(trx, match.organization_id);
+      let channelsQuery = trx
         .selectFrom("notification_channels")
         .select(["id", "provider_code", "destination"])
         .where("organization_id", "=", match.organization_id)
-        .where("enabled", "=", true)
-        .execute();
+        .where("enabled", "=", true);
+      if (!plan.features.emailAlerts) {
+        channelsQuery = channelsQuery.where("provider_code", "!=", "email");
+      }
+      const channels = await channelsQuery.execute();
       if (channels.length > 0) {
         const now = new Date();
         await trx

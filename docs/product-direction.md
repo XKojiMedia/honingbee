@@ -63,7 +63,7 @@ Goal: make the decoy service complete for an SME that has just been alerted.
 
 - Investigations v1 is implemented per [ADR 0007](adr/0007-investigations-phase.md): deterministic grouping, case lifecycle, linked event timeline. Manual open from Activity remains deferred.
 - Activity event detail and pagination.
-- Email notifications for invitations (implemented via Resend when configured) and alerts (Resend-backed email channels when configured).
+- Email notifications for invitations (implemented via Resend when configured) and alerts (Resend-backed email channels on Essential when configured).
 - Data retention cleanup for Postgres `events`, `notifications`, and `audit_logs` (S3 logs already expire after 30 days).
 - A downloadable incident summary (PDF or print-friendly page) that an SME can hand to its insurer, accountant, IT partner, or supervisor. This is a concrete NL-specific differentiator and reuses existing event/audit data.
 
@@ -255,9 +255,9 @@ The tiers should be sold on **outcomes and limits**, not a long list of features
 | **Agent-facing public content** | `llms.txt`, markdown guides, skills, prompts, copy-prompt actions | Everything in Free | Everything in Free | Everything in Free + partner/client context pack (later) |
 | **Decoys** | Up to 3 decoys | Up to 10 decoys | Up to 25 decoys | Per-client allocation with volume tiers |
 | **Providers** | AWS decoy keys | AWS decoy keys | AWS + Microsoft 365/Entra ID + Google Workspace (when built) | Same as Business per client |
-| **Notification channels** | 1 channel (Slack, Discord or email) | Up to 3 channels (Slack, Discord or email) | Up to 10 channels (Slack, Discord or email) | Per client; client-specific channels |
+| **Notification channels** | 1 channel (Slack or Discord) | Up to 3 channels (Slack, Discord or email alerts) | Up to 10 channels (Slack, Discord or email alerts) | Per client; client-specific channels |
 | **Activity and history** | Recent activity (view cutoff 7 days or latest 50 events) | 90-day activity/incident view, event detail and pagination when built | 12-month view | 12-month view per client |
-| **Investigations workflow** | — | Yes, when built (grouping, case status, linked timeline) | Yes | Yes, across client organizations |
+| **Investigations workflow** | — | Yes (grouping, case status, linked timeline) | Yes | Yes, across client organizations |
 | **Incident summary and reports** | Basic activity view and checklist print | PDF/print incident summary for insurer, accountant or IT partner | Essential + co-branded/partner-branded reports and shareable read-only report links (when built) | Client-branded reports, consolidated client overview, shared checklist templates |
 | **Authenticated agent/API/MCP access** | — (public content only) | Included with fair-use limits, when built | Included with expanded rate limits | Scoped multi-client access for the partner |
 | **Members and roles** | Standard organization members and roles | Standard members and roles | Standard members and roles | Partner staff with access to assigned client organizations |

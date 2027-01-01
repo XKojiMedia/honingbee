@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InvestigationsPanel } from "../src/components/InvestigationsPanel";
 
 const apiMock = vi.hoisted(() => ({
+  getPlan: vi.fn(),
   listInvestigations: vi.fn(),
   getInvestigation: vi.fn(),
   updateInvestigation: vi.fn(),
@@ -70,6 +71,17 @@ const detail = {
 
 describe("InvestigationsPanel", () => {
   beforeEach(() => {
+    apiMock.getPlan.mockReset().mockResolvedValue({
+      planCode: "essential",
+      planName: "Essential",
+      status: "active",
+      source: "admin",
+      limits: { decoys: 10, notificationChannels: 3, activityRetentionDays: 90 },
+      features: { activityExport: true, emailAlerts: true, investigations: true },
+      usage: { decoys: 0, notificationChannels: 0 },
+      currentPeriodEnd: null,
+      updatedAt: null,
+    });
     apiMock.listInvestigations.mockReset().mockResolvedValue([listItem]);
     apiMock.getInvestigation.mockReset().mockResolvedValue(detail);
     apiMock.updateInvestigation.mockReset().mockImplementation(async (_org, _id, patch) => ({
@@ -83,7 +95,7 @@ describe("InvestigationsPanel", () => {
     render(<InvestigationsPanel organizationId="org-1" />);
 
     expect(await screen.findByRole("heading", { name: "Investigations" })).toBeTruthy();
-    expect(screen.getByText(/2 events/)).toBeTruthy();
+    expect(await screen.findByText(/2 events/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Decoy key used: Docs token/ }));
     expect(await screen.findByText("Linked events")).toBeTruthy();
     expect(screen.getByText("ListUsers · iam.amazonaws.com")).toBeTruthy();
@@ -141,6 +153,29 @@ describe("InvestigationsPanel", () => {
     await waitFor(() =>
       expect(apiMock.listInvestigations).toHaveBeenLastCalledWith("org-1", "open"),
     );
+  });
+
+  it("shows an upgrade gate on the Free plan without loading cases", async () => {
+    apiMock.getPlan.mockResolvedValue({
+      planCode: "free",
+      planName: "Free",
+      status: "active",
+      source: "default",
+      limits: { decoys: 3, notificationChannels: 1, activityRetentionDays: 7 },
+      features: { activityExport: false, emailAlerts: false, investigations: false },
+      usage: { decoys: 0, notificationChannels: 0 },
+      currentPeriodEnd: null,
+      updatedAt: null,
+    });
+    render(<InvestigationsPanel organizationId="org-1" />);
+
+    expect(
+      await screen.findByText("Investigations are part of Essential"),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "View plans" }).getAttribute("href"),
+    ).toBe("/dashboard/plan");
+    expect(apiMock.listInvestigations).not.toHaveBeenCalled();
   });
 
   it("shows read-only controls for members", async () => {

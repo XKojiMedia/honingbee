@@ -8,6 +8,7 @@ import {
   createTestContext,
   inviteMemberViaHttp,
   resetTestData,
+  setTestOrganizationPlan,
   signUpViaHttp,
   type TestContext,
 } from "./helpers";
@@ -79,12 +80,18 @@ describe("investigations workflow", () => {
     await ctx.close();
   });
 
-  async function createWorkspace(label: string) {
+  async function createWorkspace(
+    label: string,
+    planCode: "free" | "essential" = "essential",
+  ) {
     const owner = await signUpViaHttp(ctx.app, {
       name: `${label} Owner`,
       email: `investigation-${label}-${++sequence}@example.com`,
     });
     const organization = await createOrganizationViaHttp(ctx.app, owner.cookie, `${label} Org`);
+    if (planCode !== "free") {
+      await setTestOrganizationPlan(ctx.db, organization.id, planCode);
+    }
     return {
       owner,
       organization,
@@ -440,7 +447,7 @@ describe("investigations workflow", () => {
       .selectFrom("investigations")
       .select("id")
       .executeTakeFirstOrThrow();
-    const oldDate = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    const oldDate = new Date(Date.now() - 100 * 24 * 60 * 60 * 1000);
     await ctx.db
       .updateTable("events")
       .set({ occurred_at: oldDate })
@@ -468,6 +475,81 @@ describe("investigations workflow", () => {
     });
     expect(updated.statusCode).toBe(200);
     expect(updated.json().classification).toBe("test");
+  });
+
+  it("gates investigations to Essential and pauses grouping after downgrade", async () => {
+    const workspace = await createWorkspace("gated", "free");
+    const seed = await seedCredential(workspace.headers);
+    await ingest(
+      cloudTrailEvent({
+        accountId: "111122223333",
+        eventId: "inv-gated-1",
+        accessKeyId: seed.accessKeyId,
+      }),
+    );
+    expect(await ctx.db.selectFrom("investigations").selectAll().execute()).toHaveLength(0);
+    const freeList = await ctx.app.inject({
+      method: "GET",
+      url: "/api/investigations",
+      headers: workspace.headers,
+    });
+    expect(freeList.statusCode).toBe(403);
+    expect(freeList.json().error.code).toBe("plan_upgrade_required");
+
+    await setTestOrganizationPlan(ctx.db, workspace.organization.id, "essential");
+    await ingest(
+      cloudTrailEvent({
+        accountId: "111122223333",
+        eventId: "inv-gated-2",
+        accessKeyId: seed.accessKeyId,
+      }),
+    );
+    const created = await ctx.db.selectFrom("investigations").selectAll().executeTakeFirstOrThrow();
+    expect(
+      await ctx.db.selectFrom("investigation_events").selectAll().execute(),
+    ).toHaveLength(1);
+
+    await setTestOrganizationPlan(ctx.db, workspace.organization.id, "free");
+    const downgradedList = await ctx.app.inject({
+      method: "GET",
+      url: "/api/investigations",
+      headers: workspace.headers,
+    });
+    expect(downgradedList.statusCode).toBe(403);
+    expect(downgradedList.json().error.code).toBe("plan_upgrade_required");
+    const downgradedDetail = await ctx.app.inject({
+      method: "GET",
+      url: `/api/investigations/${created.id}`,
+      headers: workspace.headers,
+    });
+    expect(downgradedDetail.statusCode).toBe(403);
+    const downgradedUpdate = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/investigations/${created.id}`,
+      headers: workspace.headers,
+      payload: { status: "resolved" },
+    });
+    expect(downgradedUpdate.statusCode).toBe(403);
+    await ingest(
+      cloudTrailEvent({
+        accountId: "111122223333",
+        eventId: "inv-gated-3",
+        accessKeyId: seed.accessKeyId,
+      }),
+    );
+    expect(
+      await ctx.db.selectFrom("investigation_events").selectAll().execute(),
+    ).toHaveLength(1);
+
+    // Existing cases remain intact and become visible again after upgrading.
+    await setTestOrganizationPlan(ctx.db, workspace.organization.id, "essential");
+    const restored = await ctx.app.inject({
+      method: "GET",
+      url: `/api/investigations/${created.id}`,
+      headers: workspace.headers,
+    });
+    expect(restored.statusCode).toBe(200);
+    expect(restored.json()).toMatchObject({ event_count: 1 });
   });
 
   it("serializes concurrent ingestion into one active investigation", async () => {

@@ -41,7 +41,8 @@ Defer investigations as a later phase. When scheduled, implement deterministic g
 - Activity notifications now set `notifications.investigation_id`; event ingestion opens/links the case inside the same transaction as event/notification insertion. Signal counts are aggregated in SQL rather than loading every linked event, and the detail timeline returns at most the latest 200 events (`events_truncated` flags the cut) while `event_count`/`last_event_at` cover the full window.
 - Retention cleanup deletes investigations using the same plan activity window anchored on `latest linked event occurred_at` (or `opened_at` when no linked event remains), so note/status updates cannot extend retention by refreshing `updated_at`. Deleting expired events cascades to `investigation_events` and nulls `notifications.investigation_id`.
 - Rollout: run migration 0010 (including `idx_investigations_updated_at`) before deploying new API/worker code because new code writes `investigations.credential_id`. Events ingested by old replicas during a rolling deploy are not retroactively grouped (no backfill in v1).
-- Deferred from v1: manual open from Activity, assignee/comments tables, notification aggregation/case-opened alerts, and plan-based gating of investigation features.
+- Investigations are an Essential feature (`plan.features.investigations`): API list/detail/update return `403 plan_upgrade_required` on Free, ingestion does not create or link cases while the feature is off, and the UI shows an upgrade gate. Existing rows are not deleted or migrated when a plan changes; feature checks use the current plan. Hidden cases remain subject to the effective plan's retention cleanup (for example, Free's 7-day window can expire cases and events after a downgrade).
+- Deferred from v1: manual open from Activity, assignee/comments tables, and notification aggregation/case-opened alerts.
 
 ## Consequences
 

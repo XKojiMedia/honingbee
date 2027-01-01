@@ -45,6 +45,10 @@ export async function linkEventToInvestigation(
   db: Kysely<Database>,
   input: LinkEventToInvestigationInput,
 ): Promise<LinkEventToInvestigationResult> {
+  const { definition: plan } = await resolveOrganizationPlan(db, input.organizationId);
+  if (!plan.features.investigations) {
+    return { investigationId: null, created: false };
+  }
   const now = new Date();
   const credential = await db
     .selectFrom("credentials")
@@ -209,11 +213,17 @@ export interface UpdateInvestigationInput {
   description?: string | null;
 }
 
-async function getActivityCutoff(
+async function getInvestigationCutoff(
   db: Kysely<Database>,
   organizationId: string,
 ): Promise<Date> {
   const { definition: plan } = await resolveOrganizationPlan(db, organizationId);
+  if (!plan.features.investigations) {
+    throw new ForbiddenError(
+      "Investigations are available on the Essential plan",
+      "plan_upgrade_required",
+    );
+  }
   return new Date(
     Date.now() - plan.limits.activityRetentionDays * 24 * 60 * 60 * 1000,
   );
@@ -263,7 +273,7 @@ export class InvestigationService {
     if (options.status !== undefined && !isInvestigationStatus(options.status)) {
       throw new ValidationError(`Invalid investigation status: ${String(options.status)}`);
     }
-    const cutoff = await getActivityCutoff(this.db, actor.organizationId);
+    const cutoff = await getInvestigationCutoff(this.db, actor.organizationId);
     let query = this.db
       .selectFrom("investigations")
       .leftJoin("credentials", "credentials.id", "investigations.credential_id")
@@ -346,7 +356,7 @@ export class InvestigationService {
         throw error;
       }
     }
-    const cutoff = await getActivityCutoff(this.db, actor.organizationId);
+    const cutoff = await getInvestigationCutoff(this.db, actor.organizationId);
     const row = await this.db
       .selectFrom("investigations")
       .leftJoin("credentials", "credentials.id", "investigations.credential_id")
@@ -472,7 +482,7 @@ export class InvestigationService {
     }
     const description =
       input.description !== undefined ? normalizeDescription(input.description) : undefined;
-    const cutoff = await getActivityCutoff(this.db, actor.organizationId);
+    const cutoff = await getInvestigationCutoff(this.db, actor.organizationId);
     const now = new Date();
 
     try {

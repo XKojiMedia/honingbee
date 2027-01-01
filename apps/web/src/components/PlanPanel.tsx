@@ -8,6 +8,7 @@ import {
   History,
   KeyRound,
   Mail,
+  ShieldAlert,
   Sparkles,
 } from "lucide-react";
 import { api, type TenantPlan } from "../api";
@@ -264,6 +265,32 @@ export function PlanPanel({ organizationId }: { organizationId: string }) {
                       </ItemDescription>
                     </ItemContent>
                   </Item>
+                  <Item variant="outline" size="xs">
+                    <ItemMedia variant="icon">
+                      <Mail />
+                    </ItemMedia>
+                    <ItemContent>
+                      <ItemTitle>{t("plan.emailAlertsTitle")}</ItemTitle>
+                      <ItemDescription>
+                        {plan.features.emailAlerts
+                          ? t("plan.included")
+                          : t("plan.notIncluded")}
+                      </ItemDescription>
+                    </ItemContent>
+                  </Item>
+                  <Item variant="outline" size="xs">
+                    <ItemMedia variant="icon">
+                      <ShieldAlert />
+                    </ItemMedia>
+                    <ItemContent>
+                      <ItemTitle>{t("plan.investigationsTitle")}</ItemTitle>
+                      <ItemDescription>
+                        {plan.features.investigations
+                          ? t("plan.included")
+                          : t("plan.notIncluded")}
+                      </ItemDescription>
+                    </ItemContent>
+                  </Item>
                 </ItemGroup>
               </div>
             </div>
@@ -312,6 +339,10 @@ export function PlanPanel({ organizationId }: { organizationId: string }) {
                     <li>
                       <Check className="size-4 shrink-0 text-[var(--hb-success)]" />
                       <span>{t("plan.upgradeExportBenefit")}</span>
+                    </li>
+                    <li>
+                      <Check className="size-4 shrink-0 text-[var(--hb-success)]" />
+                      <span>{t("plan.upgradeInvestigationsBenefit")}</span>
                     </li>
                   </ul>
 

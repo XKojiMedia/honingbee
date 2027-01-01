@@ -6,8 +6,10 @@ import {
   type InvestigationDetail,
   type InvestigationListItem,
   type InvestigationStatus,
+  type OrganizationPlan,
 } from "../api";
 import { useI18n, type MessageKey } from "../i18n";
+import { AppLink } from "../lib/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,6 +62,28 @@ export function InvestigationsPanel({ organizationId }: { organizationId: string
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
+  const [plan, setPlan] = useState<OrganizationPlan | null>(null);
+  const [planLoaded, setPlanLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setPlanLoaded(false);
+    setPlan(null);
+    api
+      .getPlan(organizationId)
+      .then((next) => {
+        if (!cancelled) setPlan(next);
+      })
+      .catch(() => {
+        if (!cancelled) setPlan(null);
+      })
+      .finally(() => {
+        if (!cancelled) setPlanLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [organizationId]);
 
   async function loadList(options: { silent?: boolean } = {}) {
     if (options.silent) setRefreshing(true);
@@ -84,9 +108,18 @@ export function InvestigationsPanel({ organizationId }: { organizationId: string
   }
 
   useEffect(() => {
+    if (!planLoaded) return;
+    if (plan && !plan.features.investigations) {
+      setInvestigations([]);
+      setSelectedId(null);
+      setDetail(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     void loadList();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [organizationId, statusFilter]);
+  }, [organizationId, statusFilter, planLoaded, plan]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -137,6 +170,33 @@ export function InvestigationsPanel({ organizationId }: { organizationId: string
   }
 
   const notesDirty = detail ? notes.trim() !== (detail.description ?? "").trim() : false;
+
+  if (planLoaded && plan && !plan.features.investigations) {
+    return (
+      <div className="page-grid">
+        <div className="column">
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                {t("investigation.title")}
+              </CardTitle>
+              <CardDescription className="mt-1">
+                {t("investigation.upgradeTitle")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">
+                {t("investigation.upgradeDesc")}
+              </p>
+              <Button asChild className="mt-4">
+                <AppLink href="/dashboard/plan">{t("investigation.upgradeCta")}</AppLink>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

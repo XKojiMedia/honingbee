@@ -39,6 +39,7 @@ describe("NotificationsPanel", () => {
       status: "active",
       source: "admin",
       limits: { decoys: 10, notificationChannels: 3, activityRetentionDays: 90 },
+      features: { activityExport: true, emailAlerts: true, investigations: true },
       usage: { decoys: 0, notificationChannels: 1 },
       currentPeriodEnd: null,
       updatedAt: null,
@@ -154,6 +155,79 @@ describe("NotificationsPanel", () => {
     );
   });
 
+  it("shows email as a disabled Essential option on the Free plan", async () => {
+    const user = userEvent.setup();
+    apiMock.getPlan.mockResolvedValue({
+      planCode: "free",
+      planName: "Free",
+      status: "active",
+      source: "default",
+      limits: { decoys: 3, notificationChannels: 1, activityRetentionDays: 7 },
+      features: { activityExport: false, emailAlerts: false, investigations: false },
+      usage: { decoys: 0, notificationChannels: 0 },
+      currentPeriodEnd: null,
+      updatedAt: null,
+    });
+    apiMock.listNotificationProviders.mockResolvedValue([
+      {
+        providerCode: "slack",
+        displayName: "Slack",
+        helpText: "Incoming webhook from your Slack app settings.",
+      },
+      {
+        providerCode: "email",
+        displayName: "Email",
+        helpText: "Send alerts to an email address. Delivery is powered by Resend.",
+      },
+    ]);
+    apiMock.listNotificationChannels.mockResolvedValue([]);
+    render(<NotificationsPanel organizationId="org-1" />);
+
+    expect(
+      await screen.findByText("Email alerts are available on the Essential plan."),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("combobox", { name: "Provider" }));
+    expect(await screen.findByRole("option", { name: "Slack" })).toBeTruthy();
+    const emailOption = screen.getByRole("option", { name: /Email/ });
+    expect(emailOption.textContent).toContain("Essential");
+    expect(emailOption.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("marks a downgraded email channel and blocks testing or re-enabling on Free", async () => {
+    apiMock.getPlan.mockResolvedValue({
+      planCode: "free",
+      planName: "Free",
+      status: "canceled",
+      source: "billing",
+      limits: { decoys: 3, notificationChannels: 1, activityRetentionDays: 7 },
+      features: { activityExport: false, emailAlerts: false, investigations: false },
+      usage: { decoys: 0, notificationChannels: 1 },
+      currentPeriodEnd: null,
+      updatedAt: null,
+    });
+    apiMock.listNotificationChannels.mockResolvedValue([
+      {
+        ...channel,
+        provider_code: "email",
+        destination: "security@example.com",
+        enabled: false,
+      },
+    ]);
+    render(<NotificationsPanel organizationId="org-1" />);
+
+    expect(
+      await screen.findByText("Email alerts require the Essential plan."),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send test" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    expect(screen.getByRole("button", { name: "Enable" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
   it("hides channel management controls for read-only members", async () => {
     apiMock.getNotificationAccess.mockResolvedValue({ canManage: false });
     render(<NotificationsPanel organizationId="org-1" />);
@@ -163,11 +237,28 @@ describe("NotificationsPanel", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
-  it("keeps notifications usable if the plan endpoint fails", async () => {
+  it("keeps notifications usable and disables email if the plan endpoint fails", async () => {
+    const user = userEvent.setup();
     apiMock.getPlan.mockRejectedValue(new Error("plan unavailable"));
+    apiMock.listNotificationProviders.mockResolvedValue([
+      {
+        providerCode: "slack",
+        displayName: "Slack",
+        helpText: "Incoming webhook from your Slack app settings.",
+      },
+      {
+        providerCode: "email",
+        displayName: "Email",
+        helpText: "Send alerts to an email address. Delivery is powered by Resend.",
+      },
+    ]);
     render(<NotificationsPanel organizationId="org-1" />);
     expect((await screen.findAllByText("Slack alerts")).length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Channel name")).toBeTruthy();
+    await user.click(screen.getByRole("combobox", { name: "Provider" }));
+    expect(await screen.findByRole("option", { name: "Slack" })).toBeTruthy();
+    const emailOption = screen.getByRole("option", { name: /Email/ });
+    expect(emailOption.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("shows the plan channel limit instead of the add form when reached", async () => {
@@ -177,6 +268,7 @@ describe("NotificationsPanel", () => {
       status: "active",
       source: "default",
       limits: { decoys: 3, notificationChannels: 1, activityRetentionDays: 7 },
+      features: { activityExport: false, emailAlerts: false, investigations: false },
       usage: { decoys: 0, notificationChannels: 1 },
       currentPeriodEnd: null,
       updatedAt: null,

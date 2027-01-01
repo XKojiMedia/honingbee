@@ -69,14 +69,20 @@ describe("workspace app shell", () => {
       planCode: "free",
       planName: "Free",
       limits: { decoys: 3, notificationChannels: 1, activityRetentionDays: 7 },
+      features: { activityExport: false, emailAlerts: false, investigations: false },
     });
     apiMock.listHoneytokens.mockReset().mockResolvedValue([]);
     apiMock.listCredentials.mockReset().mockResolvedValue([]);
     apiMock.listEvents.mockReset().mockResolvedValue([]);
-    apiMock.getChecklist.mockReset().mockResolvedValue({ canManage: true, sections: [] });
+    apiMock.getChecklist.mockReset().mockResolvedValue({
+      canManage: true,
+      sections: [],
+      profile: null,
+      suggested_focus: [],
+    });
   });
 
-  it("switches between honeytokens and detection events for the active organization", async () => {
+  it("switches between honeytokens and detection events and reflects the tab in the URL", async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -88,5 +94,46 @@ describe("workspace app shell", () => {
     await user.click(screen.getByRole("tab", { name: "Activity" }));
     await waitFor(() => expect(apiMock.listEvents).toHaveBeenCalledWith("org-1"));
     expect(await screen.findByText("No activity yet.")).toBeTruthy();
+    expect(window.location.pathname).toBe("/dashboard/activity");
+
+    await user.click(screen.getByRole("tab", { name: "Decoys" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/dashboard"));
+  });
+
+  it("opens a workspace tab directly from its URL", async () => {
+    window.history.replaceState({}, "", "/dashboard/checklist");
+    render(<App />);
+
+    await waitFor(() => expect(apiMock.getChecklist).toHaveBeenCalledWith("org-1"));
+    expect(window.location.pathname).toBe("/dashboard/checklist");
+  });
+
+  it("shows investigations as a disabled Essential tab on Free", async () => {
+    render(<App />);
+    await screen.findByRole("heading", { name: "Acme Inc" });
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: /Investigations/ })).toHaveProperty(
+        "disabled",
+        true,
+      ),
+    );
+    const tab = screen.getByRole("tab", { name: /Investigations/ });
+    expect(tab.textContent).toContain("Essential");
+    expect(window.location.pathname).toBe("/dashboard");
+  });
+
+  it("shows the upgrade gate when opening an investigations URL on Free", async () => {
+    window.history.replaceState({}, "", "/dashboard/investigations");
+    render(<App />);
+    expect(
+      await screen.findByText("Investigations are part of Essential"),
+    ).toBeTruthy();
+  });
+
+  it("shows not found for an unknown workspace URL", async () => {
+    window.history.replaceState({}, "", "/dashboard/unknown");
+    render(<App />);
+
+    expect(await screen.findByText("Page not found")).toBeTruthy();
   });
 });

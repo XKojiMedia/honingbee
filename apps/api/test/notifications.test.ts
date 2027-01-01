@@ -11,6 +11,7 @@ import {
   createTestContext,
   inviteMemberViaHttp,
   resetTestData,
+  setTestOrganizationPlan,
   signUpViaHttp,
   testCredentialKeyring,
   type TestContext,
@@ -323,7 +324,16 @@ describe("notification channels and delivery", () => {
       payload: { name: "Bad email", providerCode: "email", email: "not-an-email" },
     });
     expect(invalid.statusCode).toBe(400);
+    const freeBlocked = await ctx.app.inject({
+      method: "POST",
+      url: "/api/notifications/channels",
+      headers: workspace.headers,
+      payload: { name: "Free email", providerCode: "email", email: "security@example.com" },
+    });
+    expect(freeBlocked.statusCode).toBe(403);
+    expect(freeBlocked.json().error.code).toBe("plan_upgrade_required");
 
+    await setTestOrganizationPlan(ctx.db, workspace.organization.id, "essential");
     const created = await ctx.app.inject({
       method: "POST",
       url: "/api/notifications/channels",
@@ -389,6 +399,137 @@ describe("notification channels and delivery", () => {
     });
     expect(updated.statusCode).toBe(200);
     expect(updated.json()).toMatchObject({ destination: "alerts@example.com" });
+
+    await setTestOrganizationPlan(ctx.db, workspace.organization.id, "free");
+    const blockedTest = await ctx.app.inject({
+      method: "POST",
+      url: `/api/notifications/channels/${channel.id}/test`,
+      headers: workspace.headers,
+    });
+    expect(blockedTest.statusCode).toBe(403);
+    expect(blockedTest.json().error.code).toBe("plan_upgrade_required");
+    const blockedUpdate = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/notifications/channels/${channel.id}`,
+      headers: workspace.headers,
+      payload: { email: "other@example.com" },
+    });
+    expect(blockedUpdate.statusCode).toBe(403);
+    expect(blockedUpdate.json().error.code).toBe("plan_upgrade_required");
+    const blockedEnable = await ctx.app.inject({
+      method: "PATCH",
+      url: `/api/notifications/channels/${channel.id}`,
+      headers: workspace.headers,
+      payload: { enabled: true },
+    });
+    expect(blockedEnable.statusCode).toBe(403);
+    expect(blockedEnable.json().error.code).toBe("plan_upgrade_required");
+  });
+
+  it("skips enabled email channels when enqueueing notifications on Free", async () => {
+    const workspace = await createWorkspace("free-enqueue");
+    const accountId = "111122223333";
+    const seed = await seedCredential(workspace.headers, accountId);
+    const slackChannel = await ctx.db
+      .insertInto("notification_channels")
+      .values({
+        organization_id: workspace.organization.id,
+        name: "Slack alerts",
+        provider_code: "slack",
+        destination: "Slack webhook",
+        enabled: true,
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await ctx.db
+      .insertInto("notification_channels")
+      .values({
+        organization_id: workspace.organization.id,
+        name: "Security email",
+        provider_code: "email",
+        destination: "security@example.com",
+        enabled: true,
+      })
+      .execute();
+
+    await ctx.app.inject({
+      method: "POST",
+      url: "/api/ingest/aws/cloudtrail",
+      headers: { "x-honeybee-ingest-key": INGEST_KEY },
+      payload: cloudTrailEvent(accountId, "free-skip-email-1", seed.accessKeyId),
+    });
+    const rows = await ctx.db.selectFrom("notifications").selectAll().execute();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      notification_channel_id: slackChannel.id,
+      channel: "slack",
+      investigation_id: null,
+    });
+  });
+
+  it("fails closed when delivering a queued email notification on Free", async () => {
+    const workspace = await createWorkspace("free-delivery");
+    const accountId = "111122223333";
+    const seed = await seedCredential(workspace.headers, accountId);
+    const emailChannel = await ctx.db
+      .insertInto("notification_channels")
+      .values({
+        organization_id: workspace.organization.id,
+        name: "Security email",
+        provider_code: "email",
+        destination: "security@example.com",
+        enabled: true,
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await ctx.app.inject({
+      method: "POST",
+      url: "/api/ingest/aws/cloudtrail",
+      headers: { "x-honeybee-ingest-key": INGEST_KEY },
+      payload: cloudTrailEvent(accountId, "free-delivery-1", seed.accessKeyId),
+    });
+    const event = await ctx.db
+      .selectFrom("events")
+      .select("id")
+      .executeTakeFirstOrThrow();
+    const pending = await ctx.db
+      .insertInto("notifications")
+      .values({
+        organization_id: workspace.organization.id,
+        event_id: event.id,
+        investigation_id: null,
+        notification_channel_id: emailChannel.id,
+        channel: "email",
+        destination: "security@example.com",
+        status: "pending",
+        attempts: 0,
+        last_error: null,
+        next_attempt_at: new Date(Date.now() - 1000),
+        last_attempt_at: null,
+        sent_at: null,
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    const delivery = new NotificationDeliveryService(
+      ctx.db,
+      createDefaultNotificationProviderRegistry({
+        email: { apiKey: "re_test_notify_key", from: "Honingbee <alerts@honingbee.test>" },
+      }),
+      testCredentialKeyring(),
+      { maxAttempts: 1 },
+    );
+    expect(await delivery.deliverPending()).toEqual({ delivered: 0, failed: 1, retried: 0 });
+    expect(fetchMock).not.toHaveBeenCalled();
+    const failedRow = await ctx.db
+      .selectFrom("notifications")
+      .select(["status", "last_error"])
+      .where("id", "=", pending.id)
+      .executeTakeFirstOrThrow();
+    expect(failedRow.status).toBe("failed");
+    expect(failedRow.last_error).toContain("plan_upgrade_required");
   });
 
   it("rate-limits synchronous test sends per organization", async () => {

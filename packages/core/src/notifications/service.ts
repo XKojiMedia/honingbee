@@ -311,6 +311,12 @@ export class NotificationChannelService {
           throw new NotFoundError("Organization not found");
         }
         const { definition: plan } = await resolveOrganizationPlan(trx, actor.organizationId);
+        if (provider.providerCode === "email" && !plan.features.emailAlerts) {
+          throw new ForbiddenError(
+            "Email alerts are available on the Essential plan",
+            "plan_upgrade_required",
+          );
+        }
         const countRow = await trx
           .selectFrom("notification_channels")
           .select(({ fn }) => fn.countAll<string>().as("count"))
@@ -419,6 +425,21 @@ export class NotificationChannelService {
 
     try {
       await this.db.transaction().execute(async (trx) => {
+        if (
+          existing.provider_code === "email" &&
+          (patch.enabled === true || patch.email !== undefined)
+        ) {
+          const { definition: plan } = await resolveOrganizationPlan(
+            trx,
+            actor.organizationId,
+          );
+          if (!plan.features.emailAlerts) {
+            throw new ForbiddenError(
+              "Email alerts are available on the Essential plan",
+              "plan_upgrade_required",
+            );
+          }
+        }
         await trx
           .updateTable("notification_channels")
           .set({
@@ -548,6 +569,15 @@ export class NotificationChannelService {
       actor.organizationId,
       channelId,
     );
+    if (channel.provider_code === "email") {
+      const { definition: plan } = await resolveOrganizationPlan(this.db, actor.organizationId);
+      if (!plan.features.emailAlerts) {
+        throw new ForbiddenError(
+          "Email alerts are available on the Essential plan",
+          "plan_upgrade_required",
+        );
+      }
+    }
     if (this.testSendsInFlight.has(channel.id)) {
       throw new RateLimitError("A test notification is already being sent for this channel");
     }
@@ -854,6 +884,13 @@ export class NotificationDeliveryService {
       throw deliveryError("channel_disabled");
     }
     if (channel.provider_code === "email") {
+      const { definition: plan } = await resolveOrganizationPlan(
+        this.db,
+        notification.organization_id,
+      );
+      if (!plan.features.emailAlerts) {
+        throw deliveryError("plan_upgrade_required");
+      }
       const since = new Date(Date.now() - 60 * 60 * 1000);
       const [orgCount, platformCount] = await Promise.all([
         countRecentEmailNotifications(this.db, {
