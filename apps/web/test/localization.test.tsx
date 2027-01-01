@@ -78,6 +78,7 @@ describe("localization", () => {
     ).toBeTruthy();
     expect(screen.getByText("A practical security checklist")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Simple pricing" })).toBeTruthy();
+    expect(screen.queryByText(/AWS/)).toBeNull();
     expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toContain(
       "mailto:info@honingbee.com",
     );
