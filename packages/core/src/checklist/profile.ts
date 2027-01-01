@@ -135,7 +135,14 @@ export function suggestChecklistFocus(
       }
     }
     if (tool === "aws") {
-      for (const itemId of ["cloud-admin", "cloud-keys", "cloud-secrets", "cloud-decoy"]) {
+      for (const itemId of [
+        "cloud-admin",
+        "cloud-keys",
+        "cloud-secrets",
+        "cloud-decoy",
+        "devices-laptop-decoys",
+        "devices-github-decoys",
+      ]) {
         add(itemId, "uses_aws");
       }
     }
@@ -190,7 +197,14 @@ export function suggestChecklistFocus(
       }
     }
     if (concern === "stolen_credentials") {
-      for (const itemId of ["accounts-mfa", "accounts-admin", "cloud-decoy", "cloud-keys"]) {
+      for (const itemId of [
+        "accounts-mfa",
+        "accounts-admin",
+        "cloud-decoy",
+        "cloud-keys",
+        "devices-laptop-decoys",
+        "devices-github-decoys",
+      ]) {
         add(itemId, "concern_stolen_credentials");
       }
     }

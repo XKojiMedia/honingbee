@@ -52,7 +52,7 @@ Already built:
 - Hybrid detection: EventBridge fast path plus S3/BullMQ fallback.
 - Slack and Discord customer notifications, plus platform-admin operational notifications.
 - Decoy limit (3 per organization) and Activity view.
-- Security baseline checklist (10 sections, 41 items) with EN/NL copy, per-item NCSC/Cbw/CIS framework references, notes/evidence, roles, audit logging and print/export styles.
+- Security baseline checklist (10 sections, 46 items) with EN/NL copy, per-item NCSC/Cbw/CIS framework references, notes/evidence, roles, audit logging and print/export styles.
 - Investigation tables and design direction in [ADR 0007](adr/0007-investigations-phase.md).
 
 ## Phased roadmap
@@ -89,7 +89,7 @@ Initial baseline sections (validated against NCSC, Cbw and CIS Controls v8.1; se
 
 1. **Assets and risks** — device/software/system inventory, crown jewels, annual risk and supplier review, data retention.
 2. **Accounts and sign-in** — MFA on email and Microsoft/Google accounts, unique admin accounts, no shared passwords, password manager, remove ex-employees promptly.
-3. **Devices** — supported OS/software versions, automatic updates, disk encryption, screen lock, separate local admin account, endpoint protection, default settings, firewall/remote access (see endpoint security guidebook below).
+3. **Devices** — supported OS/software versions, automatic updates, disk encryption, screen lock, separate local admin account, endpoint protection, default settings, firewall/remote access, developer release-age/checksum practices and laptop/GitHub decoys (see endpoint security guidebook below).
 4. **Backups** — automated backups, tested restore, offline/immutable copy or versioning, backup for email/cloud data.
 5. **Email and phishing** — SPF/DKIM/DMARC in place, phishing reporting habit, careful invoice/payment-change process.
 6. **People** — simple security awareness and data/device agreements.
@@ -114,7 +114,7 @@ Keep it framework-agnostic initially: "the basics any SME device should have" ra
 Proposed sections:
 
 1. **Know what you have** — device inventory, owner, purpose, serial/asset tag, phone/tablet coverage.
-2. **Updates** — automatic OS and application updates, supported versions, plan for end-of-life devices, browser extensions.
+2. **Updates and release age** — automatic OS/browser/security updates, supported versions, end-of-life plan, browser extensions, release-age/cooldown policy for developer tools and dependencies, disabling auto-upgrades where they bypass the policy, checksums/signatures, emergency security-update exception. See [`endpoint-security-guidebook.md`](endpoint-security-guidebook.md).
 3. **Encryption** — full-disk encryption enabled and recovery key stored safely (FileVault/BitLocker), encrypted backups, encrypted USB drives.
 4. **Unlock and accounts** — strong device passcode, screen lock timeout, no day-to-day work in local admin accounts, separate admin account for Windows, credential manager.
 5. **Malware and endpoint protection** — built-in or modern EDR/antivirus enabled and managed, scan status checked, risky apps removed/restricted.
@@ -122,7 +122,10 @@ Proposed sections:
 7. **Remote support and access** — who can remotely support a device, remove remote tools after support, approval process.
 8. **Lost or stolen device** — remote wipe/lock available, disk encryption recovery, procedure to revoke email/cloud sessions, report to insurer/police where applicable.
 9. **Backups** — device data backed up to company storage, cleared from personal accounts, phone backup policy.
-10. **Employee habits and offboarding** — phishing and payment-fraud awareness, removable media policy, clean handover of devices and accounts at offboarding.
+10. **Honeypots and decoys** — decoy AWS profiles and config files on laptops, decoy GitHub Environments/repos with protected access, rotation and clear detection limits.
+11. **Employee habits and offboarding** — phishing and payment-fraud awareness, removable media policy, clean handover of devices and accounts at offboarding.
+
+The guidebook uses the same checklist item/status/note model as the baseline checklist; no separate checker binary is planned for this phase.
 
 Suggested structure for each item:
 
@@ -235,7 +238,7 @@ The tiers should be sold on **outcomes and limits**, not a long list of features
 | --- | --- | --- | --- | --- |
 | **Best for** | Orientation, zzp, smallest SMEs trying the product | Small SME that wants ongoing decoy monitoring | SME with multiple cloud tools, longer retention or reporting needs | IT reseller, accountant or insurer managing multiple SMEs |
 | **Indicative price** | €0 | ~€29–39 per organization/month (test €29/€39/€49); annual ~€290–390 | ~€59–99 per organization/month | Per-client wholesale or annual agreement; validated with 3–5 partners first |
-| **Security checklist** | All 41 items, framework references, optional org profile, suggested focus, print | Everything in Free | Everything in Free | Everything in Free per client + shared templates/recommendations |
+| **Security checklist** | All 46 items, framework references, optional org profile, suggested focus, print | Everything in Free | Everything in Free | Everything in Free per client + shared templates/recommendations |
 | **Agent-facing public content** | `llms.txt`, markdown guides, skills, prompts, copy-prompt actions | Everything in Free | Everything in Free | Everything in Free + partner/client context pack (later) |
 | **Decoys** | Up to 3 decoys | Up to 10 decoys | Up to 25 decoys | Per-client allocation with volume tiers |
 | **Providers** | AWS decoy keys | AWS decoy keys | AWS + Microsoft 365/Entra ID + Google Workspace (when built) | Same as Business per client |

@@ -46,7 +46,7 @@ export const messages = {
       "Send alerts to the channels your team already watches, with webhook URLs stored encrypted at rest.",
     "landing.feature4Title": "A practical security checklist",
     "landing.feature4Desc":
-      "Work through the basics for accounts, devices, backups, email, access, cloud, incidents and websites. Track progress and keep short notes in Dutch or English.",
+      "Work through the basics for assets, accounts, devices, backups, email, people, access, cloud, incidents and websites. Track progress and keep short notes in Dutch or English.",
     "landing.stepsTitle": "How it works",
     "landing.step1Title": "Create a decoy",
     "landing.step1Desc": "Give it a name and note where you plan to plant it.",
@@ -420,6 +420,35 @@ export const messages = {
       "Systems exposed directly to the internet are found and attacked quickly.",
     "checklist.item.network-firewall.how":
       "Keep a firewall between your office network and the internet, require MFA for remote access or VPN, and keep routers, firewalls and VPN software updated.",
+    "checklist.item.devices-release-age.title":
+      "Set a release-age cooldown for developer tools",
+    "checklist.item.devices-release-age.why":
+      "A brand-new release can be compromised or broken; a short waiting window gives the community time to catch it.",
+    "checklist.item.devices-release-age.how":
+      "Agree a release-age window (for example 3–7 days) for package managers, dependency bots, container images and developer tools where supported. Keep OS, browser and security updates on their normal quick schedule, and document how urgent security fixes bypass the wait.",
+    "checklist.item.devices-auto-upgrades.title":
+      "Disable automatic upgrades that bypass your update policy",
+    "checklist.item.devices-auto-upgrades.why":
+      "Auto-updating developer tools can install a new version before your release-age check or review.",
+    "checklist.item.devices-auto-upgrades.how":
+      "Turn off automatic upgrades for developer apps, IDE extensions, package managers and container tooling where needed so updates follow the policy. Leave operating system and browser security updates automatic.",
+    "checklist.item.devices-checksums.title": "Verify checksums and pin dependencies",
+    "checklist.item.devices-checksums.why":
+      "Checksums, signatures and pinned hashes catch tampered downloads and unreviewed CI dependencies.",
+    "checklist.item.devices-checksums.how":
+      "Verify SHA-256 checksums or vendor signatures for installers and binaries, pin GitHub Actions to commit SHAs, use container digests, and check that your package lockfile is committed.",
+    "checklist.item.devices-laptop-decoys.title":
+      "Plant decoy keys on laptops and in developer configs",
+    "checklist.item.devices-laptop-decoys.why":
+      "Attackers who get onto a laptop often search developer folders and cloud config files for credentials.",
+    "checklist.item.devices-laptop-decoys.how":
+      "Add a Honingbee decoy AWS key as a separate local profile (for example in ~/.aws/credentials and ~/.aws/config) or in a decoy .env/config file, keep it clearly separate from real profiles, and confirm that using it creates Activity (for example `aws sts get-caller-identity --profile decoy-local`). Honingbee detects AWS CloudTrail management API calls with the key, not local file access or S3 object/data-plane calls.",
+    "checklist.item.devices-github-decoys.title":
+      "Use decoy keys in GitHub environments and repositories",
+    "checklist.item.devices-github-decoys.why":
+      "A stolen repository or CI environment can expose deployment secrets; a decoy reveals that misuse.",
+    "checklist.item.devices-github-decoys.how":
+      "Create a protected GitHub Environment (for example for decoys) with a Honingbee decoy AWS key as environment secrets or in a private-repo decoy .env. Restrict access, document that it is a decoy, rotate it after exposure, and avoid committing decoy keys to public repos because secret scanning or push protection may block or flag them. Honingbee detects AWS CloudTrail management API calls with the key; data-plane-only usage is not covered by the current trail.",
     "checklist.section.backups.title": "Backups",
     "checklist.section.backups.desc":
       "Make sure you can get your data back after ransomware, theft or a mistake.",
@@ -764,7 +793,7 @@ export const messages = {
       "Stuur meldingen naar de kanalen waar je team al kijkt, met webhook-URL's versleuteld opgeslagen.",
     "landing.feature4Title": "Een praktische beveiligingschecklist",
     "landing.feature4Desc":
-      "Werk de basis door voor accounts, apparaten, back-ups, e-mail, toegang, cloud, incidenten en websites. Houd voortgang bij en bewaar korte notities in het Nederlands of Engels.",
+      "Werk de basis door voor assets, accounts, apparaten, back-ups, e-mail, mensen, toegang, cloud, incidenten en websites. Houd voortgang bij en bewaar korte notities in het Nederlands of Engels.",
     "landing.stepsTitle": "Hoe het werkt",
     "landing.step1Title": "Maak een decoy",
     "landing.step1Desc": "Geef het een naam en noteer waar je het gaat plaatsen.",
@@ -1145,6 +1174,35 @@ export const messages = {
       "Systemen die direct openstaan op internet worden snel gevonden en aangevallen.",
     "checklist.item.network-firewall.how":
       "Houd een firewall tussen je kantoornetwerk en internet, eis MFA voor toegang op afstand of VPN en houd routers, firewalls en VPN-software bijgewerkt.",
+    "checklist.item.devices-release-age.title":
+      "Stel een release-age-cooldown in voor developer-tools",
+    "checklist.item.devices-release-age.why":
+      "Een gloednieuwe release kan gecompromitteerd of kapot zijn; een korte wachttijd geeft de community tijd om dat te zien.",
+    "checklist.item.devices-release-age.how":
+      "Spreek een release-age-venster af (bijvoorbeeld 3–7 dagen) voor pakketbeheerders, dependencybots, containerimages en developer-tools waar dat wordt ondersteund. Houd OS-, browser- en beveiligingsupdates op hun normale snelle schema en leg vast hoe dringende beveiligingsfixes de wachttijd overslaan.",
+    "checklist.item.devices-auto-upgrades.title":
+      "Schakel automatische upgrades uit die je updatebeleid omzeilen",
+    "checklist.item.devices-auto-upgrades.why":
+      "Automatisch bijwerkende developer-tools kunnen een nieuwe versie installeren voordat je release-age-controle of review heeft plaatsgevonden.",
+    "checklist.item.devices-auto-upgrades.how":
+      "Schakel automatische upgrades uit voor developer-apps, IDE-extensies, pakketbeheerders en containertools waar nodig, zodat updates je beleid volgen. Laat beveiligingsupdates van besturingssystemen en browsers automatisch staan.",
+    "checklist.item.devices-checksums.title": "Controleer checksums en pin dependencies",
+    "checklist.item.devices-checksums.why":
+      "Checksums, handtekeningen en gepinde hashes vangen gemanipuleerde downloads en niet-beoordeelde CI-dependencies.",
+    "checklist.item.devices-checksums.how":
+      "Controleer SHA-256-checksums of leveranciershandtekeningen voor installers en binaries, pin GitHub Actions op commit-SHA's, gebruik containerdigests en controleer dat je lockfile in de repository staat.",
+    "checklist.item.devices-laptop-decoys.title":
+      "Plaats decoy-sleutels op laptops en in developerconfiguraties",
+    "checklist.item.devices-laptop-decoys.why":
+      "Aanvallers die toegang krijgen tot een laptop zoeken vaak in developer-mappen en cloudconfiguraties naar inloggegevens.",
+    "checklist.item.devices-laptop-decoys.how":
+      "Voeg een Honingbee-decoy-AWS-sleutel toe als apart lokaal profiel (bijvoorbeeld in ~/.aws/credentials en ~/.aws/config) of in een decoy-.env/configbestand, houd deze duidelijk gescheiden van echte profielen en controleer dat gebruik Activity oplevert (bijvoorbeeld `aws sts get-caller-identity --profile decoy-local`). Honingbee detecteert AWS CloudTrail-management-API-calls met de sleutel, niet lokale bestandstoegang of S3-object-/dataplane-calls.",
+    "checklist.item.devices-github-decoys.title":
+      "Gebruik decoy-sleutels in GitHub-omgevingen en repositories",
+    "checklist.item.devices-github-decoys.why":
+      "Een gestolen repository of CI-omgeving kan deploymentgeheimen blootleggen; een decoy maakt misbruik zichtbaar.",
+    "checklist.item.devices-github-decoys.how":
+      "Maak een beschermde GitHub Environment (bijvoorbeeld voor decoys) met een Honingbee-decoy-AWS-sleutel als environment secret of in een decoy-.env in een privé-repository. Beperk de toegang, noteer dat het een decoy is, vervang hem na blootstelling en vermijd decoy-sleutels in openbare repositories omdat secret scanning of push protection ze kan blokkeren of markeren. Honingbee detecteert AWS CloudTrail-management-API-calls met de sleutel; alleen dataplane-gebruik wordt niet gedekt door de huidige trail.",
     "checklist.section.backups.title": "Back-ups",
     "checklist.section.backups.desc":
       "Zorg dat je je gegevens terug kunt halen na ransomware, diefstal of een vergissing.",
