@@ -82,6 +82,18 @@ If the platform tenant cannot expose the required log stream at acceptable cost,
   Enforce provider entitlement server-side, not only in the UI.
 - **Existing features:** investigation grouping, notifications, retention, audit logging, activity pagination/detail, and plan limits should work unchanged once normalized events are ingested. Update service label and provider display helpers.
 
+### Terraform / infrastructure as code
+
+The existing `infra/terraform` directory covers AWS and Stripe only; there is no Azure/Entra stack yet. When implementing, add an `entra-platform` stack (and include its README/setup notes) using the `azuread` and `azurerm` providers for the static platform resources:
+
+- provisioning and log-reader app registrations with least-privilege Graph application permissions and admin consent (verify provider support/consent flow in the spike);
+- Azure Storage account/container/lifecycle policy for diagnostic log archive (or Event Hub namespace/authorization rules if the streaming path is chosen);
+- Entra diagnostic settings export for the required sign-in categories (verify Terraform provider coverage; if unsupported, document the portal/CLI prerequisite);
+- RBAC assignment for the log-reader worker identity to read the archive/storage or Event Hub;
+- outputs for tenant ID, client IDs, storage/Event Hub identifiers, and registration metadata for `provider_accounts`.
+
+Do **not** manage per-decoy app registrations or their client secrets in Terraform — those are dynamic runtime resources owned by the Entra credential service, just as honeytoken IAM users/access keys are not Terraform-managed. Keep platform client secrets out of tfvars/committed files and prefer manual/secret-store injection (as with the AWS platform access key and Stripe runtime key); if a Terraform-managed secret is unavoidable, accept and document that it is stored in Terraform state.
+
 ## Security and isolation requirements
 
 - Platform Entra tenant is dedicated to decoys and contains no customer data, users, mailboxes, or production workloads.
@@ -107,6 +119,30 @@ If the platform tenant cannot expose the required log stream at acceptable cost,
 - Ingestion/investigation tests: one active case per Entra credential, notifications link `investigation_id`, outcome does not affect severity/confidence, cross-tenant detail returns 404, retention cleanup applies.
 - UI tests: provider-specific credential reveal/copy, plan upgrade gate, activity detail/pagination for Entra events.
 - Security review before implementation; no live tenant credentials in tests or CI.
+
+## Costs, licensing, and quotas (to validate in the spike)
+
+### Licensing and platform cost
+
+- **Dedicated platform Entra tenant:** creating a new workforce tenant requires a paid Azure subscription/pay-as-you-go account (free/trial accounts cannot create additional tenants). The tenant itself has no base fee; the Free tier is included with Azure/Microsoft 365.
+- **Two viable ingestion paths with different licensing costs:**
+  - **Graph API path:** Free tenants show sign-in logs in the admin center (7-day retention), but Microsoft Graph reporting APIs to download sign-in logs require an Entra ID P1 or P2 license in the tenant (documented `Needs premium license` error). P1 gives 30-day sign-in log retention and lists around US$6/user/month; budget at least one P1 seat and confirm in the spike whether one seat satisfies app-only Graph reads. P2/Identity Protection is not needed for v1. If the Honingbee operator already has Microsoft 365 Business Premium/E3 seats, P1 is included, but the decoy tenant should remain separate from the corporate tenant.
+  - **Diagnostic settings archive/stream path:** Entra diagnostic settings can archive sign-in logs to an Azure Storage account (or stream to Event Hub/Log Analytics); Microsoft documents sign-in logs as available on Entra ID Free and the diagnostic-settings prerequisites do not list P1/P2. This may allow a near-free setup (Free tenant + Azure Storage archive + existing worker polling blobs, with storage/lifecycle costs of roughly cents/GB/month). The spike must verify that service-principal sign-in logs (including failed client-secret attempts) can be configured/exported on a Free tenant; Event Hub adds a namespace/throughput-unit charge (roughly US$20/month+ for one Standard TU before event charges), while Log Analytics/Sentinel is materially more expensive.
+- **No per-decoy or per-customer license:** app registrations and client secrets are included in the Entra tenant; customers do not need Microsoft 365 licenses or admin consent for this platform-tenant design.
+- **Runtime compute:** polling Graph or Azure Storage adds no new compute if it runs in the existing worker; costs are negligible network/compute on the current VPS. Graph API calls themselves have no per-call fee (subject to throttling).
+- **Optional custom domain:** not required; default `<name>.onmicrosoft.com` is free. A custom domain for realism is ~€10/year plus DNS.
+
+Expected v1 platform run-rate: roughly **€0–1/month** for the Free-tenant + Azure Storage archive path if the spike confirms it; roughly **€6–10/month** for one Entra P1 seat + Graph polling; add ~**€20–30/month+** only if Event Hub streaming is required.
+
+### Entra tenant and API limits
+
+- **Directory object quota:** new tenants have a temporary quota of **600 directory objects for the first 2 days**; after that the default is **50,000 objects without a verified domain** or **300,000 objects with a verified domain**. Users, groups, applications, service principals, and soft-deleted objects all count (deleted objects that are no longer restorable count at one-quarter for 30 days). A decoy app registration normally creates an application object plus a service principal, so budget ~2 objects per decoy plus headroom for provisioning/log-reader apps and deletions: the raw ceiling is roughly 25,000 decoys on a 50k tenant and 150,000 on a 300k verified-domain tenant, but set provider-account `capacityLimit` well below that (for example 5,000 per unverified tenant or 25,000–50,000 with a verified domain) and monitor directory object usage.
+- **Non-admin user creation cap:** a non-admin user can create at most 250 Entra resources; Microsoft documents a custom role to remove the app-registration cap. Verify whether the app-only provisioning identity is subject to this cap; otherwise use the least-privilege application-management role/compatible permission and separate log-reader app.
+- **Tenant/user quotas:** a user can belong to at most 500 tenants and create at most 200 tenants; a tenant can have at most 300 license-based subscriptions and 5,000 managed domains. These matter only if we shard across many platform tenants.
+- **App/secret limits:** one app registration per credential generation; app owner max 100; client secret lifetime is capped by Entra (plan for ≤2 years and rotation). Deleted apps stay soft-deleted/restorable for 30 days and count toward quota.
+- **Graph throttling for identity/access reports:** **5 requests per 10 seconds per app per tenant** (and 122 requests/10s per app across all tenants), with dynamic 429s possible under load; sign-in list pages max 1,000 records. A single platform tenant/polling app shares that 5-per-10s bucket, which is ample at 1–2 minute polling with filtered time windows, but high-volume cases may need backoff, multiple platform tenants, or the Event Hub/Storage route.
+- **Log retention:** sign-in logs are available for **7 days on Free** and **30 days on P1/P2**; Graph only returns events still inside that window. The worker must poll continuously with a durable cursor/checkpoint and alert on lag; an outage longer than retention loses events unless archived.
+- **Service-principal log availability:** Entra documents service-principal sign-ins (client-secret OAuth flows) as a sign-in log type, but the Graph v1.0 `signIn` resource documentation lists interactive/federated sign-ins while service-principal filtering is shown on the beta endpoint (`signInEventTypes/any(t: t eq 'servicePrincipal')`). The spike must confirm which endpoint/log category returns failed client-secret attempts and whether beta or diagnostic archive is required before committing to the poller design.
 
 ## Open questions
 
