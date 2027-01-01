@@ -261,6 +261,12 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(page.getByText("Admin", { exact: true })).toHaveCount(0);
 
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Open dashboard" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Open dashboard" }).first().click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   await expect(

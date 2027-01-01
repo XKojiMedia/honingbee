@@ -27,6 +27,7 @@ export const messages = {
     "app.createOrg": "Create organization",
     "app.language": "Language",
     "landing.nav.signIn": "Sign in",
+    "landing.openDashboard": "Open dashboard",
     "landing.eyebrow": "AWS decoy keys and security checklist",
     "landing.heroDesc":
       "Plant realistic AWS decoy keys where attackers look and work through a practical security checklist. When a key is used, see it fast and get notified where your team works.",
@@ -812,6 +813,7 @@ export const messages = {
     "app.createOrg": "Organisatie aanmaken",
     "app.language": "Taal",
     "landing.nav.signIn": "Inloggen",
+    "landing.openDashboard": "Dashboard openen",
     "landing.eyebrow": "AWS-decoy-sleutels en beveiligingschecklist",
     "landing.heroDesc":
       "Plaats geloofwaardige AWS-decoy-sleutels waar aanvallers kijken en werk een praktische beveiligingschecklist door. Zodra iemand een sleutel gebruikt, zie je het snel en krijg je een melding waar je team werkt.",

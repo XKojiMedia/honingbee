@@ -4,9 +4,13 @@ import { PublicFooter } from "./PublicFooter";
 import { PublicHeader } from "./PublicHeader";
 import { useI18n } from "../i18n";
 import { AppLink } from "../lib/navigation";
+import { useSignedIn } from "../lib/use-signed-in";
 
 export function LandingPage() {
   const { t } = useI18n();
+  const signedIn = useSignedIn();
+  const actionHref = signedIn ? "/dashboard" : "/auth/sign-in";
+  const actionLabel = signedIn ? t("landing.openDashboard") : t("landing.ctaPrimary");
   const features = [
     { icon: KeyRound, title: t("landing.feature1Title"), desc: t("landing.feature1Desc") },
     { icon: Activity, title: t("landing.feature2Title"), desc: t("landing.feature2Desc") },
@@ -36,7 +40,7 @@ export function LandingPage() {
             <p className="landing-hero-desc">{t("landing.heroDesc")}</p>
             <div className="landing-cta-row">
               <Button asChild>
-                <AppLink href="/auth/sign-in">{t("landing.ctaPrimary")}</AppLink>
+                <AppLink href={actionHref}>{actionLabel}</AppLink>
               </Button>
               <Button asChild variant="outline">
                 <a href="#how-it-works">{t("landing.ctaSecondary")}</a>
@@ -113,7 +117,9 @@ export function LandingPage() {
                 ))}
               </ul>
               <Button asChild className="mt-4 w-full">
-                <AppLink href="/auth/sign-in">{t("landing.planFreeCta")}</AppLink>
+                <AppLink href={actionHref}>
+                  {signedIn ? t("landing.openDashboard") : t("landing.planFreeCta")}
+                </AppLink>
               </Button>
             </article>
             <article className="landing-feature-card flex flex-col">
@@ -138,7 +144,9 @@ export function LandingPage() {
                 ))}
               </ul>
               <Button asChild className="mt-4 w-full">
-                <AppLink href="/auth/sign-in">{t("landing.planEssentialCta")}</AppLink>
+                <AppLink href={actionHref}>
+                  {signedIn ? t("landing.openDashboard") : t("landing.planEssentialCta")}
+                </AppLink>
               </Button>
             </article>
             <article className="landing-feature-card flex flex-col">
@@ -209,9 +217,9 @@ export function LandingPage() {
             <p>{t("landing.bottomDesc")}</p>
           </div>
           <Button asChild>
-            <AppLink href="/auth/sign-in">
+            <AppLink href={actionHref}>
               <Check className="size-4" />
-              {t("landing.bottomCta")}
+              {signedIn ? t("landing.openDashboard") : t("landing.bottomCta")}
             </AppLink>
           </Button>
         </section>
