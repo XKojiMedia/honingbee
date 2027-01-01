@@ -1,5 +1,15 @@
 import { useEffect, useState } from "react";
-import { BellRing, CreditCard, Download, ExternalLink, History, KeyRound, Mail } from "lucide-react";
+import {
+  BellRing,
+  Check,
+  CreditCard,
+  Download,
+  ExternalLink,
+  History,
+  KeyRound,
+  Mail,
+  Sparkles,
+} from "lucide-react";
 import { api, type TenantPlan } from "../api";
 import { localeTag, useI18n, type MessageKey } from "../i18n";
 import { Badge } from "@/components/ui/badge";
@@ -146,6 +156,9 @@ export function PlanPanel({ organizationId }: { organizationId: string }) {
   }
 
   const planNameKey = plan ? (`plan.${plan.planCode}.name` as MessageKey) : null;
+  const yearlySavingsCents = plan
+    ? plan.pricing.monthlyAmountCents * 12 - plan.pricing.yearlyAmountCents
+    : 0;
 
   return (
     <Card>
@@ -257,49 +270,103 @@ export function PlanPanel({ organizationId }: { organizationId: string }) {
 
             <div className="column">
               {plan.planCode === "free" ? (
-                <div className="rounded-xl border border-[#e8c26a] bg-[var(--hb-wax)]/50 p-4">
-                  <h3 className="font-heading text-base font-semibold">
-                    {t("plan.upgradeTitle")}
-                  </h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {t("plan.upgradeDesc")}
-                  </p>
-                  <p className="mt-3 text-sm font-medium">
-                    {t("plan.priceMonthly", {
-                      price: formatPrice(
-                        plan.pricing.monthlyAmountCents,
-                        plan.pricing.currency,
-                        locale,
-                      ),
-                    })}{" "}
-                    ·{" "}
-                    {t("plan.priceYearly", {
-                      price: formatPrice(
-                        plan.pricing.yearlyAmountCents,
-                        plan.pricing.currency,
-                        locale,
-                      ),
-                    })}
-                  </p>
+                <div className="upgrade-card">
+                  <div className="upgrade-card-glow" aria-hidden="true" />
+                  <div className="relative flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <span className="upgrade-kicker">
+                        <Sparkles className="size-3.5" />
+                        {t("plan.upgradeKicker")}
+                      </span>
+                      <h3 className="mt-2 font-heading text-xl font-semibold">
+                        {t("plan.upgradeTitle")}
+                      </h3>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {t("plan.upgradeDesc")}
+                      </p>
+                    </div>
+                    <Badge className="shrink-0 border-transparent bg-[var(--hb-text)] text-white">
+                      {t("plan.upgradeBadge")}
+                    </Badge>
+                  </div>
+
+                  <ul className="upgrade-benefits">
+                    <li className="upgrade-benefit-highlight">
+                      <Check className="size-4 shrink-0 text-[var(--hb-success)]" />
+                      <span>
+                        <strong>
+                          {t("plan.upgradeDecoyBenefit", {
+                            from: plan.limits.decoys,
+                          })}
+                        </strong>
+                      </span>
+                    </li>
+                    <li>
+                      <Check className="size-4 shrink-0 text-[var(--hb-success)]" />
+                      <span>{t("plan.upgradeChannelsBenefit")}</span>
+                    </li>
+                    <li>
+                      <Check className="size-4 shrink-0 text-[var(--hb-success)]" />
+                      <span>{t("plan.upgradeHistoryBenefit")}</span>
+                    </li>
+                    <li>
+                      <Check className="size-4 shrink-0 text-[var(--hb-success)]" />
+                      <span>{t("plan.upgradeExportBenefit")}</span>
+                    </li>
+                  </ul>
+
+                  <div className="upgrade-price-block">
+                    <p className="text-lg font-semibold">
+                      {t("plan.priceMonthly", {
+                        price: formatPrice(
+                          plan.pricing.monthlyAmountCents,
+                          plan.pricing.currency,
+                          locale,
+                        ),
+                      })}
+                      <span className="mx-1.5 text-muted-foreground">·</span>
+                      <span className="font-normal text-muted-foreground">
+                        {t("plan.priceYearly", {
+                          price: formatPrice(
+                            plan.pricing.yearlyAmountCents,
+                            plan.pricing.currency,
+                            locale,
+                          ),
+                        })}
+                      </span>
+                    </p>
+                    {yearlySavingsCents > 0 && (
+                      <p className="mt-1 text-xs font-medium text-[var(--hb-success)]">
+                        {t("plan.upgradeYearlySavings", {
+                          amount: formatPrice(
+                            yearlySavingsCents,
+                            plan.pricing.currency,
+                            locale,
+                          ),
+                        })}
+                      </p>
+                    )}
+                  </div>
+
                   {plan.canManageBilling ? (
                     plan.billingAvailable ? (
                       <div className="mt-4 flex flex-wrap gap-2">
                         <Button
                           type="button"
                           disabled={busy !== null}
-                          onClick={() => void startCheckout("monthly")}
+                          onClick={() => void startCheckout("yearly")}
                         >
-                          {busy === "monthly" ? <Spinner /> : <CreditCard />}
-                          {t("plan.upgradeMonthly")}
+                          {busy === "yearly" ? <Spinner /> : <CreditCard />}
+                          {t("plan.upgradeYearly")}
                         </Button>
                         <Button
                           type="button"
                           variant="outline"
                           disabled={busy !== null}
-                          onClick={() => void startCheckout("yearly")}
+                          onClick={() => void startCheckout("monthly")}
                         >
-                          {busy === "yearly" ? <Spinner /> : <CreditCard />}
-                          {t("plan.upgradeYearly")}
+                          {busy === "monthly" ? <Spinner /> : <CreditCard />}
+                          {t("plan.upgradeMonthly")}
                         </Button>
                       </div>
                     ) : (

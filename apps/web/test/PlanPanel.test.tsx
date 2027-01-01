@@ -65,6 +65,8 @@ describe("PlanPanel", () => {
       expect(screen.getByText("1 of 1 notification channels")).toBeTruthy();
       expect(screen.getByText("7 days of activity history")).toBeTruthy();
       expect(screen.getByText("Not included")).toBeTruthy();
+      expect(screen.getByText("10 decoys (up from 3)")).toBeTruthy();
+      expect(screen.getByText("Save €78 with yearly billing")).toBeTruthy();
       expect(screen.getByText(/€39 \/ month/)).toBeTruthy();
       expect(screen.getByText(/€390 \/ year/)).toBeTruthy();
       expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toContain(

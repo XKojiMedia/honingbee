@@ -685,6 +685,84 @@ body {
   text-decoration: underline;
 }
 
+.upgrade-card {
+  position: relative;
+  overflow: hidden;
+  padding: 1.25rem;
+  border-radius: 16px;
+  border: 1px solid #e8c26a;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 184, 28, 0.45), transparent 16rem),
+    radial-gradient(circle at 0% 100%, rgba(191, 215, 255, 0.4), transparent 14rem),
+    linear-gradient(135deg, #fffaf0, #fff0c2);
+  box-shadow: 0 14px 32px -22px rgba(154, 91, 0, 0.45);
+}
+
+.upgrade-card-glow {
+  position: absolute;
+  right: -15%;
+  bottom: -55%;
+  width: 15rem;
+  height: 15rem;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 184, 28, 0.35), transparent 65%);
+  pointer-events: none;
+}
+
+.upgrade-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid #e8c26a;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--hb-link);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.upgrade-benefits {
+  position: relative;
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.upgrade-benefits li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.58);
+  font-size: 0.88rem;
+}
+
+.upgrade-benefits .upgrade-benefit-highlight {
+  border: 1px solid #e8c26a;
+  background: rgba(255, 255, 255, 0.86);
+}
+
+.upgrade-price-block {
+  position: relative;
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed #d9b866;
+}
+
+.upgrade-price-block p {
+  margin: 0;
+}
+
+.upgrade-card .upgrade-benefits li {
+  margin: 0;
+}
+
 @media (max-width: 860px) {
   .landing-hero {
     grid-template-columns: 1fr;
