@@ -11,6 +11,7 @@ const { apiMock, setActiveOrganization } = vi.hoisted(() => ({
     listHoneytokens: vi.fn(),
     listCredentials: vi.fn(),
     listEvents: vi.fn(),
+    getChecklist: vi.fn(),
   },
   setActiveOrganization: vi.fn(),
 }));
@@ -66,6 +67,7 @@ describe("workspace app shell", () => {
     apiMock.listHoneytokens.mockReset().mockResolvedValue([]);
     apiMock.listCredentials.mockReset().mockResolvedValue([]);
     apiMock.listEvents.mockReset().mockResolvedValue([]);
+    apiMock.getChecklist.mockReset().mockResolvedValue({ canManage: true, sections: [] });
   });
 
   it("switches between honeytokens and detection events for the active organization", async () => {

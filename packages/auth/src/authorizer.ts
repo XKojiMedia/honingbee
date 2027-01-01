@@ -3,6 +3,7 @@ import type { Database } from "@honingbee/database";
 import {
   ForbiddenError,
   NotFoundError,
+  type ChecklistAction,
   type CredentialAction,
   type HoneytokenAction,
   type NotificationAction,
@@ -55,10 +56,23 @@ export class BetterAuthOrganizationAuthorizer implements OrganizationAuthorizer 
     );
   }
 
+  async assertChecklistPermission(input: {
+    userId: string;
+    organizationId: string;
+    action: ChecklistAction;
+  }): Promise<void> {
+    await this.assertPermission(
+      input.userId,
+      input.organizationId,
+      "checklist",
+      input.action,
+    );
+  }
+
   private async assertPermission(
     userId: string,
     organizationId: string,
-    resource: "honeytoken" | "credential" | "notification",
+    resource: "honeytoken" | "credential" | "notification" | "checklist",
     action: string,
   ): Promise<void> {
     const member = await this.db
@@ -86,7 +100,10 @@ export class BetterAuthOrganizationAuthorizer implements OrganizationAuthorizer 
       if (resource === "credential") {
         return role.authorize({ credential: [action as CredentialAction] }).success === true;
       }
-      return role.authorize({ notification: [action as NotificationAction] }).success === true;
+      if (resource === "notification") {
+        return role.authorize({ notification: [action as NotificationAction] }).success === true;
+      }
+      return role.authorize({ checklist: [action as ChecklistAction] }).success === true;
     });
 
     if (!allowed) {

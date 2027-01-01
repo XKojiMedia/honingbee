@@ -18,6 +18,7 @@ import { CreateOrganizationDialog } from "./components/auth/organization/create-
 import { Settings } from "./components/auth/settings/settings";
 import { UserButton } from "./components/auth/user/user-button";
 import { EventsPanel } from "./components/EventsPanel";
+import { ChecklistPanel } from "./components/ChecklistPanel";
 import { errorMessage, ErrorBanner, LoadingBlock } from "./components/Common";
 import { HoneytokensPage } from "./components/HoneytokensPage";
 import { LandingPage } from "./components/LandingPage";
@@ -253,9 +254,9 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [adminLoading, setAdminLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
-  const [workspaceTab, setWorkspaceTab] = useState<"honeytokens" | "events" | "notifications">(
-    "honeytokens",
-  );
+  const [workspaceTab, setWorkspaceTab] = useState<
+    "honeytokens" | "events" | "notifications" | "checklist"
+  >("honeytokens");
   const [showCreateOrg, setShowCreateOrg] = useState(false);
   const autoSelectedOrgRef = useRef<string | null>(null);
 
@@ -406,14 +407,17 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
             <Tabs
               value={workspaceTab}
               onValueChange={(value) =>
-                setWorkspaceTab(value as "honeytokens" | "events" | "notifications")
+                setWorkspaceTab(
+                  value as "honeytokens" | "events" | "notifications" | "checklist",
+                )
               }
               className="gap-4"
             >
-              <TabsList>
+              <TabsList className="print-hide">
                 <TabsTrigger value="honeytokens">{t("app.tab.decoys")}</TabsTrigger>
                 <TabsTrigger value="events">{t("app.tab.activity")}</TabsTrigger>
                 <TabsTrigger value="notifications">{t("app.tab.notifications")}</TabsTrigger>
+                <TabsTrigger value="checklist">{t("app.tab.checklist")}</TabsTrigger>
               </TabsList>
               <TabsContent value="honeytokens" className="mt-0">
                 <HoneytokensPage key={activeOrg.id} organizationId={activeOrg.id} />
@@ -424,6 +428,12 @@ function SignedInApp({ route, pathname }: { route: Route; pathname: string }) {
               <TabsContent value="notifications" className="mt-0">
                 <NotificationsPanel
                   key={`notifications-${activeOrg.id}`}
+                  organizationId={activeOrg.id}
+                />
+              </TabsContent>
+              <TabsContent value="checklist" className="mt-0">
+                <ChecklistPanel
+                  key={`checklist-${activeOrg.id}`}
                   organizationId={activeOrg.id}
                 />
               </TabsContent>

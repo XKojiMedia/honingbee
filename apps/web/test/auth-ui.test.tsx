@@ -46,7 +46,7 @@ describe("Better Auth UI auth routes", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /Continue with Google/ })).toBeTruthy(),
     );
-    expect(screen.getByText("Catch stolen cloud keys early.")).toBeTruthy();
+    expect(screen.getByText("Practical security for small businesses.")).toBeTruthy();
     expect(screen.queryByLabelText("Password", { exact: true })).toBeNull();
 
     window.history.pushState({}, "", "/auth/sign-up");

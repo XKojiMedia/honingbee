@@ -49,13 +49,21 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
 
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Catch stolen cloud keys early.", level: 1 }),
+    page.getByRole("heading", {
+      name: "Practical security for small businesses.",
+      level: 1,
+    }),
   ).toBeVisible();
-  await expect(page.getByText("Everything you need to catch a leaked key")).toBeVisible();
+  await expect(
+    page.getByText("Everything you need to cover the security basics"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "A practical security checklist" }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Get started with Google" }).click();
   await expect(page).toHaveURL(/\/auth\/sign-in$/);
   await expect(page.getByRole("button", { name: /Continue with Google/ })).toBeVisible();
-  await expect(page.getByText("Catch stolen cloud keys early.")).toBeVisible();
+  await expect(page.getByText("Practical security for small businesses.")).toBeVisible();
 
   // E2E API runs with test-only email/password enabled so the smoke test can
   // create a session without a real Google OAuth flow; the web UI remains Google-only.
@@ -118,6 +126,30 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
     .fill("https://hooks.slack.com/services/T000/B000/XXXX");
   await page.getByRole("button", { name: "Add channel" }).click();
   await expect(page.getByText("E2E Slack alerts")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Checklist" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Security checklist", level: 2 }),
+  ).toBeVisible();
+  await expect(page.getByText("Accounts and sign-in")).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Status: Turn on MFA for email and admin accounts" })
+    .click();
+  await page.getByRole("option", { name: "Done" }).click();
+  await expect(page.getByText("1 of 31 handled")).toBeVisible();
+  const checklistNote = page.getByLabel(
+    "Note or evidence for Turn on MFA for email and admin accounts",
+  );
+  await checklistNote.fill("Enabled in E2E");
+  await page
+    .getByRole("button", { name: "Save note for Turn on MFA for email and admin accounts" })
+    .click();
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("tab", { name: "Checklist" }).click();
+  await expect(page.getByText("1 of 31 handled")).toBeVisible();
+  await expect(
+    page.getByLabel("Note or evidence for Turn on MFA for email and admin accounts"),
+  ).toHaveValue("Enabled in E2E");
 
   await page.goto("/settings/account");
   await expect(page.getByText("User profile")).toBeVisible();

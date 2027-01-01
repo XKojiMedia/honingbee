@@ -178,6 +178,17 @@ export interface NotificationsTable {
   updated_at: Generated<Date>;
 }
 
+export interface SecurityChecklistItemsTable {
+  id: Generated<string>;
+  organization_id: string;
+  item_id: string;
+  status: Generated<"todo" | "in_progress" | "done" | "not_applicable">;
+  note: string | null;
+  updated_by_user_id: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
 export interface AuditLogsTable {
   id: Generated<string>;
   organization_id: string | null;
@@ -244,6 +255,7 @@ export interface Database {
   notification_channels: NotificationChannelsTable;
   notification_channel_components: NotificationChannelComponentsTable;
   notifications: NotificationsTable;
+  security_checklist_items: SecurityChecklistItemsTable;
   audit_logs: AuditLogsTable;
   user: BetterAuthUserTable;
   organization: BetterAuthOrganizationsTable;

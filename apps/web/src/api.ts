@@ -198,6 +198,25 @@ export interface NotificationDelivery {
   updated_at: string;
 }
 
+export type ChecklistStatus = "todo" | "in_progress" | "done" | "not_applicable";
+
+export interface SecurityChecklistItem {
+  item_id: string;
+  status: ChecklistStatus;
+  note: string | null;
+  updated_at: string | null;
+}
+
+export interface SecurityChecklistSection {
+  id: string;
+  items: SecurityChecklistItem[];
+}
+
+export interface SecurityChecklist {
+  canManage: boolean;
+  sections: SecurityChecklistSection[];
+}
+
 export interface CreateHoneytokenInput {
   name: string;
   description?: string | null;
@@ -286,6 +305,19 @@ export const api = {
 
   listEvents: (organizationId: string) =>
     request<SecurityEvent[]>("/api/events", { organizationId }),
+
+  getChecklist: (organizationId: string) =>
+    request<SecurityChecklist>("/api/checklist", { organizationId }),
+  updateChecklistItem: (
+    organizationId: string,
+    itemId: string,
+    patch: { status?: ChecklistStatus; note?: string | null },
+  ) =>
+    request<SecurityChecklistItem>(`/api/checklist/${encodeURIComponent(itemId)}`, {
+      method: "PATCH",
+      body: patch,
+      organizationId,
+    }),
 
   listNotificationProviders: (organizationId: string) =>
     request<NotificationProviderInfo[]>("/api/notifications/providers", { organizationId }),

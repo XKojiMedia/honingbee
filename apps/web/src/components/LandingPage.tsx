@@ -1,4 +1,4 @@
-import { Activity, BellRing, Check, KeyRound, ShieldCheck } from "lucide-react";
+import { Activity, BellRing, Check, ClipboardCheck, KeyRound, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useI18n } from "../i18n";
@@ -10,11 +10,17 @@ export function LandingPage() {
     { icon: KeyRound, title: t("landing.feature1Title"), desc: t("landing.feature1Desc") },
     { icon: Activity, title: t("landing.feature2Title"), desc: t("landing.feature2Desc") },
     { icon: BellRing, title: t("landing.feature3Title"), desc: t("landing.feature3Desc") },
+    {
+      icon: ClipboardCheck,
+      title: t("landing.feature4Title"),
+      desc: t("landing.feature4Desc"),
+    },
   ];
   const steps = [
     { title: t("landing.step1Title"), desc: t("landing.step1Desc") },
     { title: t("landing.step2Title"), desc: t("landing.step2Desc") },
     { title: t("landing.step3Title"), desc: t("landing.step3Desc") },
+    { title: t("landing.step4Title"), desc: t("landing.step4Desc") },
   ];
 
   return (

@@ -1,6 +1,7 @@
 export type HoneytokenAction = "create" | "read" | "update";
 export type CredentialAction = "create" | "read" | "reveal" | "revoke" | "rotate";
 export type NotificationAction = "read" | "manage";
+export type ChecklistAction = "read" | "manage";
 
 export interface TenantActor {
   userId: string;
@@ -35,6 +36,11 @@ export interface OrganizationAuthorizer {
     userId: string;
     organizationId: string;
     action: NotificationAction;
+  }): Promise<void>;
+  assertChecklistPermission(input: {
+    userId: string;
+    organizationId: string;
+    action: ChecklistAction;
   }): Promise<void>;
 }
 

@@ -51,9 +51,15 @@ describe("localization", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Catch stolen cloud keys early.", level: 1 }),
+      await screen.findByRole("heading", {
+        name: "Practical security for small businesses.",
+        level: 1,
+      }),
     ).toBeTruthy();
-    expect(screen.getByText("Everything you need to catch a leaked key")).toBeTruthy();
+    expect(
+      screen.getByText("Everything you need to cover the security basics"),
+    ).toBeTruthy();
+    expect(screen.getByText("A practical security checklist")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "How it works" })).toBeTruthy();
     await user.click(screen.getByRole("link", { name: "Get started with Google" }));
     expect(window.location.pathname).toBe("/auth/sign-in");
@@ -67,10 +73,12 @@ describe("localization", () => {
       </AppProviders>,
     );
 
-    await waitFor(() => expect(screen.getByText("Catch stolen cloud keys early.")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("Practical security for small businesses.")).toBeTruthy(),
+    );
     expect(screen.getByRole("button", { name: /Continue with Google/ })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Language" }));
-    expect(await screen.findByText("Vang gestolen cloudsleutels vroeg op.")).toBeTruthy();
+    expect(await screen.findByText("Praktische beveiliging voor het mkb.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Doorgaan met Google/ })).toBeTruthy();
     expect(document.cookie).toContain("honingbee_locale=nl");
     expect(document.documentElement.lang).toBe("nl-NL");
@@ -79,7 +87,7 @@ describe("localization", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Taal" }));
-    expect(await screen.findByText("Catch stolen cloud keys early.")).toBeTruthy();
+    expect(await screen.findByText("Practical security for small businesses.")).toBeTruthy();
     expect(document.cookie).toContain("honingbee_locale=en");
   });
 });

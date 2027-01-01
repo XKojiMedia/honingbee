@@ -15,6 +15,7 @@ import {
   ProviderAccountService,
   HoneytokenService,
   ProviderRegistry,
+  SecurityChecklistService,
   SecurityEventService,
   createDefaultNotificationProviderRegistry,
   type CredentialKeyring,
@@ -28,6 +29,7 @@ import { registerCredentialRoutes } from "./routes/credentials";
 import { registerProviderAccountRoutes } from "./routes/provider-accounts";
 import { registerHoneytokenRoutes } from "./routes/honeytokens";
 import { registerEventRoutes } from "./routes/events";
+import { registerChecklistRoutes } from "./routes/checklist";
 import { registerIngestRoutes } from "./routes/ingest";
 import { registerNotificationRoutes } from "./routes/notifications";
 import { requireSession } from "./request-context";
@@ -55,6 +57,7 @@ declare module "fastify" {
     securityEventService: SecurityEventService;
     eventIngestionService: EventIngestionService;
     notificationChannelService: NotificationChannelService;
+    securityChecklistService: SecurityChecklistService;
     platformAdminAuthorizer: PlatformAdminAuthorizer;
     providerRegistry: ProviderRegistry;
   }
@@ -102,6 +105,10 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   app.decorate(
     "securityEventService",
     new SecurityEventService(deps.db, organizationAuthorizer),
+  );
+  app.decorate(
+    "securityChecklistService",
+    new SecurityChecklistService(deps.db, organizationAuthorizer),
   );
   app.decorate(
     "eventIngestionService",
@@ -173,6 +180,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   registerHoneytokenRoutes(app);
   registerCredentialRoutes(app);
   registerEventRoutes(app);
+  registerChecklistRoutes(app);
   registerIngestRoutes(app, { apiKey: deps.detectionIngestApiKey });
   registerNotificationRoutes(app);
   registerProviderAccountRoutes(app);
