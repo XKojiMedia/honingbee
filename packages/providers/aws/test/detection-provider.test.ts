@@ -62,10 +62,10 @@ describe("AwsDetectionProvider", () => {
       errorCode: "AccessDenied",
       requestId: "req-123",
       requestParameters: {
-        bucketName: "example",
+        bucketName: "[redacted]",
         secret: "[redacted]",
         password: "[redacted]",
-        accessKeyId: "AKIATESTEXAMPLE",
+        accessKeyId: "[redacted]",
       },
     });
     expect(event?.eventData.errorMessage).toBeUndefined();
@@ -75,6 +75,54 @@ describe("AwsDetectionProvider", () => {
     expect(await provider.resolveCredential(event!)).toEqual([
       { type: AWS_ACCESS_KEY_ID_IDENTIFIER, value: "AKIATESTEXAMPLE" },
     ]);
+  });
+
+  it("redacts high-risk request parameter keys and bounds stored size", async () => {
+    const provider = new AwsDetectionProvider();
+    const bulk = Object.fromEntries(
+      Array.from({ length: 80 }, (_, index) => [`field${index}`, "x".repeat(512)]),
+    );
+    const [event] = await provider.normalizeEvent({
+      ...envelope,
+      detail: {
+        ...envelope.detail,
+        requestParameters: {
+          userData: "cloud-config-secret",
+          value: "ssm-secret",
+          message: "sns-secret",
+          plaintext: "kms-secret",
+          templateBody: "cfn-secret",
+          roleArn: "arn:aws:iam::123456789012:role/example",
+          bucketName: "secret-bucket",
+          ...bulk,
+        },
+      },
+    });
+    expect(event?.eventData.requestParameters).toMatchObject({
+      userData: "[redacted]",
+      value: "[redacted]",
+      message: "[redacted]",
+      plaintext: "[redacted]",
+      templateBody: "[redacted]",
+      roleArn: "[redacted]",
+      bucketName: "[redacted]",
+    });
+    const requestParameters = event?.eventData.requestParameters as Record<string, unknown>;
+    expect(Object.keys(requestParameters).length).toBeLessThanOrEqual(50);
+    expect(requestParameters.field43).toBeUndefined();
+    const serialized = JSON.stringify(requestParameters);
+    for (const secret of [
+      "cloud-config-secret",
+      "ssm-secret",
+      "sns-secret",
+      "kms-secret",
+      "cfn-secret",
+      "123456789012",
+      "secret-bucket",
+    ]) {
+      expect(serialized).not.toContain(secret);
+    }
+    expect(serialized.length).toBeLessThan(7000);
   });
 
   it("never reads or stores responseElements from CloudTrail detail", async () => {

@@ -10,6 +10,7 @@ import {
   createOrganizationViaHttp,
   createTestContext,
   resetTestData,
+  setTestOrganizationPlan,
   signUpViaHttp,
   type TestContext,
 } from "./helpers";
@@ -158,7 +159,7 @@ describe("event ingestion", () => {
     });
     expect(rows[0]?.event_data).toMatchObject({
       accessKeyId: seed.accessKeyId,
-      requestParameters: { bucketName: "example" },
+      requestParameters: { bucketName: "[redacted]" },
     });
 
     const unknown = await ingestion.ingestRaw(
@@ -190,6 +191,7 @@ describe("event ingestion", () => {
       headers: seed.headers,
     });
     expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
     const events = response.json();
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
@@ -223,6 +225,174 @@ describe("event ingestion", () => {
 
     const anonymous = await ctx.app.inject({ method: "GET", url: "/api/events" });
     expect(anonymous.statusCode).toBe(401);
+  });
+
+  it("paginates event lists with a keyset cursor and returns safe detail", async () => {
+    const seed = await seedCredential();
+    const base = Date.now() - 60_000;
+    for (let index = 0; index < 3; index += 1) {
+      await ingestion.ingestRaw(
+        AWS_PROVIDER_CODE,
+        cloudTrailEnvelope({
+          accountId: seed.accountId,
+          eventId: `event-page-${index}`,
+          accessKeyId: seed.accessKeyId,
+          eventName: `Action${index}`,
+          occurredAt: new Date(base + index * 1000).toISOString(),
+        }),
+      );
+    }
+
+    const first = await ctx.app.inject({
+      method: "GET",
+      url: "/api/events?limit=2",
+      headers: seed.headers,
+    });
+    expect(first.statusCode).toBe(200);
+    const firstPage = first.json();
+    expect(firstPage.map((event: { operation: string }) => event.operation)).toEqual([
+      "Action2",
+      "Action1",
+    ]);
+
+    const second = await ctx.app.inject({
+      method: "GET",
+      url: `/api/events?limit=2&before=${encodeURIComponent(firstPage[1].occurred_at)}&beforeId=${firstPage[1].id}`,
+      headers: seed.headers,
+    });
+    expect(second.statusCode).toBe(200);
+    expect(second.json()).toEqual([
+      expect.objectContaining({ id: expect.any(String), operation: "Action0" }),
+    ]);
+
+    for (const badQuery of [
+      `limit=2&before=${encodeURIComponent(firstPage[1].occurred_at)}`,
+      `limit=2&beforeId=${firstPage[1].id}`,
+      "limit=0",
+      "limit=101",
+      "limit=abc",
+      "before=not-a-date&beforeId=" + firstPage[1].id,
+    ]) {
+      const bad = await ctx.app.inject({
+        method: "GET",
+        url: `/api/events?${badQuery}`,
+        headers: seed.headers,
+      });
+      expect(bad.statusCode, badQuery).toBe(400);
+    }
+
+    const detail = await ctx.app.inject({
+      method: "GET",
+      url: `/api/events/${firstPage[0].id}`,
+      headers: seed.headers,
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.headers["cache-control"]).toBe("no-store");
+    expect(detail.json()).toMatchObject({
+      id: firstPage[0].id,
+      operation: "Action2",
+      principal_type: "IAMUser",
+      user_agent: "aws-cli/2.0",
+      provider_event_id: "event-page-2",
+      request_id: "request-event-page-2",
+      error_code: null,
+    });
+    expect(detail.json().request_parameters).toBeUndefined();
+    const serialized = JSON.stringify(detail.body);
+    expect(serialized).not.toContain(seed.accountId);
+    expect(serialized).not.toContain("principalArn");
+    expect(serialized).not.toContain("requestParameters");
+
+    const invalidId = await ctx.app.inject({
+      method: "GET",
+      url: "/api/events/not-a-uuid",
+      headers: seed.headers,
+    });
+    expect(invalidId.statusCode).toBe(400);
+
+    const other = await signUpViaHttp(ctx.app, {
+      name: "Detail Other",
+      email: `detection-detail-other-${++sequence}@example.com`,
+    });
+    const otherOrg = await createOrganizationViaHttp(ctx.app, other.cookie, "Detail Other Org");
+    const crossTenant = await ctx.app.inject({
+      method: "GET",
+      url: `/api/events/${firstPage[0].id}`,
+      headers: { cookie: other.cookie, "x-organization-id": otherOrg.id },
+    });
+    expect(crossTenant.statusCode).toBe(404);
+  });
+
+  it("paginates same-timestamp events without duplicates or skips", async () => {
+    const seed = await seedCredential();
+    const occurredAt = new Date(Date.now() - 30_000).toISOString();
+    for (let index = 0; index < 3; index += 1) {
+      await ingestion.ingestRaw(
+        AWS_PROVIDER_CODE,
+        cloudTrailEnvelope({
+          accountId: seed.accountId,
+          eventId: `event-tie-${index}`,
+          accessKeyId: seed.accessKeyId,
+          eventName: `Tie${index}`,
+          occurredAt,
+        }),
+      );
+    }
+    const first = await ctx.app.inject({
+      method: "GET",
+      url: "/api/events?limit=2",
+      headers: seed.headers,
+    });
+    expect(first.statusCode).toBe(200);
+    const firstPage = first.json();
+    expect(firstPage).toHaveLength(2);
+    const second = await ctx.app.inject({
+      method: "GET",
+      url: `/api/events?limit=2&before=${encodeURIComponent(firstPage[1].occurred_at)}&beforeId=${firstPage[1].id}`,
+      headers: seed.headers,
+    });
+    expect(second.statusCode).toBe(200);
+    const all = [...firstPage, ...second.json()];
+    expect(all).toHaveLength(3);
+    expect(new Set(all.map((event: { id: string }) => event.id)).size).toBe(3);
+    expect(all.map((event: { operation: string }) => event.operation).sort()).toEqual([
+      "Tie0",
+      "Tie1",
+      "Tie2",
+    ]);
+  });
+
+  it("enforces the plan retention cutoff on event detail", async () => {
+    const seed = await seedCredential();
+    await ingestion.ingestRaw(
+      AWS_PROVIDER_CODE,
+      cloudTrailEnvelope({
+        accountId: seed.accountId,
+        eventId: "event-old-detail",
+        accessKeyId: seed.accessKeyId,
+        occurredAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+      }),
+    );
+    const event = await ctx.db
+      .selectFrom("events")
+      .select("id")
+      .executeTakeFirstOrThrow();
+    const freeDetail = await ctx.app.inject({
+      method: "GET",
+      url: `/api/events/${event.id}`,
+      headers: seed.headers,
+    });
+    expect(freeDetail.statusCode).toBe(404);
+    expect(freeDetail.headers["cache-control"]).toBe("no-store");
+
+    await setTestOrganizationPlan(ctx.db, seed.organization.id, "essential");
+    const essentialDetail = await ctx.app.inject({
+      method: "GET",
+      url: `/api/events/${event.id}`,
+      headers: seed.headers,
+    });
+    expect(essentialDetail.statusCode).toBe(200);
+    expect(essentialDetail.json().id).toBe(event.id);
   });
 
   it("still records events for revoked credentials and rejects unknown accounts", async () => {

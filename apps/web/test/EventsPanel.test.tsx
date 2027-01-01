@@ -6,9 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/api";
 import { EventsPanel } from "../src/components/EventsPanel";
 
-const { listEvents, exportEventsCsv } = vi.hoisted(() => ({
+const { listEvents, exportEventsCsv, getEvent } = vi.hoisted(() => ({
   listEvents: vi.fn(),
   exportEventsCsv: vi.fn(),
+  getEvent: vi.fn(),
 }));
 
 vi.mock("../src/api", () => ({
@@ -24,6 +25,7 @@ vi.mock("../src/api", () => ({
   api: {
     listEvents: (...args: unknown[]) => listEvents(...args),
     exportEventsCsv: (...args: unknown[]) => exportEventsCsv(...args),
+    getEvent: (...args: unknown[]) => getEvent(...args),
   },
 }));
 
@@ -63,6 +65,14 @@ describe("EventsPanel", () => {
     listEvents.mockReset();
     listEvents.mockResolvedValue(events);
     exportEventsCsv.mockReset();
+    getEvent.mockReset();
+    getEvent.mockResolvedValue({
+      ...events[0],
+      user_agent: "aws-cli/2.0",
+      provider_event_id: "cloudtrail-event-1",
+      principal_type: "IAMUser",
+      request_id: "request-evt-1",
+    });
   });
 
   it("renders events and filters by outcome and search query", async () => {
@@ -90,9 +100,55 @@ describe("EventsPanel", () => {
     render(<EventsPanel organizationId="org-1" />);
 
     expect(await screen.findByText("No activity yet.")).toBeTruthy();
+    expect(listEvents).toHaveBeenCalledWith("org-1", { limit: 50 });
     await user.click(screen.getByRole("button", { name: /Refresh/ }));
     await waitFor(() => expect(listEvents).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(/ListUsers/)).toBeTruthy();
+  });
+
+  it("loads older events with the pagination cursor", async () => {
+    const user = userEvent.setup();
+    const firstPage = Array.from({ length: 50 }, (_, index) => ({
+      ...events[0]!,
+      id: `page-1-${index}`,
+      occurred_at: `2026-12-27T01:${String(59 - index).padStart(2, "0")}:00.000Z`,
+      operation: `Action ${index}`,
+    }));
+    const olderEvent = {
+      ...events[0]!,
+      id: "page-2-0",
+      occurred_at: "2026-12-26T23:00:00.000Z",
+      operation: "OlderAction",
+    };
+    listEvents.mockResolvedValueOnce(firstPage).mockResolvedValueOnce([olderEvent]);
+    render(<EventsPanel organizationId="org-1" />);
+
+    expect(await screen.findByText(/Action 0/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await waitFor(() =>
+      expect(listEvents).toHaveBeenLastCalledWith("org-1", {
+        limit: 50,
+        before: firstPage[49]!.occurred_at,
+        beforeId: firstPage[49]!.id,
+      }),
+    );
+    expect(await screen.findByText(/OlderAction/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
+  it("opens the event detail dialog with safe context", async () => {
+    const user = userEvent.setup();
+    render(<EventsPanel organizationId="org-1" />);
+    expect(await screen.findByText(/ListUsers/)).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: "View details for ListUsers" }),
+    );
+    await waitFor(() => expect(getEvent).toHaveBeenCalledWith("org-1", "evt-1"));
+    expect(await screen.findByText("Event details")).toBeTruthy();
+    expect(screen.getByText("IAMUser")).toBeTruthy();
+    expect(screen.getByText("aws-cli/2.0")).toBeTruthy();
+    expect(screen.getByText("cloudtrail-event-1")).toBeTruthy();
+    expect(screen.getByText("request-evt-1")).toBeTruthy();
   });
 
   it("copies a sanitized AI prompt for the filtered activity", async () => {
@@ -108,6 +164,7 @@ describe("EventsPanel", () => {
     await user.click(await screen.findByRole("option", { name: "Succeeded" }));
     await user.click(screen.getByRole("button", { name: "Copy AI prompt" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(listEvents).toHaveBeenCalledWith("org-1", { limit: 50 });
     const copied = writeText.mock.calls[0]?.[0] as string;
     expect(copied).toContain("ListBuckets");
     expect(copied).not.toContain("ListUsers");

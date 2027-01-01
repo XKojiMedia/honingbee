@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, RefreshCw, Search } from "lucide-react";
-import { api, type SecurityEvent } from "../api";
+import { api, type SecurityEvent, type SecurityEventDetail } from "../api";
 import { getCurrentLocaleTag, useI18n } from "../i18n";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +10,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -24,6 +31,7 @@ import { errorMessage, CopyButton, ErrorBanner, formatDate, StatusBadge } from "
 import { buildActivityPrompt } from "../lib/agentPrompts";
 
 const AUTO_REFRESH_MS = 30_000;
+const PAGE_SIZE = 50;
 
 function serviceLabel(service: string | null): string | null {
   if (!service) return null;
@@ -37,13 +45,19 @@ function serviceLabel(service: string | null): string | null {
 export function EventsPanel({ organizationId }: { organizationId: string }) {
   const { t, locale } = useI18n();
   const [events, setEvents] = useState<SecurityEvent[]>([]);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState("all");
   const [query, setQuery] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<SecurityEventDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
 
   async function load(options: { silent?: boolean } = {}) {
     if (options.silent) {
@@ -53,8 +67,16 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
     }
     setError(null);
     try {
-      const next = await api.listEvents(organizationId);
-      setEvents(next);
+      const next = await api.listEvents(organizationId, { limit: PAGE_SIZE });
+      setHasMore(next.length === PAGE_SIZE);
+      if (options.silent) {
+        setEvents((current) => {
+          const nextIds = new Set(next.map((event) => event.id));
+          return [...next, ...current.filter((event) => !nextIds.has(event.id))];
+        });
+      } else {
+        setEvents(next);
+      }
       setLastUpdated(new Date());
     } catch (err) {
       setError(errorMessage(err));
@@ -63,6 +85,51 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
       setRefreshing(false);
     }
   }
+
+  async function loadMore() {
+    const last = events[events.length - 1];
+    if (!last || loadingMore) return;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const next = await api.listEvents(organizationId, {
+        limit: PAGE_SIZE,
+        before: last.occurred_at,
+        beforeId: last.id,
+      });
+      setEvents((current) => {
+        const ids = new Set(current.map((event) => event.id));
+        return [...current, ...next.filter((event) => !ids.has(event.id))];
+      });
+      setHasMore(next.length === PAGE_SIZE);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!detailId) return;
+    let cancelled = false;
+    setDetail(null);
+    setDetailError(null);
+    setDetailLoading(true);
+    api
+      .getEvent(organizationId, detailId)
+      .then((next) => {
+        if (!cancelled) setDetail(next);
+      })
+      .catch((err) => {
+        if (!cancelled) setDetailError(errorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setDetailLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [organizationId, detailId]);
 
   async function exportCsv() {
     setError(null);
@@ -120,6 +187,7 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
   }, [events, outcome, query]);
 
   return (
+    <>
     <Card>
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
@@ -253,7 +321,20 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
                         {formatDate(event.occurred_at)}
                       </div>
                     </div>
-                    {event.outcome && <StatusBadge status={event.outcome} />}
+                    <div className="flex items-center gap-2">
+                      {event.outcome && <StatusBadge status={event.outcome} />}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        aria-label={t("activity.viewDetails", {
+                          action: event.operation ?? t("activity.unknownAction"),
+                        })}
+                        onClick={() => setDetailId(event.id)}
+                      >
+                        {t("activity.details")}
+                      </Button>
+                    </div>
                   </div>
                   <dl className="meta-grid compact">
                     <div>
@@ -280,7 +361,111 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
             })}
           </div>
         )}
+        {hasMore && (
+          <div className="mt-4 flex justify-center">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loadingMore}
+              onClick={() => void loadMore()}
+            >
+              {loadingMore && <Spinner />}
+              {loadingMore ? t("activity.loadingMore") : t("activity.loadMore")}
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
+    <Dialog
+      open={detailId !== null}
+      onOpenChange={(open) => {
+        if (!open) setDetailId(null);
+      }}
+    >
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{t("activity.detailTitle")}</DialogTitle>
+          <DialogDescription>{t("activity.detailDesc")}</DialogDescription>
+        </DialogHeader>
+        {detailLoading && (
+          <div
+            className="flex flex-col gap-2"
+            aria-label={t("activity.loadingDetail")}
+          >
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+        )}
+        <ErrorBanner message={detailError} onDismiss={() => setDetailError(null)} />
+        {detail && (
+          <>
+            <dl className="meta-grid compact">
+              <div>
+                <dt>{t("activity.action")}</dt>
+                <dd>
+                  {detail.operation ?? t("activity.unknownAction")}
+                  {detail.service ? ` · ${serviceLabel(detail.service) ?? detail.service}` : ""}
+                </dd>
+              </div>
+              <div>
+                <dt>{t("activity.result")}</dt>
+                <dd>
+                  {detail.outcome ? <StatusBadge status={detail.outcome} /> : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt>{t("activity.decoy")}</dt>
+                <dd>{detail.honeytoken_name ?? t("activity.unknownDecoy")}</dd>
+              </div>
+              <div>
+                <dt>{t("activity.keyId")}</dt>
+                <dd>
+                  <code>{detail.access_key_id ?? "—"}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>{t("activity.occurred")}</dt>
+                <dd>{formatDate(detail.occurred_at)}</dd>
+              </div>
+              <div>
+                <dt>{t("activity.received")}</dt>
+                <dd>{formatDate(detail.received_at)}</dd>
+              </div>
+              <div>
+                <dt>{t("activity.ip")}</dt>
+                <dd>{detail.source_ip ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>{t("activity.region")}</dt>
+                <dd>{detail.region ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>{t("activity.error")}</dt>
+                <dd>{detail.error_code ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>{t("activity.userAgent")}</dt>
+                <dd className="break-words">{detail.user_agent ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>{t("activity.principalType")}</dt>
+                <dd>{detail.principal_type ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>{t("activity.requestId")}</dt>
+                <dd className="break-words">{detail.request_id ?? "—"}</dd>
+              </div>
+              <div>
+                <dt>{t("activity.providerEventId")}</dt>
+                <dd className="break-words">{detail.provider_event_id}</dd>
+              </div>
+            </dl>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

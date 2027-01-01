@@ -100,7 +100,9 @@ describe("workspace app shell", () => {
     await waitFor(() => expect(apiMock.listHoneytokens).toHaveBeenCalledWith("org-1"));
 
     await user.click(screen.getByRole("tab", { name: "Activity" }));
-    await waitFor(() => expect(apiMock.listEvents).toHaveBeenCalledWith("org-1"));
+    await waitFor(() =>
+      expect(apiMock.listEvents).toHaveBeenCalledWith("org-1", { limit: 50 }),
+    );
     expect(await screen.findByText("No activity yet.")).toBeTruthy();
     expect(window.location.pathname).toBe("/dashboard/activity");
 

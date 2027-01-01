@@ -62,7 +62,7 @@ Already built:
 Goal: make the decoy service complete for an SME that has just been alerted.
 
 - Investigations v1 is implemented per [ADR 0007](adr/0007-investigations-phase.md): deterministic grouping, case lifecycle, linked event timeline. Manual open from Activity remains deferred.
-- Activity event detail and pagination.
+- Activity event detail and pagination (implemented).
 - Email notifications for invitations (implemented via Resend when configured) and alerts (Resend-backed email channels on Essential when configured).
 - Data retention cleanup for Postgres `events`, `notifications`, and `audit_logs` (S3 logs already expire after 30 days).
 - A downloadable incident summary (PDF or print-friendly page) that an SME can hand to its insurer, accountant, IT partner, or supervisor. This is a concrete NL-specific differentiator and reuses existing event/audit data.
@@ -202,7 +202,7 @@ Goal: cover the tools Dutch SMEs actually use, using the same detection/notifica
 
 Priority order, subject to customer discovery:
 
-1. **Microsoft 365 / Entra ID** — most Dutch SMEs are Microsoft shops. Decoys and detections for sign-ins, tokens, or planted documents; reuse the case workflow and notifications.
+1. **Microsoft 365 / Entra ID** — most Dutch SMEs are Microsoft shops. Decoys and detections for sign-ins, tokens, or planted documents; reuse the case workflow and notifications. Planning details and spikes are in [ADR 0010](adr/0010-microsoft-365-entra-id-decoys.md).
 2. **Google Workspace** — same pattern for Google-first SMEs.
 3. **DNS, domains, and documents/canary traps** — low-cost traps that fit the same "if this is touched, alert us" model.
 4. **Email and phishing reports** — a simple "report suspicious email" intake tied to cases, if it fits the workflow without turning Honingbee into an email gateway.

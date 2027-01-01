@@ -179,6 +179,13 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(page.getByRole("button", { name: "Copy AI prompt" })).toBeVisible();
   await expect(page.getByText("ListBuckets · S3")).toBeVisible();
   await expect(page.getByText(seeded.accessKeyId).first()).toBeVisible();
+  await page.getByRole("button", { name: "View details for ListUsers" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Event details" }),
+  ).toBeVisible();
+  await expect(page.getByText("e2e-event-failure")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.getByRole("combobox", { name: "Result" }).click();
   await page.getByRole("option", { name: "Succeeded" }).click();

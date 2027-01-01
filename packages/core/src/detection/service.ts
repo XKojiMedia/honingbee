@@ -4,7 +4,7 @@ import type { Database, JsonObject } from "@honingbee/database";
 import type { OrganizationAuthorizer, TenantActor } from "../authorization";
 import { resolveOrganizationPlan } from "../billing/service";
 import { formatCsvRow } from "../csv";
-import { ForbiddenError } from "../errors";
+import { ForbiddenError, NotFoundError } from "../errors";
 import { linkEventToInvestigation } from "../investigations/service";
 import {
   emitPlatformEvent,
@@ -218,25 +218,47 @@ export interface SecurityEventListItem {
   honeytoken_name: string | null;
 }
 
+export interface SecurityEventDetail extends SecurityEventListItem {
+  user_agent: string | null;
+  provider_event_id: string;
+  principal_type: string | null;
+  request_id: string | null;
+}
+
+export interface SecurityEventListOptions {
+  limit?: number;
+  before?: { occurredAt: Date; id: string };
+}
+
 export class SecurityEventService {
   constructor(
     private readonly db: Kysely<Database>,
     private readonly authorizer: OrganizationAuthorizer,
   ) {}
 
-  async listRecent(actor: TenantActor, limit = 50): Promise<SecurityEventListItem[]> {
+  private retentionCutoff(days: number): Date {
+    // Retention is a view-level cutoff; old rows remain stored until a cleanup job deletes them.
+    return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  }
+
+  private async getRetentionCutoff(actor: TenantActor): Promise<Date> {
+    const { definition: plan } = await resolveOrganizationPlan(this.db, actor.organizationId);
+    return this.retentionCutoff(plan.limits.activityRetentionDays);
+  }
+
+  async listRecent(
+    actor: TenantActor,
+    options: SecurityEventListOptions = {},
+  ): Promise<SecurityEventListItem[]> {
     await this.authorizer.assertHoneytokenPermission({
       userId: actor.userId,
       organizationId: actor.organizationId,
       action: "read",
     });
-    const { definition: plan } = await resolveOrganizationPlan(this.db, actor.organizationId);
-    // Retention is a view-level cutoff; old rows remain stored until a cleanup job deletes them.
-    const cutoff = new Date(
-      Date.now() - plan.limits.activityRetentionDays * 24 * 60 * 60 * 1000,
-    );
+    const cutoff = await this.getRetentionCutoff(actor);
+    const limit = Math.min(Math.max(options.limit ?? 50, 1), 100);
 
-    const rows = await this.db
+    let query = this.db
       .selectFrom("events")
       .leftJoin("credentials", "credentials.id", "events.credential_id")
       .leftJoin("honeytokens", "honeytokens.id", "credentials.honeytoken_id")
@@ -254,9 +276,23 @@ export class SecurityEventService {
         "honeytokens.name as honeytoken_name",
       ])
       .where("events.organization_id", "=", actor.organizationId)
-      .where("events.occurred_at", ">=", cutoff)
+      .where("events.occurred_at", ">=", cutoff);
+    if (options.before) {
+      const before = options.before;
+      query = query.where((eb) =>
+        eb.or([
+          eb("events.occurred_at", "<", before.occurredAt),
+          eb.and([
+            eb("events.occurred_at", "=", before.occurredAt),
+            eb("events.id", "<", before.id),
+          ]),
+        ]),
+      );
+    }
+    const rows = await query
       .orderBy("events.occurred_at", "desc")
-      .limit(Math.min(Math.max(limit, 1), 200))
+      .orderBy("events.id", "desc")
+      .limit(limit)
       .execute();
 
     return rows.map((row) => {
@@ -278,6 +314,60 @@ export class SecurityEventService {
     });
   }
 
+  async getEvent(actor: TenantActor, eventId: string): Promise<SecurityEventDetail> {
+    await this.authorizer.assertHoneytokenPermission({
+      userId: actor.userId,
+      organizationId: actor.organizationId,
+      action: "read",
+    });
+    const cutoff = await this.getRetentionCutoff(actor);
+    const row = await this.db
+      .selectFrom("events")
+      .leftJoin("credentials", "credentials.id", "events.credential_id")
+      .leftJoin("honeytokens", "honeytokens.id", "credentials.honeytoken_id")
+      .select([
+        "events.id",
+        "events.occurred_at",
+        "events.received_at",
+        "events.service",
+        "events.operation",
+        "events.outcome",
+        "events.source_ip",
+        "events.user_agent",
+        "events.region",
+        "events.event_data",
+        "events.credential_id",
+        "events.provider_event_id",
+        "honeytokens.name as honeytoken_name",
+      ])
+      .where("events.id", "=", eventId)
+      .where("events.organization_id", "=", actor.organizationId)
+      .where("events.occurred_at", ">=", cutoff)
+      .executeTakeFirst();
+    if (!row) {
+      throw new NotFoundError("Event not found");
+    }
+    const data = row.event_data as Record<string, unknown>;
+    return {
+      id: row.id,
+      occurred_at: row.occurred_at,
+      received_at: row.received_at,
+      service: row.service,
+      operation: row.operation,
+      outcome: row.outcome,
+      source_ip: row.source_ip,
+      region: row.region,
+      access_key_id: typeof data.accessKeyId === "string" ? data.accessKeyId : null,
+      error_code: typeof data.errorCode === "string" ? data.errorCode : null,
+      credential_id: row.credential_id,
+      honeytoken_name: row.honeytoken_name,
+      user_agent: row.user_agent,
+      provider_event_id: row.provider_event_id,
+      principal_type: typeof data.principalType === "string" ? data.principalType : null,
+      request_id: typeof data.requestId === "string" ? data.requestId : null,
+    };
+  }
+
   async exportCsv(actor: TenantActor, limit = 5000): Promise<string> {
     await this.authorizer.assertHoneytokenPermission({
       userId: actor.userId,
@@ -291,9 +381,7 @@ export class SecurityEventService {
         "plan_upgrade_required",
       );
     }
-    const cutoff = new Date(
-      Date.now() - plan.limits.activityRetentionDays * 24 * 60 * 60 * 1000,
-    );
+    const cutoff = this.retentionCutoff(plan.limits.activityRetentionDays);
     const rows = await this.db
       .selectFrom("events")
       .leftJoin("credentials", "credentials.id", "events.credential_id")

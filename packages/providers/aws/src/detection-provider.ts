@@ -13,8 +13,10 @@ import {
 
 const MAX_STRING_LENGTH = 512;
 const MAX_ARRAY_ITEMS = 25;
+const MAX_OBJECT_KEYS = 50;
+const MAX_TOTAL_STRING_CHARS = 4096;
 const MAX_DEPTH = 4;
-const SENSITIVE_KEY_PATTERN = /(password|passwd|passphrase|secret|token|authorization|credential|private.?key|session.?key|sessioncontext|email|user.?name|policy(doc(ument)?)?|tag(s|ging)?)/i;
+const SENSITIVE_KEY_PATTERN = /(password|passwd|passphrase|secret|token|authorization|credential|private.?key|session.?key|sessioncontext|email|user.?name|policy(doc(ument)?)?|tag(s|ging)?|user.?data|plaintext|template.?body|parameters?|commands?|message|content|body|value|arn|key|name|path|uri|url|host|script|code)/i;
 
 /**
  * Normalizes CloudTrail management events delivered through EventBridge.
@@ -69,7 +71,9 @@ export class AwsDetectionProvider implements DetectionProvider {
     if (sourceIpRaw && !isIP(sourceIpRaw)) eventData.sourceIpAddress = sourceIpRaw;
     if (errorCode) eventData.errorCode = errorCode;
     if (detail.requestParameters !== undefined) {
-      eventData.requestParameters = sanitizeValue(detail.requestParameters, 0);
+      eventData.requestParameters = sanitizeValue(detail.requestParameters, 0, {
+        remaining: MAX_TOTAL_STRING_CHARS,
+      });
     }
 
     const parsed = normalizedSecurityEventSchema.safeParse({
@@ -118,26 +122,37 @@ function requiredString(value: unknown, field: string): string {
   return result;
 }
 
-function sanitizeValue(value: unknown, depth: number): unknown {
+interface SanitizeBudget {
+  remaining: number;
+}
+
+function clipString(value: string, budget: SanitizeBudget): string {
+  const limit = Math.min(MAX_STRING_LENGTH, Math.max(0, budget.remaining));
+  if (limit <= 0) return "[truncated]";
+  const clipped =
+    value.length > limit ? `${value.slice(0, limit)}…[truncated]` : value;
+  budget.remaining -= Math.min(value.length, limit);
+  return clipped;
+}
+
+function sanitizeValue(value: unknown, depth: number, budget: SanitizeBudget): unknown {
   if (value === null || value === undefined) return null;
-  if (typeof value === "string") {
-    return value.length > MAX_STRING_LENGTH
-      ? `${value.slice(0, MAX_STRING_LENGTH)}…[truncated]`
-      : value;
-  }
+  if (typeof value === "string") return clipString(value, budget);
   if (typeof value === "number" || typeof value === "boolean") return value;
   if (depth >= MAX_DEPTH) return "[truncated]";
   if (Array.isArray(value)) {
-    return value.slice(0, MAX_ARRAY_ITEMS).map((item) => sanitizeValue(item, depth + 1));
+    return value
+      .slice(0, MAX_ARRAY_ITEMS)
+      .map((item) => sanitizeValue(item, depth + 1, budget));
   }
   if (isRecord(value)) {
     const result: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) {
+    for (const [key, entry] of Object.entries(value).slice(0, MAX_OBJECT_KEYS)) {
       result[key] = SENSITIVE_KEY_PATTERN.test(key)
         ? "[redacted]"
-        : sanitizeValue(entry, depth + 1);
+        : sanitizeValue(entry, depth + 1, budget);
     }
     return result;
   }
-  return String(value).slice(0, MAX_STRING_LENGTH);
+  return clipString(String(value), budget);
 }

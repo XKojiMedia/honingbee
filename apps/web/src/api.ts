@@ -164,6 +164,13 @@ export interface SecurityEvent {
   honeytoken_name: string | null;
 }
 
+export interface SecurityEventDetail extends SecurityEvent {
+  user_agent: string | null;
+  provider_event_id: string;
+  principal_type: string | null;
+  request_id: string | null;
+}
+
 export type InvestigationStatus = "open" | "investigating" | "resolved" | "dismissed";
 export type InvestigationSeverity = "low" | "medium" | "high" | "critical";
 export type InvestigationConfidence = "low" | "medium" | "high";
@@ -435,8 +442,23 @@ export const api = {
       organizationId,
     }),
 
-  listEvents: (organizationId: string) =>
-    request<SecurityEvent[]>("/api/events", { organizationId }),
+  listEvents: (
+    organizationId: string,
+    options: { limit?: number; before?: string; beforeId?: string } = {},
+  ) => {
+    const params = new URLSearchParams();
+    if (options.limit !== undefined) params.set("limit", String(options.limit));
+    if (options.before) params.set("before", options.before);
+    if (options.beforeId) params.set("beforeId", options.beforeId);
+    const query = params.toString();
+    return request<SecurityEvent[]>(`/api/events${query ? `?${query}` : ""}`, {
+      organizationId,
+    });
+  },
+  getEvent: (organizationId: string, eventId: string) =>
+    request<SecurityEventDetail>(`/api/events/${encodeURIComponent(eventId)}`, {
+      organizationId,
+    }),
 
   listInvestigations: (organizationId: string, status?: InvestigationStatus) =>
     request<InvestigationListItem[]>(
