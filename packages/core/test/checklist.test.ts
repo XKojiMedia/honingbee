@@ -50,7 +50,7 @@ describe("security checklist template", () => {
       updated_at: null,
     };
     const suggestions = suggestChecklistFocus(profile, new Set(["accounts-mfa"]));
-    expect(suggestions.length).toBeLessThanOrEqual(5);
+    expect(suggestions.length).toBeGreaterThan(5);
     expect(suggestions.map((entry) => entry.item_id)).not.toContain("accounts-mfa");
     expect(suggestions[0]).toEqual({
       item_id: "accounts-admin",
@@ -58,5 +58,6 @@ describe("security checklist template", () => {
     });
     expect(suggestChecklistFocus(null, new Set())).toEqual([]);
     expect(suggestChecklistFocus(profile, new Set(), 2)).toHaveLength(2);
+    expect(suggestChecklistFocus(profile, new Set(), -1)).toEqual([]);
   });
 });

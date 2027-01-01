@@ -131,8 +131,11 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(
     page.getByRole("heading", { name: "Security checklist", level: 2 }),
   ).toBeVisible();
-  await expect(page.getByText("Accounts and sign-in")).toBeVisible();
   await expect(page.getByText("Sources and scope")).toBeVisible();
+  await page.getByRole("button", { name: /Accounts and sign-in/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Accounts and sign-in", level: 3 }),
+  ).toBeVisible();
   await expect(
     page.getByText(/NCSC basisprincipe 4 · Cbw maatregel 8 · CIS 6\.3, 6\.4, 6\.5/),
   ).toBeVisible();
@@ -148,14 +151,18 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await page
     .getByRole("button", { name: "Save note for Turn on MFA for email and admin accounts" })
     .click();
-  await page.getByRole("checkbox", { name: "Microsoft 365" }).click();
-  await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByText("Profile saved.")).toBeVisible();
-  await expect(page.getByText("Suggested focus next")).toBeVisible();
+  await page.getByRole("button", { name: "Organization profile" }).click();
+  const profileDialog = page.getByRole("dialog");
+  await expect(profileDialog.getByText("Tell us about your organization (optional)")).toBeVisible();
+  await profileDialog.getByRole("checkbox", { name: "Microsoft 365" }).click();
+  await profileDialog.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Suggested focus").first()).toBeVisible();
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("tab", { name: "Checklist" }).click();
+  await page.getByRole("button", { name: /Accounts and sign-in/ }).click();
   await expect(page.getByText("1 of 41 handled")).toBeVisible();
-  await expect(page.getByText("Suggested focus next")).toBeVisible();
+  await expect(page.getByText("Suggested focus").first()).toBeVisible();
   await expect(
     page.getByLabel("Note or evidence for Turn on MFA for email and admin accounts"),
   ).toHaveValue("Enabled in E2E");

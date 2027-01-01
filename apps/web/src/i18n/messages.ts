@@ -223,6 +223,14 @@ export const messages = {
     "checklist.saveNoteFor": "Save note for {{item}}",
     "checklist.updated": "Updated {{date}}",
     "checklist.profile.title": "Tell us about your organization (optional)",
+    "checklist.profile.open": "Organization profile",
+    "checklist.profile.activeNote": "Organization profile saved.",
+    "checklist.profile.emptyNote":
+      "Add an optional organization profile to highlight items that may deserve attention first.",
+    "checklist.focusLabel": "Suggested focus",
+    "checklist.focusHint": "Highlighted items match your organization profile.",
+    "checklist.focusCount": "{{count}} focus",
+    "checklist.categories": "Checklist categories",
     "checklist.profile.desc":
       "Used only to suggest which checklist items to tackle first. Answers are self-declared and can be changed anytime.",
     "checklist.profile.sector": "Sector",
@@ -831,6 +839,14 @@ export const messages = {
     "checklist.saveNoteFor": "Notitie opslaan voor {{item}}",
     "checklist.updated": "Bijgewerkt {{date}}",
     "checklist.profile.title": "Vertel iets over je organisatie (optioneel)",
+    "checklist.profile.open": "Organisatieprofiel",
+    "checklist.profile.activeNote": "Organisatieprofiel opgeslagen.",
+    "checklist.profile.emptyNote":
+      "Voeg optioneel een organisatieprofiel toe om items te markeren die extra aandacht verdienen.",
+    "checklist.focusLabel": "Voorgestelde focus",
+    "checklist.focusHint": "Gemarkeerde items passen bij je organisatieprofiel.",
+    "checklist.focusCount": "{{count}} focus",
+    "checklist.categories": "Checklistcategorieën",
     "checklist.profile.desc":
       "Wordt alleen gebruikt om te adviseren welke checklistitems je het eerst kunt oppakken. Antwoorden zijn zelf verklaard en kun je altijd wijzigen.",
     "checklist.profile.sector": "Sector",

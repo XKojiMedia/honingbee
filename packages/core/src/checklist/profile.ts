@@ -100,7 +100,7 @@ function addReason(
 export function suggestChecklistFocus(
   profile: OrganizationSecurityProfileView | null,
   completedItemIds: ReadonlySet<string>,
-  limit = 5,
+  limit?: number,
 ): SuggestedChecklistFocus[] {
   if (!profile) return [];
   const reasonsByItem = new Map<string, string[]>();
@@ -222,12 +222,14 @@ export function suggestChecklistFocus(
   }
 
   const order = new Map(SECURITY_CHECKLIST_ITEM_IDS.map((itemId, index) => [itemId, index]));
-  return [...reasonsByItem.entries()]
+  const sorted = [...reasonsByItem.entries()]
     .map(([item_id, reason_codes]) => ({ item_id, reason_codes }))
     .sort(
       (left, right) =>
         right.reason_codes.length - left.reason_codes.length ||
         (order.get(left.item_id) ?? 0) - (order.get(right.item_id) ?? 0),
-    )
-    .slice(0, limit);
+    );
+  if (limit === undefined) return sorted;
+  const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 0;
+  return sorted.slice(0, safeLimit);
 }

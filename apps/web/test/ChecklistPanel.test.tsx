@@ -47,7 +47,9 @@ describe("ChecklistPanel", () => {
     render(<ChecklistPanel organizationId="org-1" />);
 
     expect(await screen.findByRole("heading", { name: "Security checklist" })).toBeTruthy();
-    expect(screen.getByText("Accounts and sign-in")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Accounts and sign-in", level: 3 }),
+    ).toBeTruthy();
     expect(screen.getByText("0 of 1 handled")).toBeTruthy();
     expect(screen.getByText("Self-assessed")).toBeTruthy();
     expect(
@@ -98,7 +100,7 @@ describe("ChecklistPanel", () => {
     );
   });
 
-  it("saves the optional organization profile and shows suggested focus", async () => {
+  it("saves the optional organization profile in a dialog and highlights focus items", async () => {
     const user = userEvent.setup();
     const initial = checklist();
     initial.suggested_focus = [
@@ -114,7 +116,7 @@ describe("ChecklistPanel", () => {
         sector: null,
         employee_band: null,
         tools: ["microsoft_365"],
-        it_support: null,
+        it_support: "none",
         concerns: [],
         cbw_status: null,
         crown_jewels: null,
@@ -129,25 +131,35 @@ describe("ChecklistPanel", () => {
     });
 
     render(<ChecklistPanel organizationId="org-1" />);
-    expect(await screen.findByText("Suggested focus next")).toBeTruthy();
-    expect(screen.getByText("Stolen credentials are a concern for you")).toBeTruthy();
+    expect(
+      await screen.findByText(/Stolen credentials are a concern for you/),
+    ).toBeTruthy();
+    expect(screen.getByText("Suggested focus")).toBeTruthy();
 
+    await user.click(screen.getByRole("button", { name: "Organization profile" }));
+    expect(
+      await screen.findByText("Tell us about your organization (optional)"),
+    ).toBeTruthy();
     await user.click(screen.getByRole("checkbox", { name: "Microsoft 365" }));
+    await user.click(screen.getByRole("combobox", { name: "IT support" }));
+    await user.click(await screen.findByRole("option", { name: "No IT support" }));
     await user.click(screen.getByRole("button", { name: "Save profile" }));
     await waitFor(() =>
       expect(apiMock.updateChecklistProfile).toHaveBeenCalledWith("org-1", {
         sector: null,
         employeeBand: null,
         tools: ["microsoft_365"],
-        itSupport: null,
+        itSupport: "none",
         concerns: [],
         cbwStatus: null,
         crownJewels: null,
       }),
     );
-    expect(await screen.findByText("Profile saved.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(
-      screen.getByText("You use Microsoft 365 · Stolen credentials are a concern for you"),
+      await screen.findByText(
+        /You use Microsoft 365 · Stolen credentials are a concern for you/,
+      ),
     ).toBeTruthy();
   });
 
@@ -166,6 +178,8 @@ describe("ChecklistPanel", () => {
     expect(
       screen.getByLabelText("Note or evidence for Turn on MFA for email and admin accounts"),
     ).toHaveProperty("disabled", true);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Organization profile" }));
+    expect(await screen.findByText("Tell us about your organization (optional)")).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Microsoft 365" })).toHaveProperty(
       "disabled",
       true,

@@ -83,7 +83,7 @@ Scope:
 - Localized in English and Dutch from the start.
 - Exportable/printable checklist for an organization's records.
 - Stable item IDs, structured content, and public-framework references exposed in the API so agents can read the checklist, explain items, and draft updates safely.
-- Optional organization profile (sector, employee band, tools, IT support model, main concerns, Cbw/NIS2 scope guess, crown-jewels note) and deterministic "Suggested focus next" priorities. The profile is self-declared, stored organization-scoped, audit-logged, editable by owners/admins and readable by members. All checklist items stay visible; profile answers never auto-mark items done or make compliance claims.
+- Optional organization profile (sector, employee band, tools, IT support model, main concerns, Cbw/NIS2 scope guess, crown-jewels note) edited in a dialog and deterministic matching that highlights every applicable checklist item (not a fixed top-5 list) with explainable reasons. The checklist shows one category at a time with per-category progress and focus counts. The profile is self-declared, stored organization-scoped, audit-logged, editable by owners/admins and readable by members. All checklist items stay visible; profile answers never auto-mark items done or make compliance claims.
 
 Initial baseline sections (validated against NCSC, Cbw and CIS Controls v8.1; see [`docs/checklist-validation.md`](checklist-validation.md)):
 
@@ -227,16 +227,70 @@ Honingbee should feel easy and trustworthy to an SME owner before it asks for a 
 - **Include agent usage.** `llms.txt`, skills and prompts are free marketing/distribution; authenticated agent/API/MCP access should be included in paid plans with fair-use rate limits, not billed per token in this phase.
 - **Never monetize customer data.** No selling event data, no advertising, no broker-like commissions without explicit partner/legal review. Trust is the core asset.
 
-### Packaging hypothesis (to validate, not final)
+### Packaging and tier contents (to validate, not final)
 
-| Plan | Target | Indicative price | Scope |
-| --- | --- | --- | --- |
-| **Free** | Orientation and first steps | €0 | Security checklist with framework references, suggested focus, print/export, agent-readable public content, and a small decoy allowance (for example 1 decoy with basic Slack/Discord alerts and limited activity history). No card required. |
-| **Essential** | Small SME that wants monitoring | ~€25–39 per organization/month, annual discount (~€250–390/year) | All checklist features, up to 3 decoys (current product limit), Slack/Discord alerts, email alerts when available, 90-day activity/incident history, incident summary export, authenticated agent/API access with fair-use limits. |
-| **Business** | SME with more providers or formal reporting needs | ~€59–99 per organization/month | More decoys, Microsoft 365 / Entra ID and Google Workspace detections when built, multiple notification channels, longer retention, co-branded/external reports, expanded agent/API limits. |
-| **Partner / MSP** | IT resellers, accountants, insurers serving multiple SMEs | Per-client pricing or annual partner agreement | Multi-client view, client reporting, shared checklist templates/recommendations, co-branding, priority support, volume discount. Price later once demand is validated. |
+The tiers should be sold on **outcomes and limits**, not a long list of features. Four plans are enough: Free, Essential, Business and Partner/MSP. Everything security-critical that a user needs to understand a triggered decoy stays available; paid tiers add capacity, history, proof, providers and multi-client workflows.
 
-Early-stage alternative: launch with **Free checklist + single paid plan around €29–39/month per organization** and skip plan complexity until customers ask for more. Test price sensitivity rather than launching many tiers.
+| | **Free** | **Essential** | **Business** | **Partner / MSP** |
+| --- | --- | --- | --- | --- |
+| **Best for** | Orientation, zzp, smallest SMEs trying the product | Small SME that wants ongoing decoy monitoring | SME with multiple cloud tools, longer retention or reporting needs | IT reseller, accountant or insurer managing multiple SMEs |
+| **Indicative price** | €0 | ~€29–39 per organization/month (test €29/€39/€49); annual ~€290–390 | ~€59–99 per organization/month | Per-client wholesale or annual agreement; validated with 3–5 partners first |
+| **Security checklist** | All 41 items, framework references, optional org profile, suggested focus, print | Everything in Free | Everything in Free | Everything in Free per client + shared templates/recommendations |
+| **Agent-facing public content** | `llms.txt`, markdown guides, skills, prompts, copy-prompt actions | Everything in Free | Everything in Free | Everything in Free + partner/client context pack (later) |
+| **Decoys** | 1 live decoy | Up to 3 decoys (current product limit) | Up to 10 decoys | Per-client allocation with volume tiers |
+| **Providers** | AWS decoy keys | AWS decoy keys | AWS + Microsoft 365/Entra ID + Google Workspace (when built) | Same as Business per client |
+| **Notification channels** | 1 channel (Slack or Discord) | Up to 3 channels (Slack, Discord, email when built) | Up to 10 channels (Slack, Discord, email when built) | Per client; client-specific channels |
+| **Activity and history** | Recent activity (for example 7 days or latest 50 events) | 90-day activity/incident history, event detail and pagination when built | 12-month history | 12-month history per client |
+| **Investigations workflow** | — | Yes, when built (grouping, case status, linked timeline) | Yes | Yes, across client organizations |
+| **Incident summary and reports** | Basic activity view and checklist print | PDF/print incident summary for insurer, accountant or IT partner | Essential + co-branded/partner-branded reports and shareable read-only report links (when built) | Client-branded reports, consolidated client overview, shared checklist templates |
+| **Authenticated agent/API/MCP access** | — (public content only) | Included with fair-use limits, when built | Included with expanded rate limits | Scoped multi-client access for the partner |
+| **Members and roles** | Standard organization members and roles | Standard members and roles | Standard members and roles | Partner staff with access to assigned client organizations |
+| **Support** | Self-service docs and community/help content | Email support, best effort | Priority email support | Partner onboarding, priority support and commercial terms |
+
+**What drives upgrades**
+
+- **Free → Essential:** need for a second/third decoy, email alerts alongside Slack/Discord, longer than a week of activity, investigation cases, an incident summary to share with an insurer/accountant/IT partner, or authenticated agent access.
+- **Essential → Business:** Microsoft 365/Entra ID or Google Workspace coverage, more than 3 decoys, more notification channels, 12-month retention, co-branded or shareable reports, expanded agent/API limits.
+- **Business → Partner:** need to manage multiple client organizations, co-brand reports, reuse checklist templates across clients, or buy wholesale per-client licenses.
+
+**What should not be paywalled**
+
+- The baseline security checklist, framework explanations and self-assessment disclaimer.
+- Public `llms.txt`, skills, prompts and guidebook content — these are distribution and trust-building.
+- Immediate awareness that a decoy was triggered and basic event details; never hold an active security warning hostage to an upgrade.
+- Basic organization roles/members or the ability to export data before downgrade/cancellation.
+- Any claim of compliance or certification at any tier — no tier should imply NIS2/CIS/ISO compliance.
+
+**What should not be a separate add-on (keep pricing simple)**
+
+- No per-seat charges for employees, accountants or IT suppliers viewing the organization.
+- No per-alert or per-notification charges; keep plan limits instead.
+- No separate "agent pack" for public content; authenticated agent usage is included in paid plans with fair-use rate limits.
+- No confusing add-on matrix for extra channels or retention; use clean tier boundaries and allow annual/partner agreements for exceptions.
+
+Early-stage alternative: launch with **Free checklist + single paid Essential plan around €29–39/month per organization** (with a 14-day trial) and skip Business/Partner packaging until customers ask for more providers, decoys or reporting. The tier contents above are the target model, not a reason to build every feature before launching.
+
+### Initial pricing validation (public comparables, fetched 2027-01-01)
+
+Public pricing pages were checked for adjacent SME security products. These are list prices or "starting at" prices, not street prices or Dutch partner quotes.
+
+| Vendor | Public pricing | What it suggests for Honingbee |
+| --- | --- | --- |
+| **KnowBe4** (security awareness training) | EU list price (monthly per seat, 3-year term): €2.28–€3.56 for 25–50 seats, dropping to €2.02–€3.23 for 51–100 seats. At 25 seats that is roughly €57–€89/month before tax; 50 seats is roughly €114–€178/month. | Even a single-purpose awareness training product starts above our Essential hypothesis once an SME has 25+ staff. €25–39/month for an organization-wide checklist + decoy monitoring is not obviously too expensive, especially with no per-seat pricing. |
+| **Phished** (Belgian/Dutch security awareness + human risk platform) | Public NL page: "vanaf €165/maand", quote-based, price depends on plan and number of people. | The market is used to quote-based sales and four-figure annual budgets for people-focused security platforms. A self-service €29–39/month entry plan is a clear low-friction alternative, not a premium price. |
+| **Huntress** (managed EDR/ITDR/SAT/SIEM, 24/7 SOC) | Public MSRP in USD/month: Managed EDR $8.99/endpoint, Managed ITDR $4.80/identity, Managed SAT $2.08/learner, Managed SIEM $4.00/source. Direct purchases require a 50-seat minimum per product; MSP purchases have no minimum and are channel-first. | For a 10-person SME, EDR ($89.90) + ITDR ($48.00) + SAT ($20.80) is about $159/month before partner margin. Honingbee's Essential/Business prices sit comfortably below managed detection, which fits a narrower product with no 24/7 SOC promise. Do not imply managed detection/SOC coverage at these prices. |
+| **Guardey** (Dutch/EU security awareness platform) | Quote-based per employee per month, volume discounts, 14-day free trial, 500+ organizations. | Confirms that Dutch SMEs and their partners accept quote/trial motions and per-employee pricing in this category, leaving room for a simpler per-organization alternative. |
+| **Canarytokens / basic honeytokens** | Free basic canary-token tooling exists. | Pure token generation has low willingness to pay. The paid value must be the managed workflow: AWS provisioning, detection, alerts, incident evidence, checklist, retention, reporting and agent/API access — not access to a token itself. |
+
+Initial conclusions:
+
+- **Essential at €29–39/month per organization is credible and likely conservative**, not overpriced. Test €29 vs €39 vs €49 rather than starting below €25; below that may signal "toy" and leave too little room for support and channel margin. Annual pricing around €290–390 (roughly two months free) is reasonable.
+- **Business at €59–99/month is plausible** for SMEs that need Microsoft 365/Entra ID or Google Workspace coverage, more decoys/channels, longer retention and co-branded reports. Keep it feature-led; do not promise managed SOC or incident response at this price.
+- **Free tier needs discipline.** Since basic canary tokens are free, a free decoy allowance is a marketing cost, not a moat. Keep Free to checklist + agent content + at most one limited decoy/channel; be ready to make live decoys trial-only if AWS/abuse costs or conversion do not justify it.
+- **Partner pricing should be wholesale, not public.** Comparable vendors are channel-first and quote-based. Start with a per-client partner price roughly 25–40% below self-service, annual commitment and volume thresholds, and validate with 3–5 Dutch MSPs before publishing anything.
+- **Charge per organization with explicit limits.** The comparables support the decision to avoid per-seat pricing for SMEs; €25–39 lands well below per-employee training platforms while remaining easy to approve. Keep no per-alert fees and include agent/API usage with fair-use limits.
+- **Biggest pricing risk:** an SME may see only "a few decoy keys" and compare it to free Canarytokens. Packaging and messaging must sell the outcome: fast detection of stolen credentials, a guided checklist with framework references, incident evidence for insurer/accountant/IT partner, and agent-friendly guidance — all in plain Dutch.
+- **Next validation step:** run 10–15 short interviews with Dutch SME owners and 3–5 MSPs/accountants, test a pricing page with €29/€39/€49 options, and offer a paid pilot/pre-sale. Ask what they already spend on IT support, awareness training and insurance, and whether annual invoicing or monthly iDEAL is preferred.
 
 ### Billing and commerce
 

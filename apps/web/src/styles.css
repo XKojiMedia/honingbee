@@ -1118,7 +1118,20 @@ body {
   }
 }
 
+.checklist-section-inactive {
+  display: none;
+}
+
 @media print {
+  .checklist-layout {
+    display: block !important;
+  }
+
+  .checklist-section-inactive {
+    display: block !important;
+    margin-top: 1rem;
+  }
+
   .topbar,
   .print-hide,
   [role="tablist"],
