@@ -32,4 +32,59 @@ describe("worker config", () => {
       }).PLATFORM_ADMIN_DISCORD_WEBHOOK_URL,
     ).toBe("https://discord.com/api/webhooks/123/abc");
   });
+
+  it("configures retention cleanup with bounded values", () => {
+    const defaults = loadWorkerConfig(baseEnv);
+    expect(defaults.RETENTION_CLEANUP_ENABLED).toBe(true);
+    expect(defaults.RETENTION_CLEANUP_INTERVAL_SECONDS).toBe(3600);
+    expect(defaults.AUDIT_LOG_RETENTION_DAYS).toBe(365);
+    expect(defaults.BILLING_WEBHOOK_EVENT_RETENTION_DAYS).toBe(30);
+    expect(
+      loadWorkerConfig({
+        ...baseEnv,
+        RETENTION_CLEANUP_ENABLED: "false",
+        RETENTION_CLEANUP_INTERVAL_SECONDS: "300",
+        AUDIT_LOG_RETENTION_DAYS: "90",
+        BILLING_WEBHOOK_EVENT_RETENTION_DAYS: "14",
+      }),
+    ).toMatchObject({
+      RETENTION_CLEANUP_ENABLED: false,
+      RETENTION_CLEANUP_INTERVAL_SECONDS: 300,
+      AUDIT_LOG_RETENTION_DAYS: 90,
+      BILLING_WEBHOOK_EVENT_RETENTION_DAYS: 14,
+    });
+    expect(() =>
+      loadWorkerConfig({ ...baseEnv, RETENTION_CLEANUP_INTERVAL_SECONDS: "30" }),
+    ).toThrow("RETENTION_CLEANUP_INTERVAL_SECONDS");
+    expect(() =>
+      loadWorkerConfig({ ...baseEnv, AUDIT_LOG_RETENTION_DAYS: "7" }),
+    ).toThrow("AUDIT_LOG_RETENTION_DAYS");
+    expect(() =>
+      loadWorkerConfig({ ...baseEnv, BILLING_WEBHOOK_EVENT_RETENTION_DAYS: "1" }),
+    ).toThrow("BILLING_WEBHOOK_EVENT_RETENTION_DAYS");
+    expect(() =>
+      loadWorkerConfig({ ...baseEnv, RETENTION_CLEANUP_INTERVAL_SECONDS: "86401" }),
+    ).toThrow("RETENTION_CLEANUP_INTERVAL_SECONDS");
+    expect(() => loadWorkerConfig({ ...baseEnv, AUDIT_LOG_RETENTION_DAYS: "3651" })).toThrow(
+      "AUDIT_LOG_RETENTION_DAYS",
+    );
+    expect(() =>
+      loadWorkerConfig({ ...baseEnv, BILLING_WEBHOOK_EVENT_RETENTION_DAYS: "366" }),
+    ).toThrow("BILLING_WEBHOOK_EVENT_RETENTION_DAYS");
+    expect(() =>
+      loadWorkerConfig({ ...baseEnv, RETENTION_CLEANUP_ENABLED: "yes" }),
+    ).toThrow("RETENTION_CLEANUP_ENABLED");
+    expect(
+      loadWorkerConfig({
+        ...baseEnv,
+        RETENTION_CLEANUP_INTERVAL_SECONDS: "86400",
+        AUDIT_LOG_RETENTION_DAYS: "3650",
+        BILLING_WEBHOOK_EVENT_RETENTION_DAYS: "365",
+      }),
+    ).toMatchObject({
+      RETENTION_CLEANUP_INTERVAL_SECONDS: 86400,
+      AUDIT_LOG_RETENTION_DAYS: 3650,
+      BILLING_WEBHOOK_EVENT_RETENTION_DAYS: 365,
+    });
+  });
 });

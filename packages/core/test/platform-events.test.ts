@@ -68,6 +68,35 @@ describe("platform events", () => {
     });
   });
 
+  it("formats billing webhook failure platform events", () => {
+    const payload = formatDiscordPlatformEventPayload({
+      type: "billing.webhook_failed",
+      occurredAt: "2027-01-01T10:00:00.000Z",
+      reason: "unknown_price",
+      eventType: "customer.subscription.created",
+      eventId: "evt_1",
+    });
+    expect(payload).toMatchObject({
+      allowed_mentions: { parse: [] },
+      embeds: [
+        {
+          title: "Billing webhook failed",
+          color: 0xb3261e,
+          timestamp: "2027-01-01T10:00:00.000Z",
+          fields: expect.arrayContaining([
+            { name: "Reason", value: "`unknown_price`", inline: true },
+            {
+              name: "Event type",
+              value: "`customer.subscription.created`",
+              inline: true,
+            },
+            { name: "Event ID", value: "`evt_1`" },
+          ]),
+        },
+      ],
+    });
+  });
+
   it("posts to the Discord webhook and swallows delivery failures", async () => {
     const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }));
     const sink = new DiscordWebhookPlatformEventSink({

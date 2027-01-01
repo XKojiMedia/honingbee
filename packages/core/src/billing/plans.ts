@@ -4,6 +4,8 @@ export type PlanCode = (typeof PLAN_CODES)[number];
 export const PLAN_STATUSES = ["active", "trialing", "past_due", "canceled"] as const;
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 
+export const ENTITLED_PLAN_STATUSES = ["active", "trialing"] as const;
+
 export const PLAN_SOURCES = ["default", "admin", "billing"] as const;
 export type PlanSource = (typeof PLAN_SOURCES)[number];
 
@@ -69,6 +71,10 @@ export function isPlanCode(value: string): value is PlanCode {
 
 export function isPlanStatus(value: string): value is PlanStatus {
   return (PLAN_STATUSES as readonly string[]).includes(value);
+}
+
+export function isEntitledPlanStatus(value: string): value is PlanStatus {
+  return (ENTITLED_PLAN_STATUSES as readonly string[]).includes(value);
 }
 
 export function getPlanDefinition(code: PlanCode): PlanDefinition {

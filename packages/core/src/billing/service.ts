@@ -11,6 +11,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import {
   DEFAULT_PLAN_CODE,
   PLAN_CATALOG,
+  isEntitledPlanStatus,
   isPlanCode,
   type PlanCode,
   type PlanDefinition,
@@ -58,11 +59,7 @@ export interface AssignOrganizationPlanInput {
 }
 
 function effectivePlanCode(record: OrganizationPlanRecord | null): PlanCode {
-  if (
-    !record ||
-    (record.status !== "active" && record.status !== "trialing") ||
-    !isPlanCode(record.plan_code)
-  ) {
+  if (!record || !isEntitledPlanStatus(record.status) || !isPlanCode(record.plan_code)) {
     return DEFAULT_PLAN_CODE;
   }
   return record.plan_code;

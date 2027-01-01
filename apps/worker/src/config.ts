@@ -24,6 +24,23 @@ const workerConfigSchema = z.object({
   WORKER_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(10).max(3600).default(60),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(2),
   NOTIFICATION_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(300).default(10),
+  RETENTION_CLEANUP_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
+  RETENTION_CLEANUP_INTERVAL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(60)
+    .max(86400)
+    .default(3600),
+  AUDIT_LOG_RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(365),
+  BILLING_WEBHOOK_EVENT_RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .min(7)
+    .max(365)
+    .default(30),
   PLATFORM_ADMIN_DISCORD_WEBHOOK_URL: discordWebhookUrlSchema,
 });
 

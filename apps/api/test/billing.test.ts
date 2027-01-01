@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PlatformEvent } from "@honingbee/core";
 import {
   acceptInvitationViaHttp,
   createOrganizationViaHttp,
@@ -73,15 +74,22 @@ let sequence = 0;
 describe("Stripe billing", () => {
   let ctx: TestContext;
   const fetchMock = vi.fn();
+  const platformEvents: PlatformEvent[] = [];
 
   beforeAll(async () => {
     ctx = await createTestContext({
       stripeBilling: stripeConfig(fetchMock as unknown as typeof fetch),
+      platformEventSink: {
+        emit(event) {
+          platformEvents.push(event);
+        },
+      },
     });
   });
 
   beforeEach(async () => {
     await resetTestData(ctx.db);
+    platformEvents.length = 0;
     fetchMock.mockReset();
     fetchMock.mockImplementation(async (url: string) => {
       if (url.startsWith("https://api.stripe.com/v1/prices")) {
@@ -558,6 +566,24 @@ describe("Stripe billing", () => {
     });
     expect(response.statusCode).toBe(502);
     expect(response.json().error.code).toBe("billing_webhook_unresolved");
+    const retried = await ctx.app.inject({
+      method: "POST",
+      url: "/api/billing/webhook",
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signPayload(payload, WEBHOOK_SECRET),
+      },
+      payload,
+    });
+    expect(retried.statusCode).toBe(502);
+    expect(platformEvents.filter((entry) => entry.type === "billing.webhook_failed")).toEqual([
+      expect.objectContaining({
+        type: "billing.webhook_failed",
+        reason: "unknown_price",
+        eventType: "customer.subscription.created",
+        eventId: "evt_unknown_price",
+      }),
+    ]);
     expect(
       await ctx.db
         .selectFrom("billing_webhook_events")

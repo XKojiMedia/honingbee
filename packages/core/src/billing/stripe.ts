@@ -4,12 +4,19 @@ import type { Database } from "@honingbee/database";
 import { recordAudit } from "../audit";
 import type { OrganizationAuthorizer, TenantActor } from "../authorization";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../errors";
+import {
+  emitPlatformEvent,
+  noopPlatformEventSink,
+  type PlatformEventSink,
+} from "../platform-events";
 import { PLAN_CATALOG, isPlanCode, type PlanCode, type PlanStatus } from "./plans";
 
 const PAID_PLAN_CODE: PlanCode = "essential";
 const WEBHOOK_SIGNATURE_TOLERANCE_SECONDS = 300;
 const PRICE_CACHE_TTL_MS = 5 * 60 * 1000;
 const CHECKOUT_PENDING_TTL_MS = 15 * 60 * 1000;
+const WEBHOOK_FAILURE_ALERT_DEDUPE_TTL_MS = 10 * 60 * 1000;
+const WEBHOOK_FAILURE_ALERT_DEDUPE_MAX = 500;
 
 export const STRIPE_PRICE_LOOKUP_KEYS = {
   monthly: "honingbee_essential_monthly",
@@ -63,23 +70,6 @@ function billingConfigurationError(): AppError {
     502,
     "billing_configuration_error",
     "Billing plan is not configured correctly",
-  );
-}
-
-function unresolvedWebhookError(reason: string, event: ParsedStripeEvent): AppError {
-  console.error(
-    JSON.stringify({
-      level: "error",
-      message: "billing webhook could not be applied",
-      reason,
-      eventId: event.id,
-      eventType: event.type,
-    }),
-  );
-  return new AppError(
-    502,
-    "billing_webhook_unresolved",
-    "Billing webhook event could not be processed",
   );
 }
 
@@ -206,12 +196,56 @@ export class StripeBillingService {
     prices: Record<BillingInterval, StripePrice>;
     expiresAt: number;
   } | null = null;
+  private readonly webhookFailureAlertCache = new Map<string, number>();
 
   constructor(
     private readonly db: Kysely<Database>,
     private readonly authorizer: OrganizationAuthorizer,
     private readonly config?: StripeBillingConfig,
+    private readonly platformEvents: PlatformEventSink = noopPlatformEventSink,
   ) {}
+
+  private emitWebhookFailureAlert(reason: string, event: ParsedStripeEvent): void {
+    const now = Date.now();
+    for (const [key, expiresAt] of this.webhookFailureAlertCache) {
+      if (expiresAt <= now) this.webhookFailureAlertCache.delete(key);
+    }
+    const cacheKey = `${event.id}:${reason}`;
+    if (this.webhookFailureAlertCache.has(cacheKey)) return;
+    if (this.webhookFailureAlertCache.size >= WEBHOOK_FAILURE_ALERT_DEDUPE_MAX) {
+      const oldest = this.webhookFailureAlertCache.keys().next().value;
+      if (oldest !== undefined) this.webhookFailureAlertCache.delete(oldest);
+    }
+    this.webhookFailureAlertCache.set(
+      cacheKey,
+      now + WEBHOOK_FAILURE_ALERT_DEDUPE_TTL_MS,
+    );
+    emitPlatformEvent(this.platformEvents, {
+      type: "billing.webhook_failed",
+      occurredAt: new Date().toISOString(),
+      reason,
+      eventType: event.type,
+      eventId: event.id,
+    });
+  }
+
+  private unresolvedWebhookError(reason: string, event: ParsedStripeEvent): AppError {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        message: "billing webhook could not be applied",
+        reason,
+        eventId: event.id,
+        eventType: event.type,
+      }),
+    );
+    this.emitWebhookFailureAlert(reason, event);
+    return new AppError(
+      502,
+      "billing_webhook_unresolved",
+      "Billing webhook event could not be processed",
+    );
+  }
 
   isConfigured(): boolean {
     return this.config !== undefined;
@@ -452,7 +486,7 @@ export class StripeBillingService {
       getString(object.customer) ??
       (isObject(object.customer) ? getString(object.customer.id) : null);
     if (!subscriptionId || !customer) {
-      throw unresolvedWebhookError("missing_subscription", event);
+      throw this.unresolvedWebhookError("missing_subscription", event);
     }
 
     const metadata = isObject(object.metadata) ? object.metadata : {};
@@ -467,12 +501,12 @@ export class StripeBillingService {
       metadataOrganizationId &&
       existingBySubscription.organization_id !== metadataOrganizationId
     ) {
-      throw unresolvedWebhookError("organization_mismatch", event);
+      throw this.unresolvedWebhookError("organization_mismatch", event);
     }
     const organizationId =
       metadataOrganizationId ?? existingBySubscription?.organization_id ?? null;
     if (!organizationId) {
-      throw unresolvedWebhookError("unknown_organization", event);
+      throw this.unresolvedWebhookError("unknown_organization", event);
     }
 
     // Serialize subscription events per organization so ordering checks and upserts are atomic.
@@ -483,7 +517,7 @@ export class StripeBillingService {
       .forUpdate()
       .executeTakeFirst();
     if (!organization) {
-      throw unresolvedWebhookError("unknown_organization", event);
+      throw this.unresolvedWebhookError("unknown_organization", event);
     }
     const existing = await trx
       .selectFrom("organization_plans")
@@ -516,7 +550,7 @@ export class StripeBillingService {
       }
     }
     if (!planCode) {
-      throw unresolvedWebhookError("unknown_price", event);
+      throw this.unresolvedWebhookError("unknown_price", event);
     }
 
     const status = mapSubscriptionStatus(getString(object.status));

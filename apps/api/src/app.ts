@@ -160,7 +160,12 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   );
   app.decorate(
     "stripeBillingService",
-    new StripeBillingService(deps.db, organizationAuthorizer, deps.stripeBilling),
+    new StripeBillingService(
+      deps.db,
+      organizationAuthorizer,
+      deps.stripeBilling,
+      deps.platformEventSink,
+    ),
   );
   app.decorate(
     "eventIngestionService",

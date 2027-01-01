@@ -81,6 +81,13 @@ export type PlatformEvent =
       sourceIp: string | null;
       region: string | null;
       errorCode: string | null;
+    }
+  | {
+      type: "billing.webhook_failed";
+      occurredAt: string;
+      reason: string;
+      eventType: string;
+      eventId: string;
     };
 
 export interface PlatformEventSink {
@@ -151,6 +158,7 @@ export function formatDiscordPlatformEventPayload(event: PlatformEvent): Record<
     "honeytoken.created": "New decoy created",
     "credential.provisioned": "Decoy key generated",
     "honeytoken.triggered": "Decoy key used",
+    "billing.webhook_failed": "Billing webhook failed",
   };
 
   let fields: Array<{ name: string; value: string; inline?: boolean }>;
@@ -202,6 +210,13 @@ export function formatDiscordPlatformEventPayload(event: PlatformEvent): Record<
         { name: "Event ID", value: discordFieldValue(event.eventId) },
       ];
       break;
+    case "billing.webhook_failed":
+      fields = [
+        { name: "Reason", value: discordFieldValue(event.reason), inline: true },
+        { name: "Event type", value: discordFieldValue(event.eventType), inline: true },
+        { name: "Event ID", value: discordFieldValue(event.eventId) },
+      ];
+      break;
   }
 
   return {
@@ -212,7 +227,7 @@ export function formatDiscordPlatformEventPayload(event: PlatformEvent): Record<
     embeds: [
       {
         title: titleByType[event.type],
-        color: 0xffb81c,
+        color: event.type === "billing.webhook_failed" ? 0xb3261e : 0xffb81c,
         timestamp: event.occurredAt,
         fields,
         footer: { text: "Honingbee platform" },

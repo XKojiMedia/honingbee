@@ -8,6 +8,7 @@ import {
   NotificationDeliveryService,
   ProviderRegistry,
   ValidationError,
+  cleanupExpiredData,
   createDefaultNotificationProviderRegistry,
   loadCredentialKeyringFromEnv,
   noopPlatformEventSink,
@@ -66,6 +67,8 @@ const queue = new Queue<DetectionJob>(QUEUE_NAME, { connection: redis });
 let running = true;
 let pollInFlight = false;
 let notificationPollInFlight = false;
+let retentionInFlight = false;
+let retentionPromise: Promise<void> | null = null;
 let shutdownTimer: NodeJS.Timeout | undefined;
 
 function requestShutdown(signal: string): void {
@@ -253,6 +256,46 @@ async function pollPendingNotifications(): Promise<void> {
   }
 }
 
+function runRetentionCleanup(): Promise<void> {
+  if (retentionInFlight || !running) return Promise.resolve();
+  retentionInFlight = true;
+  const promise = (async () => {
+    try {
+      const result = await cleanupExpiredData(db, {
+        auditLogRetentionDays: config.AUDIT_LOG_RETENTION_DAYS,
+        billingWebhookEventRetentionDays: config.BILLING_WEBHOOK_EVENT_RETENTION_DAYS,
+      });
+      if (
+        result.events > 0 ||
+        result.notifications > 0 ||
+        result.auditLogs > 0 ||
+        result.billingWebhookEvents > 0
+      ) {
+        console.log(
+          JSON.stringify({
+            level: "info",
+            message: "retention cleanup completed",
+            ...result,
+          }),
+        );
+      }
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          message: "retention cleanup failed",
+          error: errorIdentifier(error),
+        }),
+      );
+    }
+  })().finally(() => {
+    retentionInFlight = false;
+    retentionPromise = null;
+  });
+  retentionPromise = promise;
+  return promise;
+}
+
 async function processJob(job: Job<DetectionJob>): Promise<{
   records: number;
   malformed: number;
@@ -335,6 +378,13 @@ async function run(): Promise<void> {
   const notificationPollTimer = setInterval(() => {
     void pollPendingNotifications();
   }, config.NOTIFICATION_POLL_INTERVAL_SECONDS * 1000);
+  let retentionTimer: NodeJS.Timeout | undefined;
+  if (config.RETENTION_CLEANUP_ENABLED) {
+    void runRetentionCleanup();
+    retentionTimer = setInterval(() => {
+      void runRetentionCleanup();
+    }, config.RETENTION_CLEANUP_INTERVAL_SECONDS * 1000);
+  }
 
   await new Promise<void>((resolve) => {
     const check = () => {
@@ -349,6 +399,10 @@ async function run(): Promise<void> {
 
   clearInterval(pollTimer);
   clearInterval(notificationPollTimer);
+  if (retentionTimer) clearInterval(retentionTimer);
+  if (retentionPromise) {
+    await retentionPromise.catch(() => {});
+  }
   if (shutdownTimer) clearTimeout(shutdownTimer);
   await worker.close();
   await queue.close();
