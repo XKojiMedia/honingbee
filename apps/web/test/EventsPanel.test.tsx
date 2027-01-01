@@ -95,6 +95,27 @@ describe("EventsPanel", () => {
     expect(await screen.findByText(/ListUsers/)).toBeTruthy();
   });
 
+  it("copies a sanitized AI prompt for the filtered activity", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<EventsPanel organizationId="org-1" />);
+    expect(await screen.findByText(/ListUsers/)).toBeTruthy();
+    await user.click(screen.getByRole("combobox", { name: "Result" }));
+    await user.click(await screen.findByRole("option", { name: "Succeeded" }));
+    await user.click(screen.getByRole("button", { name: "Copy AI prompt" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const copied = writeText.mock.calls[0]?.[0] as string;
+    expect(copied).toContain("ListBuckets");
+    expect(copied).not.toContain("ListUsers");
+    expect(copied).not.toContain("198.51.100.7");
+    expect(copied).not.toContain("AKIATESTTWO");
+    expect(copied).toContain("https://honingbee.com/guides/incident-guidance.md");
+  });
+
   it("shows the upgrade error when CSV export is not included", async () => {
     const user = userEvent.setup();
     exportEventsCsv.mockRejectedValue(

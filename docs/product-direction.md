@@ -153,6 +153,8 @@ Why this matters:
 
 #### 4A — Agent-readable content, prompts and skills (start early)
 
+Status: shipped — public `/llms.txt`, `/llms-full.txt`, markdown guides under `/guides/`, `/prompts.md`, versioned skills under `/skills/`, and in-app **Copy AI prompt** actions. See [`agent-content.md`](agent-content.md).
+
 This is the cheapest and highest-leverage layer; it can ship as soon as the checklist and guidebook content exists.
 
 - **`llms.txt` on the public site:** a concise, stable map of Honingbee for agents at `https://honingbee.com/llms.txt` (plus an optional `llms-full.txt` with expanded markdown). It should explain what Honingbee is, who it is for, links to public guides/checklists, key terminology (decoy, honeypot, activity, investigation), safety/disclaimer boundaries, and where agents can find current product docs. No customer data, secrets, or internal admin details.

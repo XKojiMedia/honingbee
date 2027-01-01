@@ -15,5 +15,9 @@ test-results/
 crash.log
 *.tfvars
 !*.tfvars.example
+/apps/web/public/llms.txt
+/apps/web/public/llms-full.txt
+/apps/web/public/guides/
+/apps/web/public/prompts.md
 infra/terraform/setup.local.json
 infra/terraform/setup.local.outputs.json

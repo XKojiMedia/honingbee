@@ -16,11 +16,14 @@ COPY packages/providers/aws/package.json packages/providers/aws/package.json
 RUN pnpm install --frozen-lockfile
 
 COPY apps/web apps/web
+COPY packages/core packages/core
+COPY docs docs
+COPY scripts scripts
 
 ARG VITE_API_URL=https://api.honingbee.com
 ENV VITE_API_URL=${VITE_API_URL}
 
-RUN pnpm --filter @honingbee/web build
+RUN pnpm agent:content:generate && pnpm --filter @honingbee/web build
 
 FROM nginx:1.27-alpine
 

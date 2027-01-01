@@ -163,6 +163,24 @@ describe("ChecklistPanel", () => {
     ).toBeTruthy();
   });
 
+  it("copies an AI prompt with the current checklist context", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<ChecklistPanel organizationId="org-1" />);
+
+    expect(await screen.findByRole("heading", { name: "Security checklist" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Copy AI prompt" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const copied = writeText.mock.calls[0]?.[0] as string;
+    expect(copied).toContain("Turn on MFA for email and admin accounts");
+    expect(copied).toContain("https://honingbee.com/guides/security-checklist.md");
+    expect(await screen.findByText("Copied")).toBeTruthy();
+  });
+
   it("shows read-only controls to members", async () => {
     apiMock.getChecklist.mockResolvedValue(checklist(false));
     render(<ChecklistPanel organizationId="org-1" />);

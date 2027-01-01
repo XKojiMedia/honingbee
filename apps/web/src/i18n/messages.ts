@@ -91,6 +91,31 @@ export const messages = {
     "common.copied": "Copied",
     "common.done": "Done",
     "common.loading": "Loading…",
+    "agentPrompt.copy": "Copy AI prompt",
+    "agentPrompt.note": "Note",
+    "agentPrompt.references": "References",
+    "agentPrompt.checklist.intro":
+      "Help me review my Honingbee security checklist and tell me the next three practical things to fix.",
+    "agentPrompt.checklist.context":
+      "Context: this is a self-assessed checklist, not a certification or audit result. Use plain language for a Dutch SME. Ask for missing facts instead of inventing them, and do not claim Honingbee verified or certified anything.",
+    "agentPrompt.checklist.progress":
+      "Progress: {{done}} of {{total}} handled ({{notApplicable}} not applicable).",
+    "agentPrompt.checklist.focus": "Suggested focus:",
+    "agentPrompt.checklist.items": "Checklist context:",
+    "agentPrompt.checklist.reference":
+      "Full checklist reference: https://honingbee.com/guides/security-checklist.md",
+    "agentPrompt.activity.intro":
+      "Help me understand this Honingbee decoy activity and what to do next.",
+    "agentPrompt.activity.context":
+      "Context: Honingbee detects AWS CloudTrail management API calls made with a planted decoy key. It does not detect local file access, S3 object/data-plane calls, or activity that is not an AWS management API call. Failed or denied calls still matter.",
+    "agentPrompt.activity.list": "Activity ({{count}} shown):",
+    "agentPrompt.activity.columns":
+      "Time (UTC) | Service | Operation | Region | Outcome | Error | Decoy",
+    "agentPrompt.activity.truncated": "Showing the latest {{shown}} of {{total}} events.",
+    "agentPrompt.activity.instructions":
+      "Explain what the calls mean, list the first steps (for example rotate the decoy key, check and replace real credentials in the same location, preserve evidence, contact your IT partner or insurer), and ask for missing facts instead of inventing them.",
+    "agentPrompt.activity.reference":
+      "Incident guidance: https://honingbee.com/guides/incident-guidance.md",
     "secret.title": "AWS key details",
     "secret.description": "Key {{id}} · version {{version}}",
     "secret.copyNote":
@@ -838,6 +863,32 @@ export const messages = {
     "common.copied": "Gekopieerd",
     "common.done": "Klaar",
     "common.loading": "Laden…",
+    "agentPrompt.copy": "Kopieer AI-prompt",
+    "agentPrompt.note": "Notitie",
+    "agentPrompt.references": "Verwijzingen",
+    "agentPrompt.checklist.intro":
+      "Help me mijn Honingbee-beveiligingschecklist te bekijken en geef me de drie belangrijkste praktische verbeterpunten.",
+    "agentPrompt.checklist.context":
+      "Context: dit is een zelf beoordeelde checklist, geen certificering of auditresultaat. Gebruik begrijpelijke taal voor een Nederlands mkb-bedrijf. Vraag om ontbrekende feiten in plaats van ze te verzinnen en beweer niet dat Honingbee iets heeft geverifieerd of gecertificeerd.",
+    "agentPrompt.checklist.progress":
+      "Voortgang: {{done}} van {{total}} afgehandeld ({{notApplicable}} niet van toepassing).",
+    "agentPrompt.checklist.focus": "Voorgestelde focus:",
+    "agentPrompt.checklist.items": "Checklistcontext:",
+    "agentPrompt.checklist.reference":
+      "Volledige checklist: https://honingbee.com/guides/security-checklist.md",
+    "agentPrompt.activity.intro":
+      "Help me deze Honingbee-decoyactiviteit te begrijpen en te bepalen wat ik nu moet doen.",
+    "agentPrompt.activity.context":
+      "Context: Honingbee detecteert AWS CloudTrail-management-API-calls met een geplante decoy-sleutel. Het detecteert geen lokale bestandstoegang, S3-object-/dataplane-calls of activiteit die geen AWS-management-API-call is. Mislukte of geweigerde calls zijn nog steeds relevant.",
+    "agentPrompt.activity.list": "Activiteit ({{count}} weergegeven):",
+    "agentPrompt.activity.columns":
+      "Tijd (UTC) | Service | Bewerking | Regio | Uitkomst | Fout | Decoy",
+    "agentPrompt.activity.truncated":
+      "De nieuwste {{shown}} van {{total}} gebeurtenissen worden weergegeven.",
+    "agentPrompt.activity.instructions":
+      "Leg uit wat de calls betekenen, noem de eerste stappen (bijvoorbeeld de decoy-sleutel vervangen, echte inloggegevens op dezelfde locatie controleren en vervangen, bewijs bewaren, contact opnemen met je IT-leverancier of verzekeraar) en vraag om ontbrekende feiten in plaats van ze te verzinnen.",
+    "agentPrompt.activity.reference":
+      "Incidentrichtlijnen: https://honingbee.com/guides/incident-guidance.md",
     "secret.title": "AWS-sleutelgegevens",
     "secret.description": "Sleutel {{id}} · versie {{version}}",
     "secret.copyNote":

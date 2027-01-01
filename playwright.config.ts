@@ -64,7 +64,7 @@ export default defineConfig({
       }),
     },
     {
-      command: `pnpm --filter @honingbee/web dev --host localhost --port ${E2E_WEB_PORT} --strictPort --bypass-lock`,
+      command: `node --import tsx scripts/generate-agent-content.ts && pnpm --filter @honingbee/web dev --host localhost --port ${E2E_WEB_PORT} --strictPort --bypass-lock`,
       url: `${E2E_WEB_URL}/auth/sign-in`,
       reuseExistingServer: false,
       timeout: 60_000,

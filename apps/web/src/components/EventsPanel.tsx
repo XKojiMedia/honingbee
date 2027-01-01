@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { errorMessage, ErrorBanner, formatDate, StatusBadge } from "./Common";
+import { errorMessage, CopyButton, ErrorBanner, formatDate, StatusBadge } from "./Common";
+import { buildActivityPrompt } from "../lib/agentPrompts";
 
 const AUTO_REFRESH_MS = 30_000;
 
@@ -34,7 +35,7 @@ function serviceLabel(service: string | null): string | null {
 }
 
 export function EventsPanel({ organizationId }: { organizationId: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [events, setEvents] = useState<SecurityEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -129,6 +130,10 @@ export function EventsPanel({ organizationId }: { organizationId: string }) {
             <CardDescription className="mt-1">{t("activity.description")}</CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <CopyButton
+              value={buildActivityPrompt(locale, filtered)}
+              label={t("agentPrompt.copy")}
+            />
             <Button
               type="button"
               variant="outline"

@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx --watch apps/api/src/server.ts",
-    "dev:web": "pnpm --filter @honingbee/web dev",
-    "build:web": "pnpm --filter @honingbee/web build",
+    "dev:web": "pnpm agent:content:generate && pnpm --filter @honingbee/web dev",
+    "build:web": "pnpm agent:content:generate && pnpm --filter @honingbee/web build",
     "start": "node --import tsx apps/api/src/server.ts",
     "start:deploy": "pnpm db:auth:migrate && pnpm db:migrate && pnpm start",
     "worker": "node --env-file-if-exists=.env --import tsx apps/worker/src/worker.ts",
@@ -19,7 +19,8 @@
     "test:e2e": "node --import tsx e2e/prepare-db.ts && playwright test",
     "db:auth:migrate": "node --env-file-if-exists=.env --import tsx packages/auth/src/migrate-cli.ts",
     "db:migrate": "node --env-file-if-exists=.env --import tsx packages/database/src/migrate-cli.ts",
-    "aws:setup": "node --import tsx scripts/aws-setup.ts"
+    "aws:setup": "node --import tsx scripts/aws-setup.ts",
+    "agent:content:generate": "node --import tsx scripts/generate-agent-content.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

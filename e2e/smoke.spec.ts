@@ -5,6 +5,7 @@ import {
   E2E_ORGANIZATION_NAME,
   E2E_OWNER_EMAIL,
   E2E_OWNER_PASSWORD,
+  E2E_WEB_URL,
 } from "./config";
 import { seedDetectionEvents } from "./seed";
 
@@ -65,6 +66,22 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
     "href",
     /mailto:info@honingbee\.com/,
   );
+
+  for (const [path, expected] of [
+    ["/llms.txt", "https://honingbee.com/guides/security-checklist.md"],
+    ["/llms-full.txt", "# Honingbee security checklist"],
+    ["/guides/product-overview.md", "## Current scope and limits"],
+    ["/guides/security-checklist.md", "`accounts-mfa`"],
+    ["/guides/endpoint-security-guidebook.md", "## 3. Decoys on endpoints"],
+    ["/guides/incident-guidance.md", "## Incident summary template"],
+    ["/prompts.md", "## Safety and citation rules"],
+    ["/skills/honingbee-setup/SKILL.md", "name: honingbee-setup"],
+  ] as const) {
+    const response = await page.request.get(`${E2E_WEB_URL}${path}`);
+    expect(response.status(), path).toBe(200);
+    expect(await response.text(), path).toContain(expected);
+  }
+
   await page.getByRole("link", { name: "Get started with Google" }).click();
   await expect(page).toHaveURL(/\/auth\/sign-in$/);
   await expect(page.getByRole("button", { name: /Continue with Google/ })).toBeVisible();
@@ -111,6 +128,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
 
   await page.getByRole("tab", { name: "Activity" }).click();
   await expect(page.getByText("ListUsers · IAM")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy AI prompt" })).toBeVisible();
   await expect(page.getByText("ListBuckets · S3")).toBeVisible();
   await expect(page.getByText(seeded.accessKeyId).first()).toBeVisible();
 
@@ -141,6 +159,12 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await expect(
     page.getByRole("heading", { name: "Accounts and sign-in", level: 3 }),
   ).toBeVisible();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy AI prompt" }).click();
+  await expect(page.getByText("Copied").first()).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toContain("Turn on MFA for email and admin accounts");
   await expect(
     page.getByText(/NCSC basisprincipe 4 · Cbw maatregel 8 · CIS 6\.3, 6\.4, 6\.5/),
   ).toBeVisible();

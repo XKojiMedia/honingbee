@@ -38,7 +38,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { errorMessage, ErrorBanner, formatDate } from "./Common";
+import { errorMessage, CopyButton, ErrorBanner, formatDate } from "./Common";
+import { buildChecklistPrompt } from "../lib/agentPrompts";
 
 const STATUSES: ChecklistStatus[] = ["todo", "in_progress", "done", "not_applicable"];
 const UNSET_SELECT_VALUE = "__unset__";
@@ -122,7 +123,7 @@ function statusLabel(t: (key: MessageKey) => string, status: ChecklistStatus): s
 }
 
 export function ChecklistPanel({ organizationId }: { organizationId: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [checklist, setChecklist] = useState<SecurityChecklist | null>(null);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -298,6 +299,12 @@ export function ChecklistPanel({ organizationId }: { organizationId: string }) {
               <p className="mt-1 text-xs text-muted-foreground">{t("checklist.disclaimer")}</p>
             </div>
             <div className="print-hide flex flex-wrap items-center gap-2">
+              {checklist && (
+                <CopyButton
+                  value={buildChecklistPrompt(locale, checklist, noteDrafts)}
+                  label={t("agentPrompt.copy")}
+                />
+              )}
               <Button type="button" variant="outline" size="sm" onClick={openProfileDialog}>
                 <Building2 />
                 {t("checklist.profile.open")}
