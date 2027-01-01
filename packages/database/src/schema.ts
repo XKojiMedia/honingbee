@@ -117,6 +117,7 @@ export interface EventsTable {
 export interface InvestigationsTable {
   id: Generated<string>;
   organization_id: string;
+  credential_id: string | null;
   title: string;
   description: string | null;
   status: Generated<InvestigationStatus>;

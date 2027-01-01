@@ -20,6 +20,7 @@ export interface RetentionCleanupOptions {
 export interface RetentionCleanupResult {
   events: number;
   notifications: number;
+  investigations: number;
   auditLogs: number;
   billingWebhookEvents: number;
 }
@@ -102,6 +103,40 @@ export async function cleanupExpiredData(
     return result.rows.length;
   }, batchSize, maxBatches);
 
+  const investigations = await deleteInBatches(async () => {
+    // Anchor on the latest linked event or opened_at so note updates cannot
+    // extend retention past the plan's activity window.
+    const result = await sql<{ id: string }>`
+      DELETE FROM investigations
+      WHERE id IN (
+        SELECT i.id
+        FROM investigations i
+        LEFT JOIN organization_plans p ON p.organization_id = i.organization_id
+        CROSS JOIN LATERAL (
+          SELECT GREATEST(
+            i.opened_at,
+            COALESCE(MAX(e.occurred_at), i.opened_at)
+          ) AS anchor_at
+          FROM investigation_events ie
+          JOIN events e ON e.id = ie.event_id
+          WHERE ie.investigation_id = i.id
+        ) anchor
+        WHERE anchor.anchor_at < ${now}::timestamptz - make_interval(
+          days => CASE
+            WHEN p.plan_code = ${PLAN_CATALOG.essential.code}
+              AND p.status IN (${ENTITLED_STATUSES_SQL})
+            THEN CAST(${ESSENTIAL_RETENTION_DAYS} AS integer)
+            ELSE CAST(${FREE_RETENTION_DAYS} AS integer)
+          END
+        )
+        ORDER BY anchor.anchor_at ASC
+        LIMIT ${batchSize}
+      )
+      RETURNING id
+    `.execute(db);
+    return result.rows.length;
+  }, batchSize, maxBatches);
+
   const auditLogs = await deleteInBatches(async () => {
     const result = await sql<{ id: string }>`
       DELETE FROM audit_logs
@@ -136,5 +171,5 @@ export async function cleanupExpiredData(
     return result.rows.length;
   }, batchSize, maxBatches);
 
-  return { events, notifications, auditLogs, billingWebhookEvents };
+  return { events, notifications, investigations, auditLogs, billingWebhookEvents };
 }

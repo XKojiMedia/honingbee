@@ -13,6 +13,8 @@ describe("application roles", () => {
       expect(appRoles[role].authorize({ credential: ["rotate"] }).success).toBe(true);
       expect(appRoles[role].authorize({ checklist: ["read"] }).success).toBe(true);
       expect(appRoles[role].authorize({ checklist: ["manage"] }).success).toBe(true);
+      expect(appRoles[role].authorize({ investigation: ["read"] }).success).toBe(true);
+      expect(appRoles[role].authorize({ investigation: ["manage"] }).success).toBe(true);
       expect(appRoles[role].authorize({ billing: ["read"] }).success).toBe(true);
       expect(appRoles[role].authorize({ billing: ["manage"] }).success).toBe(true);
     }
@@ -27,6 +29,8 @@ describe("application roles", () => {
     expect(appRoles.member.authorize({ credential: ["rotate"] }).success).toBe(false);
     expect(appRoles.member.authorize({ checklist: ["read"] }).success).toBe(true);
     expect(appRoles.member.authorize({ checklist: ["manage"] }).success).toBe(false);
+    expect(appRoles.member.authorize({ investigation: ["read"] }).success).toBe(true);
+    expect(appRoles.member.authorize({ investigation: ["manage"] }).success).toBe(false);
     expect(appRoles.member.authorize({ billing: ["read"] }).success).toBe(true);
     expect(appRoles.member.authorize({ billing: ["manage"] }).success).toBe(false);
   });

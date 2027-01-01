@@ -31,6 +31,29 @@ const DEFAULT_MAX_BACKOFF_MS = 15 * 60 * 1000;
 const STALE_SENDING_MS = 5 * 60 * 1000;
 const TEST_SEND_WINDOW_MS = 60_000;
 const TEST_SEND_MAX_PER_WINDOW = 5;
+const EMAIL_TEST_MAX_PER_ORG_PER_MINUTE = 5;
+const EMAIL_TEST_MAX_PLATFORM_PER_MINUTE = 20;
+const EMAIL_EVENT_MAX_PER_ORG_PER_HOUR = 60;
+const EMAIL_EVENT_MAX_PLATFORM_PER_HOUR = 500;
+
+async function countRecentEmailNotifications(
+  db: Kysely<Database>,
+  scope: { organizationId?: string; test: boolean; since: Date },
+): Promise<number> {
+  let query = db
+    .selectFrom("notifications")
+    .select(({ fn }) => fn.countAll<string>().as("count"))
+    .where("channel", "=", "email")
+    .where("created_at", ">=", scope.since);
+  query = scope.test
+    ? query.where("event_id", "is", null)
+    : query.where("event_id", "is not", null);
+  if (scope.organizationId) {
+    query = query.where("organization_id", "=", scope.organizationId);
+  }
+  const row = await query.executeTakeFirstOrThrow();
+  return Number(row.count);
+}
 
 export interface NotificationChannelView {
   id: string;
@@ -529,6 +552,23 @@ export class NotificationChannelService {
       throw new RateLimitError("A test notification is already being sent for this channel");
     }
     const bucket = checkBucket();
+    if (channel.provider_code === "email") {
+      const since = new Date(Date.now() - TEST_SEND_WINDOW_MS);
+      const [orgCount, platformCount] = await Promise.all([
+        countRecentEmailNotifications(this.db, {
+          organizationId: actor.organizationId,
+          test: true,
+          since,
+        }),
+        countRecentEmailNotifications(this.db, { test: true, since }),
+      ]);
+      if (
+        orgCount >= EMAIL_TEST_MAX_PER_ORG_PER_MINUTE ||
+        platformCount >= EMAIL_TEST_MAX_PLATFORM_PER_MINUTE
+      ) {
+        throw new RateLimitError("Too many test notifications; try again shortly");
+      }
+    }
     bucket.count += 1;
     this.testSendsInFlight.add(channel.id);
     const provider = this.providers.get(channel.provider_code);
@@ -812,6 +852,23 @@ export class NotificationDeliveryService {
     );
     if (!channel.enabled) {
       throw deliveryError("channel_disabled");
+    }
+    if (channel.provider_code === "email") {
+      const since = new Date(Date.now() - 60 * 60 * 1000);
+      const [orgCount, platformCount] = await Promise.all([
+        countRecentEmailNotifications(this.db, {
+          organizationId: notification.organization_id,
+          test: false,
+          since,
+        }),
+        countRecentEmailNotifications(this.db, { test: false, since }),
+      ]);
+      if (
+        orgCount > EMAIL_EVENT_MAX_PER_ORG_PER_HOUR ||
+        platformCount > EMAIL_EVENT_MAX_PLATFORM_PER_HOUR
+      ) {
+        throw deliveryError("email_rate_limited");
+      }
     }
     const event = await this.db
       .selectFrom("events")

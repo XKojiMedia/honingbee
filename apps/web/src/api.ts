@@ -164,6 +164,61 @@ export interface SecurityEvent {
   honeytoken_name: string | null;
 }
 
+export type InvestigationStatus = "open" | "investigating" | "resolved" | "dismissed";
+export type InvestigationSeverity = "low" | "medium" | "high" | "critical";
+export type InvestigationConfidence = "low" | "medium" | "high";
+export type InvestigationClassification =
+  | "credential_exposure"
+  | "test"
+  | "false_positive"
+  | "other";
+
+export interface InvestigationListItem {
+  id: string;
+  organization_id: string;
+  credential_id: string | null;
+  honeytoken_name: string | null;
+  title: string;
+  description: string | null;
+  status: InvestigationStatus;
+  severity: InvestigationSeverity;
+  confidence: InvestigationConfidence;
+  classification: InvestigationClassification | null;
+  event_count: number;
+  last_event_at: string | null;
+  opened_at: string;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InvestigationEvent {
+  id: string;
+  occurred_at: string;
+  received_at: string;
+  service: string | null;
+  operation: string | null;
+  outcome: string | null;
+  source_ip: string | null;
+  region: string | null;
+  error_code: string | null;
+  credential_id: string | null;
+  honeytoken_name: string | null;
+  relationship: string | null;
+}
+
+export interface InvestigationDetail extends InvestigationListItem {
+  canManage: boolean;
+  events_truncated: boolean;
+  events: InvestigationEvent[];
+}
+
+export interface UpdateInvestigationInput {
+  status?: InvestigationStatus;
+  classification?: InvestigationClassification | null;
+  description?: string | null;
+}
+
 export interface NotificationProviderInfo {
   providerCode: string;
   displayName: string;
@@ -380,6 +435,26 @@ export const api = {
 
   listEvents: (organizationId: string) =>
     request<SecurityEvent[]>("/api/events", { organizationId }),
+
+  listInvestigations: (organizationId: string, status?: InvestigationStatus) =>
+    request<InvestigationListItem[]>(
+      `/api/investigations${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+      { organizationId },
+    ),
+  getInvestigation: (organizationId: string, id: string) =>
+    request<InvestigationDetail>(`/api/investigations/${encodeURIComponent(id)}`, {
+      organizationId,
+    }),
+  updateInvestigation: (
+    organizationId: string,
+    id: string,
+    patch: UpdateInvestigationInput,
+  ) =>
+    request<InvestigationDetail>(`/api/investigations/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: patch,
+      organizationId,
+    }),
 
   getPlan: (organizationId: string) =>
     request<TenantPlan>("/api/plan", { organizationId }),

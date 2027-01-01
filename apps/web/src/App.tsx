@@ -15,6 +15,7 @@ import {
   KeyRound,
   Menu,
   Shield,
+  ShieldAlert,
   SlidersHorizontal,
   Users,
 } from "lucide-react";
@@ -40,6 +41,7 @@ import { EventsPanel } from "./components/EventsPanel";
 import { ChecklistPanel } from "./components/ChecklistPanel";
 import { errorMessage, ErrorBanner, LoadingBlock } from "./components/Common";
 import { HoneytokensPage } from "./components/HoneytokensPage";
+import { InvestigationsPanel } from "./components/InvestigationsPanel";
 import { LandingPage } from "./components/LandingPage";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { LegalPage } from "./components/LegalPage";
@@ -330,6 +332,10 @@ function WorkspaceNavigation({ onNavigate }: { onNavigate?: () => void }) {
             <Activity />
             {t("app.tab.activity")}
           </TabsTrigger>
+          <TabsTrigger value="investigations">
+            <ShieldAlert />
+            {t("app.tab.investigations")}
+          </TabsTrigger>
           <TabsTrigger value="notifications">
             <BellRing />
             {t("app.tab.notifications")}
@@ -384,7 +390,7 @@ function SignedInApp({ route, pathname }: { route: SignedInRoute; pathname: stri
   const [adminLoading, setAdminLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [workspaceTab, setWorkspaceTab] = useState<
-    "honeytokens" | "events" | "notifications" | "checklist" | "plan"
+    "honeytokens" | "events" | "investigations" | "notifications" | "checklist" | "plan"
   >("honeytokens");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showCreateOrg, setShowCreateOrg] = useState(false);
@@ -518,7 +524,13 @@ function SignedInApp({ route, pathname }: { route: SignedInRoute; pathname: stri
       value={workspaceTab}
       onValueChange={(value) => {
         setWorkspaceTab(
-          value as "honeytokens" | "events" | "notifications" | "checklist" | "plan",
+          value as
+            | "honeytokens"
+            | "events"
+            | "investigations"
+            | "notifications"
+            | "checklist"
+            | "plan",
         );
         setMobileMenuOpen(false);
       }}
@@ -574,6 +586,12 @@ function SignedInApp({ route, pathname }: { route: SignedInRoute; pathname: stri
                 </TabsContent>
                 <TabsContent value="events" className="mt-0">
                   <EventsPanel key={`events-${activeOrg.id}`} organizationId={activeOrg.id} />
+                </TabsContent>
+                <TabsContent value="investigations" className="mt-0">
+                  <InvestigationsPanel
+                    key={`investigations-${activeOrg.id}`}
+                    organizationId={activeOrg.id}
+                  />
                 </TabsContent>
                 <TabsContent value="notifications" className="mt-0">
                   <NotificationsPanel

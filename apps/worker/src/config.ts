@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { discordWebhookUrlSchema } from "@honingbee/core";
+import { discordWebhookUrlSchema, isValidResendFromAddress } from "@honingbee/core";
 
 const redisUrlSchema = z
   .url()
@@ -53,7 +53,10 @@ const workerConfigSchema = z.object({
     .max(320)
     .optional()
     .transform((value) => value || undefined)
-    .refine((value) => !value || !/[\r\n]/.test(value), "must not contain line breaks"),
+    .refine(
+      (value) => !value || isValidResendFromAddress(value),
+      "must be a valid email address or 'Name <email@domain>'",
+    ),
 });
 
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;

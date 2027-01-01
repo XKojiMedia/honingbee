@@ -180,6 +180,51 @@ describe("retention cleanup", () => {
       ])
       .execute();
 
+    await ctx.db
+      .insertInto("investigations")
+      .values([
+        {
+          organization_id: free.id,
+          credential_id: null,
+          title: "Old free case",
+          description: null,
+          status: "resolved",
+          severity: "medium",
+          confidence: "low",
+          classification: null,
+          opened_at: daysAgo(10),
+          resolved_at: daysAgo(9),
+          updated_at: daysAgo(10),
+        },
+        {
+          organization_id: free.id,
+          credential_id: null,
+          title: "Recent free case",
+          description: null,
+          status: "open",
+          severity: "medium",
+          confidence: "low",
+          classification: null,
+          opened_at: daysAgo(1),
+          resolved_at: null,
+          updated_at: daysAgo(1),
+        },
+        {
+          organization_id: essential.id,
+          credential_id: null,
+          title: "Old essential case",
+          description: null,
+          status: "resolved",
+          severity: "medium",
+          confidence: "low",
+          classification: null,
+          opened_at: daysAgo(100),
+          resolved_at: daysAgo(99),
+          updated_at: daysAgo(100),
+        },
+      ])
+      .execute();
+
     const result = await cleanupExpiredData(ctx.db, {
       now,
       auditLogRetentionDays: 365,
@@ -188,9 +233,16 @@ describe("retention cleanup", () => {
     expect(result).toEqual({
       events: 8,
       notifications: 8,
+      investigations: 2,
       auditLogs: 1,
       billingWebhookEvents: 1,
     });
+    const remainingInvestigations = await ctx.db
+      .selectFrom("investigations")
+      .select(["title"])
+      .orderBy("title", "asc")
+      .execute();
+    expect(remainingInvestigations.map((row) => row.title)).toEqual(["Recent free case"]);
 
     const remainingEvents = await ctx.db
       .selectFrom("events")
@@ -220,6 +272,164 @@ describe("retention cleanup", () => {
       .select(["provider_event_id"])
       .execute();
     expect(webhookEvents.map((row) => row.provider_event_id)).toEqual(["evt_recent"]);
+  });
+
+  it("anchors investigation retention on the latest linked event and cascades event links", async () => {
+    const now = new Date("2027-01-15T12:00:00.000Z");
+    const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    const free = await createOrganization("anchor");
+    const provider = await ctx.db
+      .selectFrom("providers")
+      .select("id")
+      .where("code", "=", "aws")
+      .executeTakeFirstOrThrow();
+    const account = await ctx.db
+      .insertInto("provider_accounts")
+      .values({
+        provider_id: provider.id,
+        external_id: "123456789013",
+        capacity_limit: 10,
+        metadata: {},
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const oldEvent = await ctx.db
+      .insertInto("events")
+      .values({
+        organization_id: free.id,
+        provider_account_id: account.id,
+        credential_id: null,
+        provider_event_id: "anchor-old",
+        event_type: "aws_api_call",
+        occurred_at: daysAgo(10),
+        outcome: "failure",
+        event_data: {},
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const recentEvent = await ctx.db
+      .insertInto("events")
+      .values({
+        organization_id: free.id,
+        provider_account_id: account.id,
+        credential_id: null,
+        provider_event_id: "anchor-recent",
+        event_type: "aws_api_call",
+        occurred_at: daysAgo(1),
+        outcome: "failure",
+        event_data: {},
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const investigationRows = await ctx.db
+      .insertInto("investigations")
+      .values([
+        {
+          organization_id: free.id,
+          credential_id: null,
+          title: "Touched old case",
+          description: null,
+          status: "open",
+          severity: "medium",
+          confidence: "low",
+          classification: null,
+          opened_at: daysAgo(10),
+          resolved_at: null,
+          updated_at: daysAgo(1),
+        },
+        {
+          organization_id: free.id,
+          credential_id: null,
+          title: "Recent activity case",
+          description: null,
+          status: "open",
+          severity: "medium",
+          confidence: "low",
+          classification: null,
+          opened_at: daysAgo(10),
+          resolved_at: null,
+          updated_at: daysAgo(10),
+        },
+        {
+          organization_id: free.id,
+          credential_id: null,
+          title: "Cascade case",
+          description: null,
+          status: "open",
+          severity: "medium",
+          confidence: "low",
+          classification: null,
+          opened_at: daysAgo(1),
+          resolved_at: null,
+          updated_at: daysAgo(1),
+        },
+      ])
+      .returning(["id", "title"])
+      .execute();
+    const touchedOld = investigationRows.find(
+      (row) => row.title === "Touched old case",
+    )!;
+    const recentCase = investigationRows.find(
+      (row) => row.title === "Recent activity case",
+    )!;
+    const cascade = investigationRows.find((row) => row.title === "Cascade case")!;
+    await ctx.db
+      .insertInto("investigation_events")
+      .values([
+        {
+          investigation_id: recentCase.id,
+          event_id: recentEvent.id,
+          relationship: "related",
+        },
+        {
+          investigation_id: cascade.id,
+          event_id: oldEvent.id,
+          relationship: "triggered",
+        },
+      ])
+      .execute();
+    const notification = await ctx.db
+      .insertInto("notifications")
+      .values({
+        organization_id: free.id,
+        event_id: oldEvent.id,
+        investigation_id: touchedOld.id,
+        notification_channel_id: null,
+        channel: "slack",
+        destination: "Slack webhook",
+        status: "sent",
+        attempts: 1,
+        last_error: null,
+        next_attempt_at: daysAgo(1),
+        last_attempt_at: null,
+        sent_at: null,
+        created_at: daysAgo(1),
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+
+    const result = await cleanupExpiredData(ctx.db, { now });
+    expect(result.events).toBe(1);
+    expect(result.investigations).toBe(1);
+    const remaining = await ctx.db
+      .selectFrom("investigations")
+      .select(["title"])
+      .orderBy("title", "asc")
+      .execute();
+    expect(remaining.map((row) => row.title)).toEqual(["Cascade case", "Recent activity case"]);
+    const links = await ctx.db
+      .selectFrom("investigation_events")
+      .select(["investigation_id", "event_id"])
+      .execute();
+    expect(links).toEqual([
+      { investigation_id: recentCase.id, event_id: recentEvent.id },
+    ]);
+    const storedNotification = await ctx.db
+      .selectFrom("notifications")
+      .select(["event_id", "investigation_id"])
+      .where("id", "=", notification.id)
+      .executeTakeFirstOrThrow();
+    expect(storedNotification).toEqual({ event_id: null, investigation_id: null });
   });
 
   it("deletes in bounded batches across runs", async () => {

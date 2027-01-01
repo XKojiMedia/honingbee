@@ -56,6 +56,10 @@ const STATUS_TONES: Record<string, string> = {
   failure: "bg-[var(--hb-danger-bg)] text-[var(--hb-danger)]",
   deleted: "bg-[var(--hb-danger-bg)] text-[var(--hb-danger)]",
   unavailable: "bg-[var(--hb-danger-bg)] text-[var(--hb-danger)]",
+  open: "bg-[var(--hb-warn-bg)] text-[var(--hb-link)]",
+  investigating: "bg-[var(--hb-warn-bg)] text-[var(--hb-link)]",
+  resolved: "bg-[var(--hb-success-bg)] text-[var(--hb-success)]",
+  dismissed: "bg-muted text-muted-foreground",
 };
 
 export function StatusBadge({ status }: { status: string }) {

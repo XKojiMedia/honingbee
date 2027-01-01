@@ -19,6 +19,7 @@ describe("invitation emails", () => {
     );
     for (const bad of [
       "javascript:alert(1)",
+      "http://honingbee.com",
       "https://user:pass@honingbee.com",
       "https://honingbee.com/path",
       "https://honingbee.com?x=1",
@@ -26,6 +27,9 @@ describe("invitation emails", () => {
     ]) {
       expect(() => buildAcceptInvitationUrl(bad, "inv-1")).toThrow();
     }
+    expect(buildAcceptInvitationUrl("http://localhost:4173", "inv-1")).toBe(
+      "http://localhost:4173/auth/accept-invitation?invitationId=inv-1",
+    );
     const content = buildInvitationEmail({
       organizationName: "Acme\u202E <b>Labs</b>",
       invitationId: "inv/123",

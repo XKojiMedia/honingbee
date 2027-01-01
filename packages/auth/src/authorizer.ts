@@ -7,6 +7,7 @@ import {
   type ChecklistAction,
   type CredentialAction,
   type HoneytokenAction,
+  type InvestigationAction,
   type NotificationAction,
   type OrganizationAuthorizer,
   type PlatformAdminAuthorizer,
@@ -70,6 +71,19 @@ export class BetterAuthOrganizationAuthorizer implements OrganizationAuthorizer 
     );
   }
 
+  async assertInvestigationPermission(input: {
+    userId: string;
+    organizationId: string;
+    action: InvestigationAction;
+  }): Promise<void> {
+    await this.assertPermission(
+      input.userId,
+      input.organizationId,
+      "investigation",
+      input.action,
+    );
+  }
+
   async assertBillingPermission(input: {
     userId: string;
     organizationId: string;
@@ -86,7 +100,13 @@ export class BetterAuthOrganizationAuthorizer implements OrganizationAuthorizer 
   private async assertPermission(
     userId: string,
     organizationId: string,
-    resource: "honeytoken" | "credential" | "notification" | "checklist" | "billing",
+    resource:
+      | "honeytoken"
+      | "credential"
+      | "notification"
+      | "checklist"
+      | "investigation"
+      | "billing",
     action: string,
   ): Promise<void> {
     const member = await this.db
@@ -119,6 +139,9 @@ export class BetterAuthOrganizationAuthorizer implements OrganizationAuthorizer 
       }
       if (resource === "checklist") {
         return role.authorize({ checklist: [action as ChecklistAction] }).success === true;
+      }
+      if (resource === "investigation") {
+        return role.authorize({ investigation: [action as InvestigationAction] }).success === true;
       }
       return role.authorize({ billing: [action as BillingAction] }).success === true;
     });

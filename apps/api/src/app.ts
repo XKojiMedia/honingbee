@@ -16,6 +16,7 @@ import {
   OrganizationPlanService,
   ProviderAccountService,
   HoneytokenService,
+  InvestigationService,
   ProviderRegistry,
   SecurityChecklistService,
   SecurityEventService,
@@ -34,6 +35,7 @@ import { registerProviderAccountRoutes } from "./routes/provider-accounts";
 import { registerHoneytokenRoutes } from "./routes/honeytokens";
 import { registerEventRoutes } from "./routes/events";
 import { registerChecklistRoutes } from "./routes/checklist";
+import { registerInvestigationRoutes } from "./routes/investigations";
 import { registerIngestRoutes } from "./routes/ingest";
 import { registerNotificationRoutes } from "./routes/notifications";
 import { registerPlanRoutes } from "./routes/plan";
@@ -70,6 +72,7 @@ declare module "fastify" {
     eventIngestionService: EventIngestionService;
     notificationChannelService: NotificationChannelService;
     securityChecklistService: SecurityChecklistService;
+    investigationService: InvestigationService;
     organizationPlanService: OrganizationPlanService;
     stripeBillingService: StripeBillingService;
     platformAdminAuthorizer: PlatformAdminAuthorizer;
@@ -149,6 +152,10 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   app.decorate(
     "securityChecklistService",
     new SecurityChecklistService(deps.db, organizationAuthorizer),
+  );
+  app.decorate(
+    "investigationService",
+    new InvestigationService(deps.db, organizationAuthorizer),
   );
   app.decorate(
     "organizationPlanService",
@@ -237,6 +244,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   registerHoneytokenRoutes(app);
   registerCredentialRoutes(app);
   registerEventRoutes(app);
+  registerInvestigationRoutes(app);
   registerChecklistRoutes(app);
   registerIngestRoutes(app, { apiKey: deps.detectionIngestApiKey });
   registerNotificationRoutes(app);

@@ -41,18 +41,25 @@ const invitationEmailSender = resendEmailConfig
   ? createResendInvitationEmailSender({
       resend: resendEmailConfig,
       webOrigin,
-      onError: (error, data) => {
+      onError: (error) => {
         console.error(
           JSON.stringify({
             level: "error",
             message: "failed to send invitation email",
-            invitationId: data.id,
             error: errorIdentifier(error),
           }),
         );
       },
     })
   : undefined;
+if (config.NODE_ENV === "production" && !resendEmailConfig) {
+  console.warn(
+    JSON.stringify({
+      level: "warn",
+      message: "Resend email configuration is not set; email notifications and invitation emails are disabled",
+    }),
+  );
+}
 const platformEventSink = config.PLATFORM_ADMIN_DISCORD_WEBHOOK_URL
   ? new DiscordWebhookPlatformEventSink({
       webhookUrl: config.PLATFORM_ADMIN_DISCORD_WEBHOOK_URL,

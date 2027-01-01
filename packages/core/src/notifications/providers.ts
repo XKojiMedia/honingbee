@@ -55,6 +55,7 @@ const webhookConfigSchema = z.object({
 const NOTIFICATION_TIMEOUT_MS = 8_000;
 const RESEND_EMAIL_ENDPOINT = "https://api.resend.com/emails";
 const EMAIL_ADDRESS_PATTERN = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;
+const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f-\u009f]/;
 
 function parseUrl(raw: string, providerName: string): URL {
   let url: URL;
@@ -96,7 +97,7 @@ function parseEmailAddress(value: unknown): string | null {
   if (
     !trimmed ||
     trimmed.length > 320 ||
-    /[\r\n\t]/.test(trimmed) ||
+    CONTROL_CHARACTER_PATTERN.test(trimmed) ||
     !EMAIL_ADDRESS_PATTERN.test(trimmed)
   ) {
     return null;
@@ -274,13 +275,32 @@ export class DiscordNotificationProvider implements NotificationProvider {
   }
 }
 
+export function isValidResendFromAddress(value: string): boolean {
+  const trimmed = value.trim();
+  if (
+    !trimmed ||
+    trimmed.length > 320 ||
+    CONTROL_CHARACTER_PATTERN.test(trimmed)
+  ) {
+    return false;
+  }
+  const displayNameMatch = /^([^<>]+)<([^<>\s]+)>$/.exec(trimmed);
+  if (displayNameMatch) {
+    return (
+      displayNameMatch[1]!.trim().length > 0 &&
+      parseEmailAddress(displayNameMatch[2]) !== null
+    );
+  }
+  return parseEmailAddress(trimmed) !== null;
+}
+
 export function validateResendEmailConfig(config: ResendEmailConfig): ResendEmailConfig {
   const apiKey = config.apiKey.trim();
   const from = config.from.trim();
-  if (!apiKey || apiKey.length > 512 || /[\r\n]/.test(apiKey)) {
+  if (!apiKey || apiKey.length > 512 || CONTROL_CHARACTER_PATTERN.test(apiKey)) {
     throw new ValidationError("Resend API key is invalid", "invalid_resend_config");
   }
-  if (!from || from.length > 320 || /[\r\n]/.test(from)) {
+  if (!from || from.length > 320 || !isValidResendFromAddress(from)) {
     throw new ValidationError("Resend sender address is invalid", "invalid_resend_config");
   }
   return { apiKey, from };

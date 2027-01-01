@@ -1,6 +1,6 @@
 # ADR 0007: Investigations workflow phase
 
-**Status:** Planned / Deferred
+**Status:** Implemented (v1: deterministic grouping, case workflow, timeline, notes/classification, retention)
 **Date:** 2026-12-27
 
 ## Context
@@ -33,7 +33,17 @@ Defer investigations as a later phase. When scheduled, implement deterministic g
 - ML/AI scoring, threat-intelligence enrichment, cross-organization correlation, and a custom rule builder.
 - Notification digests/escalation policies (see ADR 0006) and authentication emails.
 
+## Implementation notes (v1)
+
+- `investigations.credential_id` was added by migration 0010 with a partial unique index for one active (`open`/`investigating`) case per organization + credential. The partial unique index uses status; ingestion also locks the credential row with `FOR UPDATE` so concurrent events serialize and attach as `related` instead of creating duplicate cases.
+- Outcome is intentionally ignored by severity/confidence rules: decoy keys have no permissions, so AWS success/failure is response context only. Severity starts at medium and escalates deterministically on repeated events, multiple services/operations, multiple source IPs/regions, or use of an inactivated credential; confidence is low/medium/high from the same deterministic signals.
+- The UI adds a workspace **Investigations** section with status-filtered list, case timeline, status/classification controls and notes. Owner/admin manage; members read-only (`investigation: read/manage`). Every status/classification/description change is audit-logged without storing note content in audit metadata.
+- Activity notifications now set `notifications.investigation_id`; event ingestion opens/links the case inside the same transaction as event/notification insertion. Signal counts are aggregated in SQL rather than loading every linked event, and the detail timeline returns at most the latest 200 events (`events_truncated` flags the cut) while `event_count`/`last_event_at` cover the full window.
+- Retention cleanup deletes investigations using the same plan activity window anchored on `latest linked event occurred_at` (or `opened_at` when no linked event remains), so note/status updates cannot extend retention by refreshing `updated_at`. Deleting expired events cascades to `investigation_events` and nulls `notifications.investigation_id`.
+- Rollout: run migration 0010 (including `idx_investigations_updated_at`) before deploying new API/worker code because new code writes `investigations.credential_id`. Events ingested by old replicas during a rolling deploy are not retroactively grouped (no backfill in v1).
+- Deferred from v1: manual open from Activity, assignee/comments tables, notification aggregation/case-opened alerts, and plan-based gating of investigation features.
+
 ## Consequences
 
-- Until this phase, `investigations` and `investigation_events` remain unused placeholders and users rely on the Activity list plus notifications.
-- E2E seeding currently includes a synthetic successful event to exercise UI states; investigation rules and fixtures should be revisited to primarily model denied/failed decoy-key calls.
+- `investigations` and `investigation_events` are now populated; users get a case timeline alongside the Activity list and notifications.
+- E2E seeding creates a linked investigation to exercise the UI; rule fixtures model denied/failed decoy calls primarily and ignore outcome for prioritization.

@@ -52,8 +52,10 @@ export function buildAcceptInvitationUrl(webOrigin: string, invitationId: string
   } catch {
     throw new Error("Invalid web origin for invitation link");
   }
+  const isLoopback = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
   if (
-    (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+    (parsed.protocol !== "https:" &&
+      !(parsed.protocol === "http:" && isLoopback)) ||
     parsed.username !== "" ||
     parsed.password !== "" ||
     parsed.search !== "" ||

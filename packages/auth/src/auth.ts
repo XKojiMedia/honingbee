@@ -15,6 +15,7 @@ export const appStatements = {
   credential: ["create", "read", "reveal", "revoke", "rotate"],
   notification: ["read", "manage"],
   checklist: ["read", "manage"],
+  investigation: ["read", "manage"],
   billing: ["read", "manage"],
 } as const;
 
@@ -27,6 +28,7 @@ export const appRoles = {
     credential: ["create", "read", "reveal", "revoke", "rotate"],
     notification: ["read", "manage"],
     checklist: ["read", "manage"],
+    investigation: ["read", "manage"],
     billing: ["read", "manage"],
   }),
   admin: ac.newRole({
@@ -35,6 +37,7 @@ export const appRoles = {
     credential: ["create", "read", "reveal", "revoke", "rotate"],
     notification: ["read", "manage"],
     checklist: ["read", "manage"],
+    investigation: ["read", "manage"],
     billing: ["read", "manage"],
   }),
   member: ac.newRole({
@@ -43,6 +46,7 @@ export const appRoles = {
     credential: ["read"],
     notification: ["read"],
     checklist: ["read"],
+    investigation: ["read"],
     billing: ["read"],
   }),
 };

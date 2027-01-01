@@ -181,6 +181,13 @@ describe("API config", () => {
       loadConfig({ ...baseEnv, RESEND_API_KEY: "re_test_example" }),
     ).toThrow("RESEND_API_KEY and RESEND_FROM_EMAIL must be set together");
     expect(() =>
+      loadConfig({
+        ...baseEnv,
+        RESEND_API_KEY: "re_test_example",
+        RESEND_FROM_EMAIL: "not-an-email",
+      }),
+    ).toThrow("RESEND_FROM_EMAIL");
+    expect(() =>
       loadConfig({ ...baseEnv, RESEND_FROM_EMAIL: "Honingbee <alerts@example.com>" }),
     ).toThrow("RESEND_API_KEY and RESEND_FROM_EMAIL must be set together");
     expect(() =>

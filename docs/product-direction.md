@@ -53,7 +53,7 @@ Already built:
 - Slack, Discord and Resend-backed email customer notifications, Resend-backed organization invitation emails, plus platform-admin operational notifications.
 - Decoy limit (3 per organization) and Activity view.
 - Security baseline checklist (10 sections, 46 items) with EN/NL copy, per-item NCSC/Cbw/CIS framework references, notes/evidence, roles, audit logging and print/export styles.
-- Investigation tables and design direction in [ADR 0007](adr/0007-investigations-phase.md).
+- Investigations workflow (ADR 0007): deterministic grouping on decoy-key ingestion with one active case per credential, deterministic severity/confidence, status/classification/notes updates, linked event timeline, member read-only access, audit logging, notification linking and retention cleanup.
 
 ## Phased roadmap
 
@@ -61,7 +61,7 @@ Already built:
 
 Goal: make the decoy service complete for an SME that has just been alerted.
 
-- Implement investigations per [ADR 0007](adr/0007-investigations-phase.md): deterministic grouping, case lifecycle, linked event timeline, manual open from Activity.
+- Investigations v1 is implemented per [ADR 0007](adr/0007-investigations-phase.md): deterministic grouping, case lifecycle, linked event timeline. Manual open from Activity remains deferred.
 - Activity event detail and pagination.
 - Email notifications for invitations (implemented via Resend when configured) and alerts (Resend-backed email channels when configured).
 - Data retention cleanup for Postgres `events`, `notifications`, and `audit_logs` (S3 logs already expire after 30 days).

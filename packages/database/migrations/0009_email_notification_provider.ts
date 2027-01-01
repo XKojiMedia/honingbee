@@ -10,6 +10,7 @@ ALTER TABLE notification_channels
 `;
 
 const DOWN_SQL = `
+-- Rollback after email channels exist requires removing/migrating those rows first.
 ALTER TABLE notification_channels
     DROP CONSTRAINT IF EXISTS notification_channels_provider_code_check;
 ALTER TABLE notification_channels

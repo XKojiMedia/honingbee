@@ -108,7 +108,13 @@ describe("notification providers", () => {
     expect(email.validateConfig({ email: " security@example.com " })).toEqual({
       email: "security@example.com",
     });
-    for (const bad of ["", "not-an-email", "a@b", "user@example.com\r\nBcc: evil@example.com"]) {
+    for (const bad of [
+      "",
+      "not-an-email",
+      "a@b",
+      "user@example.com\r\nBcc: evil@example.com",
+      "user\u0000@example.com",
+    ]) {
       expect(() => email.validateConfig({ email: bad })).toThrow(ValidationError);
     }
     expect(() => email.validateConfig({ webhookUrl: slackUrl })).toThrow(ValidationError);

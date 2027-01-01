@@ -78,4 +78,47 @@ describe("invitation email delivery", () => {
     expect(body.text).toContain("Owner");
     expect(body.text).toContain("Honingbee");
   });
+
+  it("keeps the invitation when Resend fails and does not leak details", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 422 }));
+    const owner = await signUpViaHttp(ctx.app, {
+      name: "Failure Owner",
+      email: "invite-failure-owner@example.com",
+    });
+    const organization = await createOrganizationViaHttp(
+      ctx.app,
+      owner.cookie,
+      "Failure Org",
+    );
+    const invitation = await inviteMemberViaHttp(
+      ctx.app,
+      owner.cookie,
+      organization.id,
+      "failure-invitee@example.com",
+      "member",
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.id).toBe(invitation.id);
+    const stored = await ctx.db
+      .selectFrom("invitation")
+      .select(["status"])
+      .where("id", "=", invitation.id)
+      .executeTakeFirstOrThrow();
+    expect(stored.status).toBe("pending");
+    const response = await ctx.app.inject({
+      method: "POST",
+      url: "/api/auth/organization/invite-member",
+      headers: { cookie: owner.cookie, origin: "http://localhost:3000" },
+      payload: {
+        organizationId: organization.id,
+        email: "second-invitee@example.com",
+        role: "member",
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.body).not.toContain("re_test_invite_key");
+  });
 });

@@ -9,6 +9,7 @@ import * as migration0006 from "../migrations/0006_organization_plans";
 import * as migration0007 from "../migrations/0007_billing_webhook_events";
 import * as migration0008 from "../migrations/0008_retention_indexes";
 import * as migration0009 from "../migrations/0009_email_notification_provider";
+import * as migration0010 from "../migrations/0010_investigations";
 
 const migrations: Record<string, Migration> = {
   "0001_initial": migration0001,
@@ -20,6 +21,7 @@ const migrations: Record<string, Migration> = {
   "0007_billing_webhook_events": migration0007,
   "0008_retention_indexes": migration0008,
   "0009_email_notification_provider": migration0009,
+  "0010_investigations": migration0010,
 };
 
 const provider: MigrationProvider = {

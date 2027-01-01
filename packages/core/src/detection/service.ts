@@ -5,6 +5,7 @@ import type { OrganizationAuthorizer, TenantActor } from "../authorization";
 import { resolveOrganizationPlan } from "../billing/service";
 import { formatCsvRow } from "../csv";
 import { ForbiddenError } from "../errors";
+import { linkEventToInvestigation } from "../investigations/service";
 import {
   emitPlatformEvent,
   noopPlatformEventSink,
@@ -98,7 +99,18 @@ export class EventIngestionService {
       return { status: "ignored_unknown_credential" };
     }
 
+    const sourceIp = normalizeIp(event.sourceIp);
     const inserted = await this.db.transaction().execute(async (trx) => {
+      // Lock the credential before inserting the event (which takes a KEY SHARE
+      // FK lock) so concurrent ingestion cannot deadlock on a lock upgrade and
+      // investigation grouping is serialized per credential.
+      await trx
+        .selectFrom("credentials")
+        .select("id")
+        .where("id", "=", match.credential_id)
+        .where("organization_id", "=", match.organization_id)
+        .forUpdate()
+        .executeTakeFirst();
       const row = await trx
         .insertInto("events")
         .values({
@@ -109,7 +121,7 @@ export class EventIngestionService {
           event_type: event.eventType,
           service: event.service,
           operation: event.operation,
-          source_ip: normalizeIp(event.sourceIp),
+          source_ip: sourceIp,
           user_agent: event.userAgent,
           region: event.region,
           occurred_at: event.occurredAt,
@@ -121,6 +133,17 @@ export class EventIngestionService {
         .returning("id")
         .executeTakeFirst();
       if (!row) return null;
+
+      const investigation = await linkEventToInvestigation(trx, {
+        organizationId: match.organization_id,
+        eventId: row.id,
+        credentialId: match.credential_id,
+        honeytokenName: match.honeytoken_name,
+        service: event.service,
+        operation: event.operation,
+        sourceIp,
+        region: event.region,
+      });
 
       const channels = await trx
         .selectFrom("notification_channels")
@@ -136,7 +159,7 @@ export class EventIngestionService {
             channels.map((channel) => ({
               organization_id: match.organization_id,
               event_id: row.id,
-              investigation_id: null,
+              investigation_id: investigation.investigationId,
               notification_channel_id: channel.id,
               channel: channel.provider_code,
               destination: channel.destination,
@@ -147,7 +170,7 @@ export class EventIngestionService {
           )
           .execute();
       }
-      return row;
+      return { id: row.id, investigationId: investigation.investigationId };
     });
 
     if (!inserted) {

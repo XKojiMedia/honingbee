@@ -13,6 +13,8 @@ export * from "./detection/service";
 export * from "./notifications/providers";
 export * from "./notifications/service";
 export * from "./invitation-email";
+export * from "./investigations/rules";
+export * from "./investigations/service";
 export * from "./checklist/template";
 export * from "./checklist/profile";
 export * from "./checklist/service";

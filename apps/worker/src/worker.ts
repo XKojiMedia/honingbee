@@ -273,6 +273,7 @@ function runRetentionCleanup(): Promise<void> {
       if (
         result.events > 0 ||
         result.notifications > 0 ||
+        result.investigations > 0 ||
         result.auditLogs > 0 ||
         result.billingWebhookEvents > 0
       ) {

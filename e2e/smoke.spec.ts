@@ -186,6 +186,20 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await page.getByRole("combobox", { name: "Result" }).click();
   await page.getByRole("option", { name: "All results" }).click();
 
+  await page.getByRole("tab", { name: "Investigations" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Investigations", level: 2 }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /Decoy key used: Docs smoke decoy/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Linked events", level: 3 })).toBeVisible();
+  await expect(page.getByText("ListUsers · iam.amazonaws.com")).toBeVisible();
+  await page.getByRole("combobox", { name: "Status", exact: true }).click();
+  await page.getByRole("option", { name: "Investigating" }).click();
+  await expect(page.getByText("Investigation updated.")).toBeVisible();
+  await page.getByLabel("Notes").fill("Checked repo and rotating key");
+  await page.getByRole("button", { name: "Save notes" }).click();
+  await expect(page.getByText("Investigation updated.")).toBeVisible();
+
   await page.getByRole("tab", { name: "Notifications" }).click();
   await expect(
     page.getByRole("heading", { name: "Notification channels", level: 2 }),

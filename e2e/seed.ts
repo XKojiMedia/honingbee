@@ -123,6 +123,29 @@ export async function seedDetectionEvents(input: {
       ],
     );
 
+    const investigation = await client.query<{ id: string }>(
+      `INSERT INTO investigations
+        (organization_id, credential_id, title, description, status, severity, confidence,
+         opened_at, updated_at)
+       VALUES ($1, $2, $3, NULL, 'open', 'high', 'medium',
+         now() - interval '20 minutes', now() - interval '2 minutes')
+       RETURNING id`,
+      [organizationId, credentialId, `Decoy key used: ${input.honeytokenName}`],
+    );
+    const investigationId = investigation.rows[0]?.id;
+    if (!investigationId) {
+      throw new Error("Failed to create E2E investigation");
+    }
+    await client.query(
+      `INSERT INTO investigation_events (investigation_id, event_id, relationship)
+       SELECT $1::uuid, id, 'triggered' FROM events
+       WHERE provider_event_id = 'e2e-event-failure'
+       UNION ALL
+       SELECT $1::uuid, id, 'related' FROM events
+       WHERE provider_event_id = 'e2e-event-success'`,
+      [investigationId],
+    );
+
     return { organizationId, honeytokenId, credentialId, accessKeyId };
   } finally {
     await client.end();
