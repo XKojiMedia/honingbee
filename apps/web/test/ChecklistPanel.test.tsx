@@ -165,6 +165,66 @@ describe("ChecklistPanel", () => {
     ).toBeTruthy();
   });
 
+  it("filters the checklist to suggested focus items and back", async () => {
+    const user = userEvent.setup();
+    const initial = checklist();
+    initial.suggested_focus = [
+      { item_id: "accounts-mfa", reason_codes: ["concern_stolen_credentials"] },
+    ];
+    initial.sections.push({
+      id: "credentials",
+      items: [
+        {
+          item_id: "cloud-keys",
+          status: "todo" as const,
+          note: null,
+          updated_at: null,
+          references: ["NCSC basisprincipe 4"],
+        },
+      ],
+    });
+    apiMock.getChecklist.mockResolvedValue(initial);
+    render(<ChecklistPanel organizationId="org-1" />);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Turn on MFA for email and admin accounts",
+        level: 4,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", {
+        name: "Remove unused API keys and app passwords",
+        level: 4,
+      }),
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Show focus only (1)" }));
+    expect(
+      screen.getByRole("heading", {
+        name: "Turn on MFA for email and admin accounts",
+        level: 4,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("heading", {
+        name: "Remove unused API keys and app passwords",
+        level: 4,
+      }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Credentials and API keys/ }),
+    ).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Show all items" }));
+    expect(
+      screen.getByRole("heading", {
+        name: "Remove unused API keys and app passwords",
+        level: 4,
+      }),
+    ).toBeTruthy();
+  });
+
   it("copies an AI prompt with the current checklist context", async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);

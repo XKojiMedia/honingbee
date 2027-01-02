@@ -133,6 +133,7 @@ export function ChecklistPanel({ organizationId }: { organizationId: string }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+  const [focusOnly, setFocusOnly] = useState(false);
   const [showProfileDialog, setShowProfileDialog] = useState(false);
   const [profileDraft, setProfileDraft] = useState<ProfileDraft>(() =>
     draftFromProfile(null),
@@ -194,9 +195,20 @@ export function ChecklistPanel({ organizationId }: { organizationId: string }) {
     [checklist?.suggested_focus],
   );
 
+  const visibleSections = useMemo(() => {
+    if (!checklist) return [];
+    if (!focusOnly) return checklist.sections;
+    return checklist.sections
+      .map((section) => ({
+        ...section,
+        items: section.items.filter((item) => focusMap.has(item.item_id)),
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [checklist, focusMap, focusOnly]);
+
   const activeSection =
-    checklist?.sections.find((section) => section.id === activeSectionId) ??
-    checklist?.sections[0] ??
+    visibleSections.find((section) => section.id === activeSectionId) ??
+    visibleSections[0] ??
     null;
 
   function applyUpdated(updated: SecurityChecklistItem) {
@@ -353,24 +365,44 @@ export function ChecklistPanel({ organizationId }: { organizationId: string }) {
                     style={{ width: `${percent}%` }}
                   />
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">
-                  {checklist.profile
-                    ? focusMap.size > 0
-                      ? t("checklist.focusHint")
-                      : t("checklist.profile.activeNote")
-                    : t("checklist.profile.emptyNote")}
-                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">
+                    {checklist.profile
+                      ? focusMap.size > 0
+                        ? t("checklist.focusHint")
+                        : t("checklist.profile.activeNote")
+                      : t("checklist.profile.emptyNote")}
+                  </p>
+                  {(focusMap.size > 0 || focusOnly) && (
+                    <Button
+                      type="button"
+                      variant={focusOnly ? "default" : "outline"}
+                      size="xs"
+                      aria-pressed={focusOnly}
+                      onClick={() => setFocusOnly((current) => !current)}
+                    >
+                      {focusOnly
+                        ? t("checklist.showAllItems")
+                        : t("checklist.showFocusOnly", { count: focusMap.size })}
+                    </Button>
+                  )}
+                </div>
                 {!checklist.canManage && (
                   <p className="mt-3 text-sm text-muted-foreground">{t("checklist.readOnly")}</p>
                 )}
               </div>
 
+              {focusOnly && visibleSections.length === 0 ? (
+                <div className="empty-card">
+                  <p className="text-sm text-muted-foreground">{t("checklist.focusEmpty")}</p>
+                </div>
+              ) : (
               <div className="checklist-layout grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
                 <nav
                   aria-label={t("checklist.categories")}
                   className="print-hide grid grid-cols-2 content-start gap-2 md:grid-cols-1"
                 >
-                  {checklist.sections.map((section) => {
+                  {visibleSections.map((section) => {
                     const sectionHandled = section.items.filter(
                       (item) => item.status === "done" || item.status === "not_applicable",
                     ).length;
@@ -408,7 +440,7 @@ export function ChecklistPanel({ organizationId }: { organizationId: string }) {
                 </nav>
 
                 <div className="flex flex-col gap-4">
-                  {checklist.sections.map((section) => {
+                  {visibleSections.map((section) => {
                     const active = section.id === activeSection?.id;
                     const sectionHandled = section.items.filter(
                       (item) => item.status === "done" || item.status === "not_applicable",
@@ -578,6 +610,7 @@ export function ChecklistPanel({ organizationId }: { organizationId: string }) {
                   })}
                 </div>
               </div>
+              )}
 
               <details className="mt-4 rounded-xl border border-border bg-background p-4 text-xs text-muted-foreground">
                 <summary className="cursor-pointer text-sm font-medium text-foreground">

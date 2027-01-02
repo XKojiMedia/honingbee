@@ -372,6 +372,10 @@ export const messages = {
     "checklist.focusLabel": "Suggested focus",
     "checklist.focusHint": "Highlighted items match your organization profile.",
     "checklist.focusCount": "{{count}} focus",
+    "checklist.showFocusOnly": "Show focus only ({{count}})",
+    "checklist.showAllItems": "Show all items",
+    "checklist.focusEmpty":
+      "No suggested focus items remain. All highlighted items are handled, or update your organization profile.",
     "checklist.categories": "Checklist categories",
     "checklist.profile.desc":
       "Used only to suggest which checklist items to tackle first. Answers are self-declared and can be changed anytime.",
@@ -1275,6 +1279,10 @@ export const messages = {
     "checklist.focusLabel": "Voorgestelde focus",
     "checklist.focusHint": "Gemarkeerde items passen bij je organisatieprofiel.",
     "checklist.focusCount": "{{count}} focus",
+    "checklist.showFocusOnly": "Alleen focus tonen ({{count}})",
+    "checklist.showAllItems": "Alle items tonen",
+    "checklist.focusEmpty":
+      "Er zijn geen voorgestelde focusitems meer. Alle gemarkeerde items zijn afgehandeld, of werk je organisatieprofiel bij.",
     "checklist.categories": "Checklistcategorieën",
     "checklist.profile.desc":
       "Wordt alleen gebruikt om te adviseren welke checklistitems je het eerst kunt oppakken. Antwoorden zijn zelf verklaard en kun je altijd wijzigen.",
