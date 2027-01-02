@@ -44,6 +44,7 @@ import {
   SecretDialog,
   StatusBadge,
 } from "./Common";
+import { getPlacementSuggestion } from "../lib/placementSuggestions";
 
 const PROVISIONING_STALE_MS = 10 * 60 * 1000;
 
@@ -133,6 +134,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
   const [editTags, setEditTags] = useState("");
 
   const selected = tokens.find((token) => token.id === selectedId) ?? null;
+  const newPlacementSuggestion = getPlacementSuggestion(newPlacementType || null);
   const decoyLimit = plan?.limits.decoys ?? null;
   const atLimit = decoyLimit !== null && tokens.length >= decoyLimit;
 
@@ -524,6 +526,7 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                 organizationId={organizationId}
                 honeytokenId={selected.id}
                 tokenStatus={selected.status}
+                placementType={selected.placement_type}
                 initialAccessResult={
                   initialKeyResult?.credential.honeytoken_id === selected.id
                     ? initialKeyResult
@@ -567,6 +570,23 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                 onChange={(event) => setNewName(event.target.value)}
                 placeholder={t("decoys.namePlaceholder")}
               />
+              <p className="text-xs text-muted-foreground">{t("decoys.nameHint")}</p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">
+                  {t("decoys.suggestedNames")}:
+                </span>
+                {newPlacementSuggestion.names.map((name) => (
+                  <Button
+                    key={name}
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => setNewName(name)}
+                  >
+                    {name}
+                  </Button>
+                ))}
+              </div>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="new-decoy-description">{t("decoys.desc")}</Label>
@@ -585,6 +605,11 @@ export function HoneytokensPage({ organizationId }: { organizationId: string }) 
                 value={newPlacementType}
                 onChange={setNewPlacementType}
               />
+              {newPlacementType && (
+                <p className="text-xs text-muted-foreground">
+                  {t(newPlacementSuggestion.hintKey)}
+                </p>
+              )}
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="new-decoy-location-notes">{t("decoys.locationNotes")}</Label>
@@ -629,11 +654,13 @@ function CredentialsPanel({
   organizationId,
   honeytokenId,
   tokenStatus,
+  placementType = null,
   initialAccessResult = null,
 }: {
   organizationId: string;
   honeytokenId: string;
   tokenStatus: Honeytoken["status"];
+  placementType?: string | null;
   initialAccessResult?: CredentialAccessResult | null;
 }) {
   const { t } = useI18n();
@@ -861,7 +888,11 @@ function CredentialsPanel({
           </details>
         )}
 
-        <SecretDialog result={accessResult} onClose={() => setAccessResult(null)} />
+        <SecretDialog
+          result={accessResult}
+          placementType={placementType}
+          onClose={() => setAccessResult(null)}
+        />
 
         <ConfirmDialog
           open={pendingAction !== null}

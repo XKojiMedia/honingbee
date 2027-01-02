@@ -31,6 +31,10 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import type { CredentialAccessResult, DetectionIdentifier, SecretValue } from "../api";
+import {
+  buildPlacementSnippets,
+  getPlacementSuggestion,
+} from "../lib/placementSuggestions";
 
 export function errorMessage(error: unknown): string {
   return translateError(error, getCurrentLocale());
@@ -146,9 +150,11 @@ function secretLabel(type: string, t: (key: MessageKey) => string): string {
 
 export function SecretDialog({
   result,
+  placementType = null,
   onClose,
 }: {
   result: CredentialAccessResult | null;
+  placementType?: string | null;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -166,6 +172,17 @@ export function SecretDialog({
         })),
       ]
     : [];
+  const accessKeyId = result?.detectionIdentifiers.find(
+    (identifier) => identifier.type === "aws_access_key_id",
+  )?.value;
+  const secretAccessKey = result?.secrets.find(
+    (secret) => secret.type === "aws_secret_access_key",
+  )?.value;
+  const placementSuggestion = getPlacementSuggestion(placementType);
+  const snippets =
+    accessKeyId && secretAccessKey
+      ? buildPlacementSnippets({ placementType, accessKeyId, secretAccessKey })
+      : [];
 
   return (
     <Dialog
@@ -174,7 +191,7 @@ export function SecretDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <div className="flex items-center gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/25 text-foreground">
@@ -212,6 +229,45 @@ export function SecretDialog({
                 </code>
               </div>
             ))}
+            {snippets.length > 0 && (
+              <div className="rounded-xl border border-border bg-muted/30 p-3">
+                <p className="text-sm font-semibold">{t("placement.examplesTitle")}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("placement.examplesDesc")}
+                </p>
+                <div className="mt-2 rounded-lg border border-border bg-background p-2 text-xs">
+                  <p>{t(placementSuggestion.hintKey)}</p>
+                  <p className="mt-1 text-muted-foreground">
+                    {t("placement.suggestedNames")}: {placementSuggestion.names.join(", ")}
+                  </p>
+                </div>
+                <div className="mt-3 flex flex-col gap-2">
+                  {snippets.map((snippet) => (
+                    <div
+                      key={snippet.id}
+                      className="rounded-lg border border-border bg-background p-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold">{t(snippet.titleKey)}</span>
+                        <CopyButton value={snippet.code} />
+                      </div>
+                      <pre className="mt-1 overflow-x-auto rounded bg-muted/40 p-2 text-xs whitespace-pre">
+                        {snippet.code}
+                      </pre>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {t(snippet.noteKey)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t("placement.rotationNote")}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("placement.secretScanningCaveat")}
+                </p>
+              </div>
+            )}
           </div>
         )}
         <DialogFooter>

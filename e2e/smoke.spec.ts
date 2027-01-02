@@ -154,7 +154,7 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
 
   await page.getByRole("button", { name: "New decoy" }).click();
   const createDecoyDialog = page.getByRole("dialog");
-  await createDecoyDialog.getByPlaceholder("Docs repo AWS key").fill(E2E_HONEYTOKEN_NAME);
+  await createDecoyDialog.getByPlaceholder("reporting-sync").fill(E2E_HONEYTOKEN_NAME);
   await createDecoyDialog.getByRole("button", { name: "Create decoy" }).click();
   await expect(
     page.getByRole("heading", { name: E2E_HONEYTOKEN_NAME, level: 2 }),
@@ -169,8 +169,9 @@ test("browser smoke: auth, org, honeytoken, events, settings, mobile org menu, a
   await page.getByRole("button", { name: "Show key" }).click();
   const keyDialog = page.getByRole("dialog");
   await expect(keyDialog.getByText("AWS key details")).toBeVisible();
-  await expect(keyDialog.getByText(seeded.accessKeyId)).toBeVisible();
-  await expect(keyDialog.getByText("e2e-secret-access-key")).toBeVisible();
+  await expect(keyDialog.getByText("Where to plant it")).toBeVisible();
+  await expect(keyDialog.getByText(seeded.accessKeyId).first()).toBeVisible();
+  await expect(keyDialog.getByText("e2e-secret-access-key").first()).toBeVisible();
   await keyDialog.getByRole("button", { name: "Done" }).click();
 
   await page.getByRole("tab", { name: "Activity" }).click();

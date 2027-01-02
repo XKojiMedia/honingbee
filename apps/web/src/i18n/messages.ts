@@ -169,6 +169,40 @@ export const messages = {
     "placement.shared_storage": "Shared storage",
     "placement.internal_application": "Internal app",
     "placement.other": "Other",
+    "placement.hint.git_repository":
+      "Place it in a `.env` or config file in a private repository. Do not use public repos, and do not name files or variables 'decoy' or 'honeypot'.",
+    "placement.hint.ci_cd_environment":
+      "Use a protected CI/CD environment secret (for example GitHub Environment `staging`) with access limited to trusted workflows.",
+    "placement.hint.configuration_file":
+      "Add it to a realistic `.env` or app config on a developer machine or internal service.",
+    "placement.hint.developer_documentation":
+      "Put a realistic config example in private developer setup notes or a README; keep secrets out of public docs.",
+    "placement.hint.shared_storage":
+      "Store a credentials file in a shared drive or backup folder that an intruder or malware might search.",
+    "placement.hint.internal_application":
+      "Use it in an internal app or integration config with a believable service name.",
+    "placement.hint.other":
+      "Place it where an attacker might look, record the location here, and keep the name innocuous.",
+    "placement.suggestedNames": "Suggested names",
+    "placement.examplesTitle": "Where to plant it",
+    "placement.examplesDesc":
+      "Copy a snippet using the one-time values above. Honingbee never commits or injects keys into your systems.",
+    "placement.snippet.profile.title": "Local AWS profile (`~/.aws/credentials`)",
+    "placement.snippet.profile.note":
+      "Add a separate profile with an innocuous name; keep it distinct from real profiles and record the placement in Honingbee.",
+    "placement.snippet.dotenv.title": "Private repo `.env`",
+    "placement.snippet.dotenv.note":
+      "Use a private repository and a realistic filename; do not commit decoy keys to public repositories.",
+    "placement.snippet.ci.title": "GitHub Environment / CI secret",
+    "placement.snippet.ci.note":
+      "Store the values as environment secrets in a protected environment with restricted reviewers; do not label the environment or secrets as decoys.",
+    "placement.snippet.config.title": "Private config / developer setup example",
+    "placement.snippet.config.note":
+      "For a private config file or developer setup notes; keep it out of public documentation.",
+    "placement.rotationNote":
+      "Replace or revoke this key in Honingbee if the location is exposed or looks suspicious, then plant the new key in the same place.",
+    "placement.secretScanningCaveat":
+      "GitHub secret scanning or push protection may block or flag AWS-looking keys in public repositories.",
     "decoys.title": "Decoys",
     "decoys.description": "Select a decoy to manage its AWS key and details.",
     "decoys.new": "New decoy",
@@ -203,7 +237,10 @@ export const messages = {
     "decoys.tagsPlaceholder": "docs, aws",
     "decoys.creating": "Creating…",
     "decoys.create": "Create decoy",
-    "decoys.namePlaceholder": "Docs repo AWS key",
+    "decoys.namePlaceholder": "reporting-sync",
+    "decoys.nameHint":
+      "Use a realistic project-style name — avoid words like decoy or honeypot.",
+    "decoys.suggestedNames": "Suggested names",
     "decoys.errKeyFailed": "Decoy created, but generating its AWS key failed: {{error}}",
     "decoys.loading": "Loading decoys",
     "key.title": "AWS key",
@@ -1074,6 +1111,40 @@ export const messages = {
     "placement.shared_storage": "Gedeelde opslag",
     "placement.internal_application": "Interne applicatie",
     "placement.other": "Overig",
+    "placement.hint.git_repository":
+      "Plaats de sleutel in een `.env`- of configuratiebestand in een privé-repository. Gebruik geen openbare repository en noem bestanden of variabelen niet 'decoy' of 'honeypot'.",
+    "placement.hint.ci_cd_environment":
+      "Gebruik een beschermd CI/CD-environment-secret (bijvoorbeeld GitHub Environment `staging`) met toegang voor alleen vertrouwde workflows.",
+    "placement.hint.configuration_file":
+      "Zet de sleutel in een realistisch `.env`- of appconfiguratiebestand op een laptop van een ontwikkelaar of een interne dienst.",
+    "placement.hint.developer_documentation":
+      "Zet een realistisch voorbeeldconfiguratiebestand in privé-developer-notities of een README; houd sleutels uit openbare documentatie.",
+    "placement.hint.shared_storage":
+      "Bewaar een credentialsbestand in een gedeelde schijf of back-upmap waar een indringer of malware zou zoeken.",
+    "placement.hint.internal_application":
+      "Gebruik de sleutel in de configuratie van een interne app of integratie met een geloofwaardige servicenaam.",
+    "placement.hint.other":
+      "Plaats de sleutel waar een aanvaller zou kijken, leg de locatie hier vast en houd de naam onopvallend.",
+    "placement.suggestedNames": "Voorgestelde namen",
+    "placement.examplesTitle": "Waar je de sleutel kunt plaatsen",
+    "placement.examplesDesc":
+      "Kopieer een voorbeeld met de eenmalige waarden hierboven. Honingbee plaatst of commit nooit sleutels in je systemen.",
+    "placement.snippet.profile.title": "Lokaal AWS-profiel (`~/.aws/credentials`)",
+    "placement.snippet.profile.note":
+      "Voeg een apart profiel toe met een onopvallende naam; houd het gescheiden van echte profielen en leg de plaatsing vast in Honingbee.",
+    "placement.snippet.dotenv.title": "`.env` in een privé-repository",
+    "placement.snippet.dotenv.note":
+      "Gebruik een privé-repository en een realistische bestandsnaam; commit decoy-sleutels niet naar openbare repositories.",
+    "placement.snippet.ci.title": "GitHub Environment / CI-secret",
+    "placement.snippet.ci.note":
+      "Bewaar de waarden als environment secrets in een beschermde omgeving met beperkte reviewers; noem de omgeving of secrets niet decoy.",
+    "placement.snippet.config.title": "Privéconfiguratie / developer-setupvoorbeeld",
+    "placement.snippet.config.note":
+      "Voor een privéconfiguratiebestand of developer-installatienotities; houd het buiten openbare documentatie.",
+    "placement.rotationNote":
+      "Vervang of verwijder deze sleutel in Honingbee als de locatie is blootgesteld of verdacht lijkt en plaats de nieuwe sleutel op dezelfde plek.",
+    "placement.secretScanningCaveat":
+      "GitHub secret scanning of push protection kan AWS-achtige sleutels in openbare repositories blokkeren of markeren.",
     "decoys.title": "Decoys",
     "decoys.description": "Selecteer een decoy om de AWS-sleutel en details te beheren.",
     "decoys.new": "Nieuwe decoy",
@@ -1108,7 +1179,10 @@ export const messages = {
     "decoys.tagsPlaceholder": "docs, aws",
     "decoys.creating": "Aanmaken…",
     "decoys.create": "Decoy aanmaken",
-    "decoys.namePlaceholder": "AWS-sleutel van docs-repo",
+    "decoys.namePlaceholder": "reporting-sync",
+    "decoys.nameHint":
+      "Gebruik een realistische projectnaam — vermijd woorden zoals decoy of honeypot.",
+    "decoys.suggestedNames": "Voorgestelde namen",
     "decoys.errKeyFailed": "Decoy aangemaakt, maar het genereren van de AWS-sleutel is mislukt: {{error}}",
     "decoys.loading": "Decoys laden",
     "key.title": "AWS-sleutel",

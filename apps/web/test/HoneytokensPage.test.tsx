@@ -94,7 +94,7 @@ describe("HoneytokensPage", () => {
     expect(screen.queryByRole("button", { name: "Generate AWS key" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "New decoy" }));
-    await user.type(screen.getByPlaceholderText("Docs repo AWS key"), "New token");
+    await user.type(screen.getByPlaceholderText("reporting-sync"), "New token");
     await user.click(screen.getByRole("button", { name: "Create decoy" }));
     await waitFor(() =>
       expect(apiMock.createHoneytoken).toHaveBeenCalledWith("org-1", {
@@ -108,12 +108,35 @@ describe("HoneytokensPage", () => {
     await waitFor(() =>
       expect(apiMock.createCredential).toHaveBeenCalledWith("org-1", "token-2"),
     );
-    expect(await screen.findByText("new-key-secret")).toBeTruthy();
+    expect((await screen.findAllByText(/new-key-secret/)).length).toBeGreaterThan(0);
     await user.click(screen.getByRole("button", { name: "Done" }));
 
     await user.click(screen.getByRole("button", { name: "Show key" }));
-    expect(await screen.findByText("revealed-secret")).toBeTruthy();
+    expect((await screen.findAllByText(/revealed-secret/)).length).toBeGreaterThan(0);
     expect(apiMock.revealCredential).toHaveBeenCalledWith("org-1", "cred-1");
+  });
+
+  it("suggests realistic names, placement hints and copyable snippets", async () => {
+    const user = userEvent.setup();
+    render(<HoneytokensPage organizationId="org-1" />);
+    expect((await screen.findAllByText("Token One")).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: "New decoy" }));
+    const nameInput = screen.getByLabelText("Name");
+    await user.click(screen.getByRole("button", { name: "media-backup" }));
+    expect((nameInput as HTMLInputElement).value).toBe("media-backup");
+    await user.click(screen.getByRole("combobox", { name: /Location/ }));
+    await user.click(await screen.findByRole("option", { name: "Git repository" }));
+    expect(
+      screen.getByText(/Place it in a `\.env` or config file in a private repository/),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await user.click(screen.getByRole("button", { name: "Show key" }));
+    expect(await screen.findByText("Where to plant it")).toBeTruthy();
+    expect(screen.getAllByText(/aws_access_key_id = AKIATESTREVEAL/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Protected GitHub Environment/)).toBeTruthy();
+    expect(screen.getByText(/GitHub secret scanning or push protection/)).toBeTruthy();
   });
 
   it("disables creating at three decoys and refreshes after a limit 409", async () => {
@@ -170,7 +193,7 @@ describe("HoneytokensPage", () => {
     render(<HoneytokensPage organizationId="org-1" />);
     await screen.findByText(/Version 1/);
     await user.click(screen.getByRole("button", { name: "New decoy" }));
-    await user.type(screen.getByPlaceholderText("Docs repo AWS key"), "Too many");
+    await user.type(screen.getByPlaceholderText("reporting-sync"), "Too many");
     await user.click(screen.getByRole("button", { name: "Create decoy" }));
     expect(await screen.findByText(/limit of 3 decoys/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "New decoy" }) as HTMLButtonElement).disabled).toBe(
@@ -191,7 +214,7 @@ describe("HoneytokensPage", () => {
     await waitFor(() =>
       expect(apiMock.rotateCredential).toHaveBeenCalledWith("org-1", "cred-1"),
     );
-    expect(await screen.findByText("rotated-secret")).toBeTruthy();
+    expect((await screen.findAllByText(/rotated-secret/)).length).toBeGreaterThan(0);
     await user.click(screen.getByRole("button", { name: "Done" }));
 
     await user.click(screen.getByRole("button", { name: "Delete key" }));
